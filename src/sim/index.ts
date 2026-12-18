@@ -10,3 +10,4 @@ export { Capacitor } from './elements/capacitor';
 export { Meter } from './elements/meter';
 export { Resistor } from './elements/resistor';
 export type { SimEvent, SimEventType } from './elements/element';
+export * from './detect';

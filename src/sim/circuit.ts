@@ -53,7 +53,7 @@ export class Circuit {
   time = 0;
   netlist!: Netlist;
   private board!: BoardSpec;
-  private readonly elements = new Map<string, AnyElement>();
+  private readonly byId = new Map<string, AnyElement>();
   private order: AnyElement[] = [];
   private specs = new Map<string, PartSpec>();
 
@@ -83,7 +83,7 @@ export class Circuit {
     this.specs = new Map();
     for (const spec of board.parts) {
       this.specs.set(spec.id, spec);
-      const prev = this.elements.get(spec.id);
+      const prev = this.byId.get(spec.id);
       let el: AnyElement | null;
       if (prev && prev.kind === spec.kind) {
         (prev as Element).configure(spec);
@@ -98,20 +98,30 @@ export class Circuit {
       next.set(spec.id, el);
       order.push(el);
     }
-    this.elements.clear();
-    for (const [id, el] of next) this.elements.set(id, el);
+    this.byId.clear();
+    for (const [id, el] of next) this.byId.set(id, el);
     this.order = order;
     this.nodeV = new Float64Array(netlist.nodeCount);
     this.dirty = true;
   }
 
+  /** 요소 목록(보드의 소자 순서). 스위치·전압계는 요소가 아니라 없다. */
+  get elements(): readonly AnyElement[] {
+    return this.order;
+  }
+
+  /** 노드가 속한 전기적 덩어리 번호(마지막 행렬 재구성 기준). */
+  componentOf(node: number): number {
+    return this.component[node] ?? -1;
+  }
+
   get(id: string): AnyElement | undefined {
-    return this.elements.get(id);
+    return this.byId.get(id);
   }
 
   /** 과열 칸(spec 4.1a): 저항의 열 배수를 바꾼다. */
   setHeatMultiplier(id: string, m: number): void {
-    const el = this.elements.get(id);
+    const el = this.byId.get(id);
     if (el instanceof Resistor) el.heatMultiplier = m;
   }
 
