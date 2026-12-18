@@ -1,6 +1,6 @@
 # OVERVOLT — 이미지 에셋 목록과 Codex 프롬프트
 
-> 근거: [`docs/spec/mvp.md`](../spec/mvp.md) §6.1 (D9 혼합 방식) · 상태: v0.1
+> 근거: [`docs/spec/mvp.md`](../spec/mvp.md) §6.1 (D9 혼합 방식) · 상태: v0.2 — A등급 15종 생성·검수 완료(2026-12-19), 최종 승인 대기
 > 생성·검수: **로컬 전환 후 Claude가 선생님 컴퓨터의 Codex CLI로 직접 생성하고 검수**한다. 최종 스타일 승인은 선생님 · 저장 위치: `assets/raw/<파일명>.png`
 
 ## 규칙(모든 에셋 공통)
@@ -85,3 +85,21 @@ Centered, no text, no letters, no numbers, no logo, no watermark.
 - [ ] 글자·숫자가 들어가지 않았는가
 - [ ] 투명 배경 에셋의 가장자리에 흰 테두리가 남지 않았는가
 - [ ] 네온 컬러(시안·마젠타)가 다른 에셋과 같은 톤인가
+
+---
+
+## 생성 기록
+
+### A등급 (2026-12-19) — 15종 통과, `assets/raw/`
+- 1차: 위 표의 프롬프트 그대로 15종 × 2장(29장 저장, 축전기 1장은 저장 실패).
+- 2차 6장:
+  - `board_pcb_tile`: 1차가 바닥 질감 대신 물건을 그려 탈락. 문구 끝에 다음을 더해 다시 생성 →
+    `This is a full-bleed background texture, not an object: fill the entire frame edge to edge with uniform PCB surface, flat top-down orthographic view, no central object, no frame, no border, no bolts, no glowing lights. Nearly black green-grey, very low contrast.`
+  - **상태가 다른 짝**(`comp_bulb_broken`, `comp_switch_closed`)은 고른 원본(`comp_bulb`, `comp_switch_open`)을 참조 이미지로 넣고 "바뀌는 부분만 바꾸라"고 편집시켜 받침·위치를 맞췄다. 짝 에셋은 앞으로도 이 방식으로 만든다.
+- 후처리(그림은 건드리지 않고 배치만):
+  - 소자: 정사각형으로 맞추고(가로로 긴 원본은 위아래 투명 여백), 두 단자가 정확히 세로 중앙에 오도록 위치를 옮기거나 여백을 더한다. 여백 때문에 단자가 짧아지면 단자 끝 열을 복제해 늘린다.
+  - 닫힌 스위치는 열린 스위치에 몸통을 정합(크기·위치)했다.
+  - `board_pcb_tile`: 반 칸 밀어 겹치는 방식으로 상하좌우 이음매 제거.
+  - `ui_conveyor_tile`: 벨트 무늬 주기에 맞는 폭으로 2:1을 잘라 이음매 제거.
+  - 저장 크기는 게임 크기의 2배(소자 512, PCB 1024, 컨베이어 512×256). 1배·WebP·아틀라스는 빌드 단계에서.
+- 승인 때 볼 것: 전지의 −/+ 기호와 빨간 캡, 계측기 흰 문자판의 밝기, 모든 소자에 들어간 시안·마젠타 띠, 컨베이어 화살표 방향(코드에서 좌우 반전), 막힌 칸의 받침.
