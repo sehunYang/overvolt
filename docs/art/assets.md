@@ -1,0 +1,75 @@
+# OVERVOLT — 이미지 에셋 목록과 Codex 프롬프트
+
+> 근거: [`docs/spec/mvp.md`](../spec/mvp.md) §6.1 (D9 혼합 방식) · 상태: v0.1
+> 생성: 선생님 컴퓨터의 Codex CLI · 올리는 곳: `assets/raw/<파일명>.png`
+
+## 규칙(모든 에셋 공통)
+1. **글자 금지.** 생성 이미지는 글자가 자주 깨진다. 계측기의 A/V/G, 수식, 숫자 같은 글자는 전부 코드가 덧그린다.
+2. **소자는 가로 방향 하나만** 만든다(세로 회전은 코드가 한다).
+3. **소자의 두 단자(도선 끝)는 이미지 왼쪽·오른쪽 가장자리의 정확히 세로 중앙**에 닿아야 한다. 코드가 그 위치에 도선을 이어 붙인다.
+4. **값·상태로 바뀌는 부분은 비워 둔다**: 저항 색 띠, 계측기 바늘, 전구 불빛, 축전기 충전 표시는 코드가 그린다.
+5. 형식: PNG, 소자·UI 부품은 **투명 배경**. 받은 그대로 올리면 빌드 단계에서 크기 조정·WebP 압축·아틀라스 묶기를 자동으로 한다.
+6. 같은 소자는 여러 장 뽑아서 가장 나은 것을 고르고, 나머지는 올리지 않는다.
+7. 생성 이미지의 이용 조건은 OpenAI 약관을 따른다. 3차 대중 공개 전에 한 번 확인한다.
+
+## 공통 스타일 문구(모든 프롬프트 앞에 붙임)
+```
+Game sprite for a neon cyber arcade puzzle game about electric circuits.
+Top-down orthographic view, flat lighting from above.
+Dark navy and black base materials, glowing cyan and magenta edge accents,
+clean vector-like shading, crisp edges, high contrast, readable at small size.
+Centered, no text, no letters, no numbers, no logo, no watermark.
+```
+- 투명 배경이 필요한 에셋에는 끝에 `Transparent background.` 를 붙인다.
+
+---
+
+## A등급 — M2 플레이 테스트 전까지(목표 1/15)
+소자: **256×256 px, 투명 배경, 가로 방향**, 단자는 좌우 가장자리 세로 중앙.
+
+| 파일명 | 내용 | 프롬프트(공통 문구 뒤에 붙임) |
+|---|---|---|
+| `comp_battery.png` | 전지 | `A cylindrical battery cell lying horizontally, positive terminal cap on the right side, short metal lead wires extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_resistor_body.png` | 저항 몸통(색 띠 없음) | `An axial resistor lying horizontally, plain smooth dark ceramic body with NO color bands, thin metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_bulb.png` | 꺼진 전구 | `A small incandescent light bulb seen from above, mounted on a horizontal base, unlit glass with visible filament, metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_bulb_broken.png` | 끊어진 전구 | 위 `comp_bulb.png` 문구 + `The filament is snapped and the glass is slightly smoky.` |
+| `comp_switch_open.png` | 열린 스위치 | `A knife switch lying horizontally, lever raised and open, two contact posts, metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_switch_closed.png` | 닫힌 스위치 | 위 문구에서 `lever raised and open` → `lever down and closed, touching both contacts` |
+| `comp_rheostat.png` | 가변저항 몸통 | `A slide rheostat lying horizontally: a coil of resistance wire on a dark frame with an empty slider track on top (no slider knob), leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_meter.png` | 계측기 공통 몸통 | `A round analog panel meter with a blank dial face (no needle, no markings text, only tick marks), dark bezel, leads extending exactly to the left and right edges at vertical center. Transparent background.` (A/V/G 글자와 바늘은 코드가 그림) |
+| `comp_capacitor.png` | 축전기 | `An electrolytic capacitor lying horizontally, dark cylindrical can with a subtle stripe on one side, leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_unknown.png` | 미지 저항 상자 | `A sealed black mystery box component with glowing seams, leads extending exactly to the left and right edges at vertical center. Transparent background.` (물음표는 코드가 그림) |
+| `fx_burnt_overlay.png` | 소손 덧씌우기 | `Scorch marks and soot, irregular charred stain shape, semi-transparent, to be overlaid on a burnt electronic component. Transparent background.` |
+
+보드·UI:
+| 파일명 | 크기 | 프롬프트 |
+|---|---|---|
+| `board_pcb_tile.png` | 512×512, **불투명, 이음매 없이 반복** | `Seamless tileable texture of a dark printed circuit board, very subtle traces and vias, low contrast so that bright neon elements on top stand out. Opaque.` |
+| `cell_blocked.png` | 256×256, 투명 | `A raised block of dark epoxy with yellow-black hazard edge, filling the whole square tile, meaning this grid cell is blocked. Transparent background.` |
+| `ui_conveyor_tile.png` | 256×128, **좌우 이음매 없이 반복** | `Seamless horizontally tileable conveyor belt segment seen from above, dark rubber belt with faint cyan guide lights on both rails. Opaque.` |
+| `ui_trash_ground.png` | 256×256, 투명 | `A disposal bin designed like an electrical ground terminal, dark metal with glowing cyan rim. Transparent background.` |
+
+## B등급 — M3까지(목표 1/31)
+| 파일명 | 크기 | 내용 |
+|---|---|---|
+| `cutin_wheatstone.png` | 1920×600, 투명 | `Dramatic wide banner artwork: four glowing resistor arms forming a diamond bridge with a galvanometer at the center, energy perfectly balanced, symmetrical, electric arcs, cinematic. Transparent background.` (WHEATSTONE BALANCED 글자는 코드) |
+| `concept_*.png` (12장) | 1024×768, 불투명 | 개념 카드 삽화. 회로도 기호가 아니라 **장면 비유 그림**(예: 직렬 = 한 줄로 늘어선 다리, 병렬 = 갈라지는 강). 아래 목록 |
+
+개념 카드 목록: `concept_closed_circuit`, `concept_switch`, `concept_series`, `concept_parallel`, `concept_ohm`, `concept_rating`, `concept_series_resistance`, `concept_parallel_resistance`, `concept_kirchhoff_current`, `concept_voltage_divider`, `concept_wheatstone`, `concept_rc`
+- 프롬프트는 B등급 작업 때 스테이지 해설 문구와 함께 확정한다.
+
+## C등급 — M4까지(목표 2/14)
+| 파일명 | 크기 | 내용 |
+|---|---|---|
+| `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로 |
+| `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 네온 전류가 흐르는 원경 |
+| `board_power_terminal.png` | 256×256, 투명 | 아케이드 전원 단자(보드 가장자리 소켓) |
+| `board_order_port.png` | 256×256, 투명 | 아케이드 주문 단자(목표 부하가 꽂히는 소켓) |
+
+---
+
+## 확인 체크(올리기 전)
+- [ ] 단자가 좌우 가장자리 세로 중앙에 닿는가(빌드 스크립트가 경고를 띄움)
+- [ ] 글자·숫자가 들어가지 않았는가
+- [ ] 투명 배경 에셋의 가장자리에 흰 테두리가 남지 않았는가
+- [ ] 네온 컬러(시안·마젠타)가 다른 에셋과 같은 톤인가
