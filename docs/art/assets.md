@@ -12,12 +12,21 @@
 6. 같은 소자는 여러 장 뽑아서 아래 "확인 체크"로 검수하고 가장 나은 것을 고른다. 탈락작은 커밋하지 않는다. 고른 이유를 커밋 메시지에 남긴다.
 7. 생성 이미지의 이용 조건은 OpenAI 약관을 따른다. 3차 대중 공개 전에 한 번 확인한다.
 
+## 재질·형태 원칙 (v7 시안 피드백, 모든 요소 공통)
+- **날카로운 가공 금속.** 건메탈·브러시드 스틸·크롬. 둥글고 말랑한 장난감 느낌 금지.
+- **모서리는 모따기(45°)나 직각.** 둥근 모서리 금지(유리 전구·원통 소자처럼 실제로 둥근 부분만 예외).
+- **반사는 경계가 또렷한 띠.** 부드러운 그라데이션 대신 밝은 하이라이트가 칼로 자른 듯 끊긴다.
+- 나사는 육각 볼트, 표시창·게이지는 각진 칸, 깔때기·조명 갓은 면이 나뉜 다면체.
+- **글꼴**: 숫자·영문은 Chakra Petch(모서리를 깎은 기계 글꼴), 한글은 Orbit. 둥근 글꼴(Orbitron, Noto Sans KR 등)은 쓰지 않는다.
+- 조명: 천장 조명이 위에서 비추고 바깥으로 어두워진다. 이미지 에셋 자체는 위쪽에서 오는 빛을 기준으로 그린다.
+
 ## 공통 스타일 문구(모든 프롬프트 앞에 붙임)
 ```
-Game sprite for a neon cyber arcade puzzle game about electric circuits.
-Top-down orthographic view, flat lighting from above.
-Dark navy and black base materials, glowing cyan and magenta edge accents,
-clean vector-like shading, crisp edges, high contrast, readable at small size.
+Game sprite for a dark industrial-cyber arcade puzzle game about electric circuits.
+2.5D view from slightly above, key light from directly overhead.
+Sharp machined metal: gunmetal, brushed steel and chrome with chamfered 45-degree edges,
+hard-edged specular highlights, hex bolts, crisp panel seams. No rounded toy-like shapes.
+Subtle cyan and magenta accent lights only where noted. High contrast, readable at small size.
 Centered, no text, no letters, no numbers, no logo, no watermark.
 ```
 - 투명 배경이 필요한 에셋에는 끝에 `Transparent background.` 를 붙인다.
