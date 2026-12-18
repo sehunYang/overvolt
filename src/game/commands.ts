@@ -12,10 +12,21 @@ export type Command =
   | { type: 'erase'; cell: Cell }
   /** 소자 놓기(샌드박스. 스테이지·아케이드는 M2에서 컨베이어 소자로 제한) */
   | { type: 'place'; part: PartSpec }
-  /** 배치한 소자 회수 */
+  /** 배치한 소자 회수(스테이지: 버리기 벌점, 소손된 소자는 벌점 없음) */
   | { type: 'remove'; id: string }
   | { type: 'toggle'; id: string }
-  | { type: 'rheostat'; id: string; ohms: number };
+  | { type: 'rheostat'; id: string; ohms: number }
+  // ── 스테이지·아케이드 ──
+  /** 컨베이어 소자 집기 */
+  | { type: 'pick'; item: string }
+  /** 들고 있는 소자 회전(R/휠) */
+  | { type: 'rotate' }
+  /** 들고 있는 소자를 칸에 놓기 */
+  | { type: 'put'; cell: Cell }
+  /** 들고 있는 소자를 버리기 깔때기에 */
+  | { type: 'discard' }
+  /** 3지선다 답(미지 저항) */
+  | { type: 'answer'; objective: number; choice: number };
 
 /** 기록된 명령: 적용된 틱 번호와 함께 */
 export interface LoggedCommand {

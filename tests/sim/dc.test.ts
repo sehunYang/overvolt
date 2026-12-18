@@ -238,3 +238,29 @@ describe('큰 회로', () => {
     expect(relErr(sum, delivered)).toBeLessThan(1e-6);
   });
 });
+
+describe('합성저항 측정 (resistance 목표)', () => {
+  it('전지 단자 사이: 10 Ω ∥ 10 Ω ∥ 전지 내부저항 0.1 Ω', async () => {
+    const { equivalentResistance } = await import('../../src/sim');
+    const c = new Circuit(parallel(10, 10));
+    c.step();
+    const e = c.get('E') as Battery;
+    const r = equivalentResistance(c, e.a, e.b);
+    expect(relErr(r, 1 / (1 / 5 + 1 / 0.1))).toBeLessThan(1e-6);
+  });
+
+  it('이어지지 않으면 Infinity, 같은 노드면 0', async () => {
+    const { equivalentResistance } = await import('../../src/sim');
+    const c = new Circuit(
+      new BoardBuilder(3, 1)
+        .part({ id: 'R', kind: 'resistor', ohms: 10, x: 1, y: 0, orient: 'h' })
+        .path([0, 0], [1, 0], [2, 0])
+        .build(),
+    );
+    c.step();
+    const el = c.get('R')!;
+    expect(relErr(equivalentResistance(c, el.a, el.b), 10)).toBeLessThan(1e-6);
+    c.setBoard(new BoardBuilder(3, 1).path([0, 0], [1, 0]).path([2, 0], [1, 0]).build());
+    expect(equivalentResistance(c, 0, 0)).toBe(0);
+  });
+});

@@ -8,7 +8,21 @@ export {
 } from './board';
 export type { Command, LoggedCommand } from './commands';
 export { Rng } from './rng';
-export { GameSession, replay, type GameEvent, type SessionOptions } from './session';
+export { GameSession, replay, type GameEvent, type GameMode, type SessionOptions } from './session';
+export { Conveyor, BELT_SLOTS, type BeltItem } from './conveyor';
+export { evaluate, type ObjectiveStatus, type ObjectiveContext } from './objectives';
+export {
+  StageRules,
+  OVERLOAD,
+  BATTERY_DOWN,
+  ANSWER_LOCK,
+  WHEATSTONE_BONUS,
+  type StageStatus,
+  type StageEvent,
+  type StageResult,
+  type ScoreBreakdown,
+  type HeldPart,
+} from './stageRules';
 export {
   parseStage,
   stageBoard,

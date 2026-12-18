@@ -203,7 +203,7 @@ describe('게임 세션', () => {
   const stage = parseStage(stage15);
 
   it('스테이지 1-5를 풀면 전류계가 6/12.1 A를 읽는다', () => {
-    const s = new GameSession(stage, { seed: 1 });
+    const s = new GameSession(stage, { seed: 1, mode: 'sandbox' });
     for (const c of solve15()) s.input(c);
     s.run(60); // 1초
     expect(s.circuit.time).toBeCloseTo(1, 9);
@@ -218,7 +218,10 @@ describe('게임 세션', () => {
   });
 
   it('잉크가 모자라면 그 구간은 거절되고 이벤트가 남는다', () => {
-    const s = new GameSession({ ...stage, ink: { max: 5, regen: 0 } }, { seed: 1 });
+    const s = new GameSession(
+      { ...stage, ink: { max: 5, regen: 0 } },
+      { seed: 1, mode: 'sandbox' },
+    );
     for (const c of solve15()) s.input(c);
     s.advance();
     const rejected = s.drainEvents().filter((e) => e.type === 'rejected');
@@ -228,7 +231,7 @@ describe('게임 세션', () => {
   });
 
   it('리플레이: 같은 시드 + 같은 입력 기록 → 같은 결과', () => {
-    const s = new GameSession(stage, { seed: 99 });
+    const s = new GameSession(stage, { seed: 99, mode: 'sandbox' });
     const cmds = solve15();
     // 여러 틱에 나눠 입력하고, 중간에 지우고 다시 그린다
     cmds.forEach((c, i) => {
@@ -242,15 +245,15 @@ describe('게임 세션', () => {
     s.input({ type: 'wire', from: [6, 4], to: [5, 4] });
     s.rng.u32(); // 난수 소비도 상태에 들어간다
     s.run(40);
-    const again = replay(stage, { seed: 99 }, s.log, s.tick);
+    const again = replay(stage, { seed: 99, mode: 'sandbox' }, s.log, s.tick);
     again.rng.u32();
     expect(again.digest()).toBe(s.digest());
     expect(again.tick).toBe(s.tick);
   });
 
   it('입력이 한 틱만 달라도 결과가 다르다', () => {
-    const a = new GameSession(stage, { seed: 5 });
-    const b = new GameSession(stage, { seed: 5 });
+    const a = new GameSession(stage, { seed: 5, mode: 'sandbox' });
+    const b = new GameSession(stage, { seed: 5, mode: 'sandbox' });
     for (const c of solve15()) {
       a.input(c);
       b.input(c);
@@ -267,7 +270,7 @@ describe('게임 세션', () => {
   });
 
   it('시뮬레이션 배속: 틱 60번 = 회로 시간 1초 × 배속(누적 오차 없음)', () => {
-    const s = new GameSession(stage, { seed: 1, simSpeed: 0.25 });
+    const s = new GameSession(stage, { seed: 1, simSpeed: 0.25, mode: 'sandbox' });
     s.run(600);
     expect(s.circuit.time).toBeCloseTo(2.5, 9);
   });

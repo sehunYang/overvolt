@@ -125,6 +125,11 @@ export class Circuit {
     if (el instanceof Resistor) el.heatMultiplier = m;
   }
 
+  /** 고장 난 요소를 되살린다(다음 스텝에 행렬을 다시 만든다). */
+  revive(id: string): void {
+    this.byId.get(id)?.revive();
+  }
+
   /** 지난 호출 이후 생긴 소손·폭발 이벤트를 꺼낸다. */
   drainEvents(): SimEvent[] {
     const e = this.events;

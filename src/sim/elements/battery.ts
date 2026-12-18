@@ -50,6 +50,11 @@ export class Battery extends Element<BatterySpec> {
     return this.voltage;
   }
 
+  override revive(): void {
+    super.revive();
+    this.overTime = 0;
+  }
+
   stampMatrix(s: Stamper): void {
     if (!this.failed) s.conductance(this.a, this.b, 1 / this.r);
   }

@@ -17,7 +17,17 @@ export type Rejection =
   | 'no_ink'
   | 'fixed'
   | 'not_found'
-  | 'wrong_kind';
+  | 'wrong_kind'
+  /** 이 모드에서는 할 수 없는 조작(예: 스테이지에서 컨베이어 없이 소자 놓기) */
+  | 'not_allowed'
+  /** 이미 소자를 들고 있음 */
+  | 'hand_full'
+  /** 들고 있는 소자가 없음 */
+  | 'empty_hand'
+  /** 잠깐 막혀 있음(오답 뒤 대기 등) */
+  | 'locked'
+  /** 스테이지가 끝남 */
+  | 'not_playing';
 
 export type BoardResult<T = void> = { ok: true; value: T } | { ok: false; reason: Rejection };
 
@@ -35,6 +45,10 @@ export class BoardState {
   private readonly wires = new Map<number, Set<Side>>();
   private readonly parts = new Map<string, PlacedPart>();
   private readonly partAt = new Map<number, string>();
+  /** 스테이지가 놓은 도선 칸(측정 단자 등). 지울 수 없다. */
+  private readonly fixedWires = new Set<number>();
+  /** 측정 단자 id → 칸 (spec 3.2 resistance 목표) */
+  readonly terminals = new Map<string, Cell>();
   version = 0;
 
   constructor(
@@ -82,6 +96,19 @@ export class BoardState {
   block(x: number, y: number): void {
     this.blocked.add(this.key(x, y));
     this.version++;
+  }
+
+  /** 측정 단자: 네 변이 모두 이어진 고정 도선 칸 */
+  addTerminal(id: string, x: number, y: number): BoardResult {
+    const bad = this.usable(x, y);
+    if (bad) return no(bad);
+    const k = this.key(x, y);
+    if (this.partAt.has(k) || this.wires.has(k) || this.terminals.has(id)) return no('occupied');
+    this.wires.set(k, new Set<Side>(['L', 'R', 'T', 'B']));
+    this.fixedWires.add(k);
+    this.terminals.set(id, [x, y]);
+    this.version++;
+    return ok(undefined);
   }
 
   /** 칸에 무엇이든 놓을 수 있는가(보드 안, 막힌 칸 아님) */
@@ -134,6 +161,7 @@ export class BoardState {
   eraseCell(x: number, y: number): BoardResult<number> {
     if (!this.inBoard(x, y)) return no('out_of_board');
     const k = this.key(x, y);
+    if (this.fixedWires.has(k)) return no('fixed');
     const sides = this.wires.get(k);
     if (!sides) return ok(0);
     this.wires.delete(k);
@@ -144,7 +172,7 @@ export class BoardState {
       if (!this.inBoard(nx, ny)) continue;
       const nk = this.key(nx, ny);
       const ns = this.wires.get(nk);
-      if (!ns) continue;
+      if (!ns || this.fixedWires.has(nk)) continue;
       ns.delete(OPPOSITE[s]);
       if (ns.size === 0) {
         this.wires.delete(nk);

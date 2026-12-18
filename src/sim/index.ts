@@ -4,6 +4,7 @@ export { buildNetlist, sidePort, portCount, terminalSides, NetlistError } from '
 export type { Netlist } from './netlist';
 export { Circuit } from './circuit';
 export { WireFlow, cellThroughput } from './wires';
+export { equivalentResistance, OPEN_OHMS } from './measure';
 export type { CellFlow, WireFlowResult } from './wires';
 export type { AnyElement, VoltmeterReading } from './circuit';
 export { Battery } from './elements/battery';

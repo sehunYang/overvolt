@@ -16,7 +16,9 @@ export type PartType =
   | 'ammeter'
   | 'galvanometer'
   | 'voltmeter'
-  | 'capacitor';
+  | 'capacitor'
+  /** 측정 단자(고정 전용): 네 변이 이어진 접점. resistance 목표의 a, b */
+  | 'terminal';
 
 export interface PartDef {
   type: PartType;
@@ -86,6 +88,7 @@ const PART_TYPES: readonly PartType[] = [
   'galvanometer',
   'voltmeter',
   'capacitor',
+  'terminal',
 ];
 
 /** 소자 종류별 필수 수치 */
@@ -100,6 +103,7 @@ const REQUIRED: Record<PartType, (keyof PartDef)[]> = {
   galvanometer: [],
   voltmeter: [],
   capacitor: ['C', 'Vmax'],
+  terminal: [],
 };
 const NUMERIC: (keyof PartDef)[] = ['V', 'r', 'capacity', 'Imax', 'R', 'P', 'Rmax', 'C', 'Vmax'];
 
@@ -246,7 +250,9 @@ export function parseStage(raw: Json): StageDef {
   if (conv) {
     (c.arr(conv.items, 'stage.conveyor.items') ?? []).forEach((v, i) => {
       const def = partDef(c, v, `stage.conveyor.items[${i}]`);
-      if (def) items.push(def);
+      if (def?.type === 'terminal')
+        c.fail(`stage.conveyor.items[${i}].type`, '측정 단자는 고정 소자로만 둘 수 있습니다');
+      else if (def) items.push(def);
     });
     interval = c.num(conv, 'interval', 'stage.conveyor', { positive: true }) ?? interval;
     fuse = c.num(conv, 'fuse', 'stage.conveyor', { positive: true }) ?? fuse;
@@ -323,7 +329,12 @@ export function parseStage(raw: Json): StageDef {
         objectives.push({ kind: 'voltage', target: ref('target', ['voltmeter']), ...range() });
         break;
       case 'resistance':
-        objectives.push({ kind: 'resistance', a: ref('a', []), b: ref('b', []), ...range() });
+        objectives.push({
+          kind: 'resistance',
+          a: ref('a', ['terminal']),
+          b: ref('b', ['terminal']),
+          ...range(),
+        });
         break;
       case 'galvanometer_zero': {
         const threshold = c.num(o, 'threshold', path, { optional: true, positive: true });
@@ -429,6 +440,8 @@ export function toPartSpec(
     case 'galvanometer':
     case 'voltmeter':
       return { ...pos, kind: def.type };
+    case 'terminal':
+      throw new Error('측정 단자는 소자가 아닙니다(BoardState.addTerminal).');
   }
 }
 
@@ -437,7 +450,11 @@ export function stageBoard(stage: StageDef): BoardState {
   const b = new BoardState(stage.board.w, stage.board.h);
   for (const [x, y] of stage.board.blocked) b.block(x, y);
   stage.fixed.forEach((f, i) => {
-    const r = b.place(toPartSpec(f, f.id ?? `F${i}`, f.x, f.y, f.rot ?? 0), true);
+    const id = f.id ?? `F${i}`;
+    const r =
+      f.type === 'terminal'
+        ? b.addTerminal(id, f.x, f.y)
+        : b.place(toPartSpec(f, id, f.x, f.y, f.rot ?? 0), true);
     if (!r.ok) throw new StageError([`stage.fixed[${i}]: 놓을 수 없습니다(${r.reason})`]);
   });
   return b;

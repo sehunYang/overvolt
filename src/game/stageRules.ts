@@ -1,0 +1,282 @@
+import {
+  WheatstoneTracker,
+  type Circuit,
+  type Orientation,
+  type SimEvent,
+  type WheatstoneMatch,
+} from '../sim';
+import type { BoardResult, BoardState } from './board';
+import type { Command } from './commands';
+import { Conveyor, type BeltItem } from './conveyor';
+import { evaluate, type ObjectiveStatus } from './objectives';
+import { toPartSpec, type StageDef } from './stage';
+import { TICK_HZ } from './ticker';
+
+/** 과부하 게이지 상승량 (spec 3.3) */
+export const OVERLOAD = { fuse: 0.35, burnout: 0.25, short: 0.4 } as const;
+/** 단락 폭발한 전지를 쓸 수 없는 시간 s */
+export const BATTERY_DOWN = 3;
+/** 오답 뒤 다시 고를 수 있을 때까지 s (임시값, 선생님 확인 필요) */
+export const ANSWER_LOCK = 3;
+/** 특수 이벤트 보너스 */
+export const WHEATSTONE_BONUS = 1500;
+
+export type StageStatus = 'playing' | 'cleared' | 'over';
+export type ExplodeReason = 'fuse' | 'pushed' | 'held';
+export type OverloadCause = 'fuse' | 'burnout' | 'short';
+
+export interface HeldPart {
+  item: BeltItem;
+  orient: Orientation;
+}
+
+export interface ScoreBreakdown {
+  objectives: number;
+  time: number;
+  gauge: number;
+  parts: number;
+  special: number;
+  discards: number;
+  total: number;
+}
+
+export interface StageResult {
+  /** 시작부터 클리어까지 s */
+  clearTime: number;
+  score: ScoreBreakdown;
+  stars: 1 | 2 | 3;
+}
+
+export type StageEvent =
+  | { type: 'arrive'; item: BeltItem }
+  | { type: 'explode'; item: BeltItem; reason: ExplodeReason }
+  | { type: 'overload'; cause: OverloadCause; id: string; gauge: number }
+  | { type: 'battery'; id: string; state: 'down' | 'restored' }
+  | { type: 'discard'; id: string }
+  | { type: 'wheatstone'; match: WheatstoneMatch }
+  | { type: 'answer'; objective: number; correct: boolean }
+  | { type: 'clear'; result: StageResult }
+  | { type: 'over' };
+
+const ok = <T>(value: T): BoardResult<T> => ({ ok: true, value });
+
+/**
+ * 스테이지 모드 규칙(spec 1.3, 1.4, 3.2~3.4). 시간 단위는 게임 틱(60 Hz).
+ * GameSession이 틱마다 부른다.
+ */
+export class StageRules {
+  status: StageStatus = 'playing';
+  /** 과부하 게이지 0..1 */
+  gauge = 0;
+  /** 게이지를 올린 사건 수(★★★ 조건: 0) */
+  explosions = 0;
+  discards = 0;
+  special = 0;
+  held: HeldPart | null = null;
+  readonly conveyor: Conveyor;
+  /** 모든 목표가 이어서 달성된 틱 수 */
+  holdTicks = 0;
+  objectives: ObjectiveStatus[];
+  result: StageResult | null = null;
+  readonly answered = new Set<number>();
+  private answerLockUntil = 0;
+  private readonly batteryDown = new Map<string, number>();
+  private readonly tracker = new WheatstoneTracker();
+  private readonly bonusGiven = new Set<string>();
+  private out: StageEvent[] = [];
+  /** 소손·폭발한 소자(치울 때 버리기 벌점 없음) */
+  private readonly burnt = new Set<string>();
+
+  constructor(readonly stage: StageDef) {
+    const cv = stage.conveyor;
+    this.conveyor = new Conveyor(
+      cv.items,
+      Math.round(cv.interval * TICK_HZ),
+      Math.round(cv.fuse * TICK_HZ),
+      cv.loop,
+    );
+    this.objectives = stage.objectives.map(() => ({ met: false, value: null }));
+  }
+
+  get holdTarget(): number {
+    return Math.round(this.stage.hold * TICK_HZ);
+  }
+
+  drain(): StageEvent[] {
+    const e = this.out;
+    this.out = [];
+    return e;
+  }
+
+  /** 스테이지 전용 명령. 처리하지 않는 명령이면 null. */
+  apply(cmd: Command, board: BoardState, tick: number): BoardResult<unknown> | null {
+    if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
+    switch (cmd.type) {
+      case 'place':
+        return { ok: false, reason: 'not_allowed' };
+      case 'pick': {
+        if (this.held) return { ok: false, reason: 'hand_full' };
+        const item = this.conveyor.take(cmd.item);
+        if (!item) return { ok: false, reason: 'not_found' };
+        this.held = { item, orient: 'h' };
+        return ok(item.id);
+      }
+      case 'rotate': {
+        if (!this.held) return { ok: false, reason: 'empty_hand' };
+        this.held.orient = this.held.orient === 'h' ? 'v' : 'h';
+        return ok(this.held.orient);
+      }
+      case 'put': {
+        if (!this.held) return { ok: false, reason: 'empty_hand' };
+        const { item, orient } = this.held;
+        const spec = toPartSpec(
+          item.def,
+          item.id,
+          cmd.cell[0],
+          cmd.cell[1],
+          orient === 'h' ? 0 : 90,
+        );
+        const r = board.place(spec);
+        if (r.ok) this.held = null;
+        return r;
+      }
+      case 'discard': {
+        if (!this.held) return { ok: false, reason: 'empty_hand' };
+        this.discard(this.held.item.id);
+        this.held = null;
+        return ok(undefined);
+      }
+      case 'remove': {
+        // 배치한 소자 회수 → 버리기(벌점). 소손된 소자 치우기는 벌점 없음(이미 게이지 벌칙).
+        const part = board.part(cmd.id);
+        const r = board.remove(cmd.id);
+        if (r.ok && part && !this.burnt.has(cmd.id)) this.discard(cmd.id);
+        this.burnt.delete(cmd.id);
+        return r;
+      }
+      case 'answer': {
+        const obj = this.stage.objectives[cmd.objective];
+        if (!obj || obj.kind !== 'answer') return { ok: false, reason: 'not_found' };
+        if (tick < this.answerLockUntil) return { ok: false, reason: 'locked' };
+        const correct = cmd.choice === obj.correct;
+        if (correct) this.answered.add(cmd.objective);
+        else this.answerLockUntil = tick + Math.round(ANSWER_LOCK * TICK_HZ);
+        this.out.push({ type: 'answer', objective: cmd.objective, correct });
+        return ok(correct);
+      }
+      default:
+        return null;
+    }
+  }
+
+  private discard(id: string): void {
+    this.discards++;
+    this.out.push({ type: 'discard', id });
+  }
+
+  private overload(cause: OverloadCause, id: string): void {
+    this.explosions++;
+    this.gauge = Math.min(1, this.gauge + OVERLOAD[cause]);
+    this.out.push({ type: 'overload', cause, id, gauge: this.gauge });
+  }
+
+  /** 회로 고장(소손·폭발) */
+  onSimEvent(e: SimEvent, tick: number): void {
+    if (this.status !== 'playing') return;
+    if (e.kind === 'battery') {
+      this.overload('short', e.id);
+      this.batteryDown.set(e.id, tick + Math.round(BATTERY_DOWN * TICK_HZ));
+      this.out.push({ type: 'battery', id: e.id, state: 'down' });
+    } else {
+      this.overload('burnout', e.id);
+      this.burnt.add(e.id);
+    }
+  }
+
+  /** 틱 끝 처리: 전지 복구, 컨베이어·퓨즈, 목표·유지, 클리어·오버 */
+  tick(circuit: Circuit, board: BoardState, tick: number): void {
+    if (this.status !== 'playing') return;
+    for (const [id, until] of [...this.batteryDown]) {
+      if (tick >= until) {
+        this.batteryDown.delete(id);
+        circuit.revive(id);
+        this.out.push({ type: 'battery', id, state: 'restored' });
+      }
+    }
+
+    const ct = this.conveyor.tick();
+    if (ct.pushed) this.explode(ct.pushed, 'pushed');
+    for (const item of ct.expired) this.explode(item, 'fuse');
+    if (ct.arrived) this.out.push({ type: 'arrive', item: ct.arrived });
+    if (this.held) {
+      this.held.item.fuseLeft--;
+      if (this.held.item.fuseLeft <= 0) {
+        const item = this.held.item;
+        this.held = null;
+        this.explode(item, 'held');
+      }
+    }
+
+    // 휘트스톤 특수 이벤트(게이지와 무관, 스테이지당 검류계마다 한 번)
+    for (const m of this.tracker.update(circuit, 1 / TICK_HZ)) {
+      this.out.push({ type: 'wheatstone', match: m });
+      if (!this.bonusGiven.has(m.galvanometer)) {
+        this.bonusGiven.add(m.galvanometer);
+        this.special += WHEATSTONE_BONUS;
+      }
+    }
+
+    if (this.gauge >= 1) {
+      this.status = 'over';
+      this.out.push({ type: 'over' });
+      return;
+    }
+
+    const ctx = { circuit, board, answered: this.answered };
+    this.objectives = this.stage.objectives.map((o, i) => evaluate(o, i, ctx));
+    this.holdTicks = this.objectives.every((o) => o.met) ? this.holdTicks + 1 : 0;
+    if (this.holdTicks >= this.holdTarget) this.clear(board, tick);
+  }
+
+  private explode(item: BeltItem, reason: ExplodeReason): void {
+    this.out.push({ type: 'explode', item, reason });
+    this.overload('fuse', item.id);
+  }
+
+  private clear(board: BoardState, tick: number): void {
+    const clearTime = tick / TICK_HZ;
+    const { par } = this.stage;
+    const partsUsed = board.partList.filter((p) => !p.fixed).length;
+    const s: ScoreBreakdown = {
+      objectives: 1000 * this.stage.objectives.length,
+      time: Math.round(Math.max(0, par.time - clearTime) * 20),
+      gauge: Math.round((1 - this.gauge) * 500),
+      parts: partsUsed <= par.parts ? 200 : 0,
+      special: this.special,
+      discards: 0 - 50 * this.discards, // -0 대신 0
+      total: 0,
+    };
+    s.total = s.objectives + s.time + s.gauge + s.parts + s.special + s.discards;
+    const inPar = clearTime <= par.time;
+    const stars: 1 | 2 | 3 =
+      inPar && this.gauge <= 0.3 + 1e-9 && this.explosions === 0 ? 3 : inPar ? 2 : 1;
+    this.result = { clearTime, score: s, stars };
+    this.status = 'cleared';
+    this.out.push({ type: 'clear', result: this.result });
+  }
+
+  snapshot(): unknown {
+    return [
+      this.status,
+      this.gauge,
+      this.explosions,
+      this.discards,
+      this.special,
+      this.holdTicks,
+      this.held && [this.held.item.id, this.held.item.fuseLeft, this.held.orient],
+      [...this.answered],
+      [...this.batteryDown],
+      this.conveyor.snapshot(),
+    ];
+  }
+}

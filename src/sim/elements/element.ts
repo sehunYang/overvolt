@@ -59,6 +59,13 @@ export abstract class Element<S extends PartSpec = PartSpec> {
   /** 기본: 선형 컨덕턴스 전류만 계산한다. */
   abstract update(v: number, dt: number, t: number, events: SimEvent[]): void;
 
+  /** 고장 상태를 되돌린다(스테이지: 단락 폭발한 전지는 3초 뒤 다시 쓸 수 있다). */
+  revive(): void {
+    if (!this.failed) return;
+    this.failed = false;
+    this.dirty = true;
+  }
+
   protected fail(type: SimEventType, t: number, events: SimEvent[]): void {
     if (this.failed) return;
     this.failed = true;

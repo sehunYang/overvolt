@@ -1,0 +1,81 @@
+import {
+  Bulb,
+  equivalentResistance,
+  findWheatstone,
+  Meter,
+  MIN_CURRENT,
+  sidePort,
+  type Circuit,
+} from '../sim';
+import type { BoardState } from './board';
+import type { ObjectiveDef } from './stage';
+
+export interface ObjectiveContext {
+  circuit: Circuit;
+  board: BoardState;
+  /** 정답을 맞힌 answer 목표 번호 */
+  answered: ReadonlySet<number>;
+}
+
+/** 목표의 현재 값(화면 표시용)과 달성 여부 */
+export interface ObjectiveStatus {
+  met: boolean;
+  /** 비교한 값. 없으면 null(측정 불가, 미구현) */
+  value: number | null;
+}
+
+const within = (v: number, min: number, max: number) => v >= min && v <= max;
+
+/** 목표 판정 (spec 3.2). 이 순간 기준이다. hold 유지는 스테이지 규칙이 센다. */
+export function evaluate(obj: ObjectiveDef, index: number, ctx: ObjectiveContext): ObjectiveStatus {
+  const c = ctx.circuit;
+  switch (obj.kind) {
+    case 'lit': {
+      const b = c.get(obj.target);
+      if (!(b instanceof Bulb)) return { met: false, value: null };
+      const v = b.brightness;
+      return { met: !b.failed && within(v, obj.min, obj.max), value: v };
+    }
+    case 'current': {
+      const m = c.get(obj.target);
+      if (!(m instanceof Meter)) return { met: false, value: null };
+      const v = Math.abs(m.current);
+      return { met: within(v, obj.min, obj.max), value: v };
+    }
+    case 'voltage': {
+      const r = c.voltmeter(obj.target);
+      if (r.floating) return { met: false, value: null };
+      const v = Math.abs(r.volts);
+      return { met: within(v, obj.min, obj.max), value: v };
+    }
+    case 'resistance': {
+      const a = terminalNode(ctx, obj.a);
+      const b = terminalNode(ctx, obj.b);
+      if (a < 0 || b < 0) return { met: false, value: null };
+      const v = equivalentResistance(c, a, b);
+      return { met: Number.isFinite(v) && within(v, obj.min, obj.max), value: v };
+    }
+    case 'galvanometer_zero': {
+      const m = findWheatstone(c).find((w) => w.galvanometer === obj.target);
+      if (!m) return { met: false, value: null };
+      const ig = Math.abs(m.galvanometerCurrent);
+      const met =
+        obj.threshold === undefined
+          ? m.balanced
+          : m.bridgeCurrent > MIN_CURRENT && ig < obj.threshold;
+      return { met, value: ig };
+    }
+    case 'answer':
+      return { met: ctx.answered.has(index), value: null };
+    case 'waveform':
+      // 파형 창(spec 2.5)과 함께 M3에서 만든다.
+      return { met: false, value: null };
+  }
+}
+
+function terminalNode(ctx: ObjectiveContext, id: string): number {
+  const cell = ctx.board.terminals.get(id);
+  if (!cell) return -1;
+  const { width, height } = ctx.board;
+  return ctx.circuit.netlist.portNode[sidePort(width, height, cell[0], cell[1], 'L')] ?? -1;
+}

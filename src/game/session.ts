@@ -4,16 +4,23 @@ import { Ink } from './board';
 import type { Command, LoggedCommand } from './commands';
 import { Rng } from './rng';
 import { stageBoard, type StageDef } from './stage';
+import { StageRules, type StageEvent } from './stageRules';
 import { TICK_HZ } from './ticker';
 
 export type GameEvent =
   | { tick: number; type: 'sim'; event: SimEvent }
-  | { tick: number; type: 'rejected'; cmd: Command; reason: Rejection };
+  | { tick: number; type: 'rejected'; cmd: Command; reason: Rejection }
+  | { tick: number; type: 'stage'; event: StageEvent };
+
+/** sandbox = 소자를 마음대로 놓는 검증·디버그 모드, stage = 컨베이어·게이지·목표 규칙 */
+export type GameMode = 'sandbox' | 'stage';
 
 export interface SessionOptions {
   seed: number;
   /** 시뮬레이션 배속(spec 2.2). 틱마다 1/60초 × 배속만큼 회로 시간을 진행한다. */
   simSpeed?: number;
+  /** 기본 stage */
+  mode?: GameMode;
 }
 
 /**
@@ -29,6 +36,9 @@ export class GameSession {
   readonly ink: Ink;
   readonly circuit: Circuit;
   readonly simSpeed: number;
+  readonly mode: GameMode;
+  /** 스테이지 규칙(샌드박스에서는 null) */
+  readonly rules: StageRules | null;
   readonly log: LoggedCommand[] = [];
   private pending: Command[] = [];
   private events: GameEvent[] = [];
@@ -43,6 +53,8 @@ export class GameSession {
   ) {
     this.rng = new Rng(opts.seed);
     this.simSpeed = opts.simSpeed ?? 1;
+    this.mode = opts.mode ?? 'stage';
+    this.rules = this.mode === 'stage' ? new StageRules(stage) : null;
     this.board = stageBoard(stage);
     this.ink = new Ink(stage.ink.max, stage.ink.regen);
     this.circuit = new Circuit(this.board.toSpec());
@@ -63,6 +75,12 @@ export class GameSession {
 
   /** 한 틱 진행 */
   advance(): void {
+    if (this.finished) {
+      // 끝난 뒤 들어온 입력은 버린다(기록하지 않음). 틱만 센다.
+      this.pending = [];
+      this.tick++;
+      return;
+    }
     const cmds = this.pending;
     this.pending = [];
     for (const cmd of cmds) {
@@ -81,8 +99,15 @@ export class GameSession {
     for (; this.simSteps < target; this.simSteps++) this.circuit.step(DT);
     for (const event of this.circuit.drainEvents()) {
       this.events.push({ tick: this.tick, type: 'sim', event });
+      this.rules?.onSimEvent(event, this.tick);
     }
     this.ink.tick(1 / TICK_HZ);
+    if (this.rules) {
+      this.rules.tick(this.circuit, this.board, this.tick);
+      for (const event of this.rules.drain()) {
+        this.events.push({ tick: this.tick, type: 'stage', event });
+      }
+    }
     this.flowResult = null;
   }
 
@@ -91,7 +116,17 @@ export class GameSession {
     for (let i = 0; i < ticks; i++) this.advance();
   }
 
+  /** 스테이지가 끝났는가(클리어·오버). 끝나면 회로와 시간이 멈춘다. */
+  get finished(): boolean {
+    return this.rules !== null && this.rules.status !== 'playing';
+  }
+
   private apply(cmd: Command): BoardResult<unknown> {
+    const handled = this.rules?.apply(cmd, this.board, this.tick);
+    if (handled) {
+      if (handled.ok && cmd.type === 'put') this.flow = null;
+      return handled;
+    }
     const b = this.board;
     switch (cmd.type) {
       case 'wire': {
@@ -112,6 +147,9 @@ export class GameSession {
         return b.toggleSwitch(cmd.id);
       case 'rheostat':
         return b.setRheostat(cmd.id, cmd.ohms);
+      default:
+        // pick·rotate·put·discard·answer는 스테이지 규칙에서만
+        return { ok: false, reason: 'not_allowed' };
     }
   }
 
@@ -135,6 +173,7 @@ export class GameSession {
       board: this.board.toSpec(),
       v: [...this.circuit.nodeV],
       els,
+      rules: this.rules?.snapshot() ?? null,
     };
     return fnv1a(JSON.stringify(state));
   }
