@@ -122,7 +122,7 @@ export class GameSession {
   }
 
   private apply(cmd: Command): BoardResult<unknown> {
-    const handled = this.rules?.apply(cmd, this.board, this.tick);
+    const handled = this.rules?.apply(cmd, this.board, this.circuit);
     if (handled) {
       if (handled.ok && cmd.type === 'put') this.flow = null;
       return handled;

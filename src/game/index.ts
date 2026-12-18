@@ -15,7 +15,6 @@ export {
   StageRules,
   OVERLOAD,
   BATTERY_DOWN,
-  ANSWER_LOCK,
   WHEATSTONE_BONUS,
   type StageStatus,
   type StageEvent,

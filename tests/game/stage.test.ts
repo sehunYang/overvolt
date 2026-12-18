@@ -30,6 +30,49 @@ function play(s: GameSession, cmds: Command[]): void {
   s.advance();
 }
 
+/**
+ * 5×5 휘트스톤 스테이지: R1 10 Ω, (2,3) 자리는 인자로, R3 30 Ω, R4 = 가변저항 P(50 Ω), 검류계 G.
+ * 평형: P = 60 Ω (R2 = 20 Ω일 때).
+ */
+function bridgeStage(r2: Record<string, unknown>, objective: Record<string, unknown>) {
+  const arm = (id: string, R: number, x: number, y: number) => ({
+    type: 'resistor',
+    id,
+    R,
+    P: 100,
+    x,
+    y,
+    rot: 90,
+  });
+  return parseStage({
+    id: 't-w',
+    chapter: 2,
+    title: 't',
+    board: { w: 5, h: 5 },
+    fixed: [
+      { type: 'battery', V: 6, x: 0, y: 1, rot: 90 },
+      arm('R1', 10, 2, 1),
+      r2,
+      arm('R3', 30, 4, 1),
+      { type: 'rheostat', id: 'P', R: 50, P: 100, x: 4, y: 3, rot: 90 },
+      { type: 'galvanometer', id: 'G', x: 3, y: 2, rot: 0 },
+    ],
+    conveyor: { items: [], interval: 1, fuse: 1, loop: false },
+    objectives: [objective],
+    ink: { max: 40, regen: 0 },
+    par: { time: 30, parts: 0, wires: 20 },
+  });
+}
+
+const BRIDGE_WIRES: Command[] = [
+  ...wires(
+    [0, 1], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [4, 3], [4, 4],
+    [3, 4], [2, 4], [1, 4], [0, 4], [0, 3], [0, 2], [0, 1],
+  ),
+  ...wires([2, 0], [2, 1], [2, 2], [2, 3], [2, 4]),
+  ...wires([2, 2], [3, 2], [4, 2]),
+]; // prettier-ignore
+
 describe('컨베이어와 퓨즈', () => {
   it('첫 소자는 바로, 이후 interval마다 도착한다', () => {
     const s = new GameSession(stage, { seed: 1 });
@@ -235,66 +278,42 @@ describe('목표 종류', () => {
     expect(s.drainEvents()).toContainEqual(expect.objectContaining({ reason: 'fixed' }));
   });
 
-  it('answer: 오답 뒤 3초 잠금, 정답이면 달성', () => {
-    const st = parseStage({
-      id: 't-a',
-      chapter: 2,
-      title: 't',
-      board: { w: 3, h: 1 },
-      fixed: [{ type: 'unknown', id: 'X', R: 47, x: 1, y: 0 }],
-      conveyor: { items: [], interval: 1, fuse: 1, loop: false },
-      objectives: [{ kind: 'answer', target: 'X', choices: [22, 47, 100], correct: 1 }],
-      par: { time: 10, parts: 0, wires: 0 },
-    });
+  it('answer(D14): 평형 전에는 답할 수 없고, 오답은 게이지 +25%', () => {
+    // R2 자리가 미지 저항 X(20 Ω). 가변저항 P를 60 Ω으로 맞추면 평형.
+    const st = bridgeStage(
+      { type: 'unknown', id: 'X', R: 20, P: 100, x: 2, y: 3, rot: 90 },
+      { kind: 'answer', target: 'X', choices: [10, 20, 40], correct: 1 },
+    );
     const s = new GameSession(st, { seed: 1 });
-    play(s, [{ type: 'answer', objective: 0, choice: 0 }]);
+    play(s, BRIDGE_WIRES);
+    s.run(10);
     play(s, [{ type: 'answer', objective: 0, choice: 1 }]);
-    const ev = s.drainEvents();
-    expect(stageEvents(ev)).toEqual([{ type: 'answer', objective: 0, correct: false }]);
-    expect(ev).toContainEqual(expect.objectContaining({ type: 'rejected', reason: 'locked' }));
-    s.run(180);
+    expect(s.drainEvents()).toContainEqual(
+      expect.objectContaining({ type: 'rejected', reason: 'not_balanced' }),
+    );
+    expect(s.rules!.gauge).toBe(0);
+
+    play(s, [{ type: 'rheostat', id: 'P', ohms: 60 }]);
+    s.run(5);
+    play(s, [{ type: 'answer', objective: 0, choice: 2 }]);
+    const ev = stageEvents(s.drainEvents());
+    expect(ev).toContainEqual({ type: 'answer', objective: 0, correct: false });
+    expect(ev).toContainEqual({ type: 'overload', cause: 'answer', id: 'X', gauge: 0.25 });
+
     play(s, [{ type: 'answer', objective: 0, choice: 1 }]);
     expect(s.rules!.objectives[0]!.met).toBe(true);
+    s.run(100);
+    expect(s.rules!.status).toBe('cleared');
+    expect(s.rules!.result!.stars).toBe(2); // 게이지 사건 1회 → ★★★ 아님
   });
 
   it('galvanometer_zero + 휘트스톤 특수 이벤트 보너스 +1500', () => {
-    const arm = (id: string, R: number, x: number, y: number) => ({
-      type: 'resistor',
-      id,
-      R,
-      P: 100,
-      x,
-      y,
-      rot: 90,
-    });
-    const st = parseStage({
-      id: 't-w',
-      chapter: 2,
-      title: 't',
-      board: { w: 5, h: 5 },
-      fixed: [
-        { type: 'battery', V: 6, x: 0, y: 1, rot: 90 },
-        arm('R1', 10, 2, 1),
-        arm('R2', 20, 2, 3),
-        arm('R3', 30, 4, 1),
-        { type: 'rheostat', id: 'P', R: 50, P: 100, x: 4, y: 3, rot: 90 },
-        { type: 'galvanometer', id: 'G', x: 3, y: 2, rot: 0 },
-      ],
-      conveyor: { items: [], interval: 1, fuse: 1, loop: false },
-      objectives: [{ kind: 'galvanometer_zero', target: 'G' }],
-      ink: { max: 40, regen: 0 },
-      par: { time: 30, parts: 0, wires: 20 },
-    });
-    const ring: Cell[] = [
-      [0, 1], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2], [4, 3], [4, 4],
-      [3, 4], [2, 4], [1, 4], [0, 4], [0, 3], [0, 2], [0, 1],
-    ]; // prettier-ignore
+    const st = bridgeStage(
+      { type: 'resistor', id: 'R2', R: 20, P: 100, x: 2, y: 3, rot: 90 },
+      { kind: 'galvanometer_zero', target: 'G' },
+    );
     const s = new GameSession(st, { seed: 1 });
-    play(s, [
-      ...wires(...ring),
-      ...wires([2, 0], [2, 1], [2, 2], [2, 3], [2, 4]),
-      ...wires([2, 2], [3, 2], [4, 2]),
-    ]);
+    play(s, BRIDGE_WIRES);
     s.run(30);
     expect(s.rules!.objectives[0]!.met).toBe(false); // 50 Ω: 비평형
     play(s, [{ type: 'rheostat', id: 'P', ohms: 60 }]);

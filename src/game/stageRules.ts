@@ -1,4 +1,5 @@
 import {
+  findWheatstone,
   WheatstoneTracker,
   type Circuit,
   type Orientation,
@@ -12,18 +13,16 @@ import { evaluate, type ObjectiveStatus } from './objectives';
 import { toPartSpec, type StageDef } from './stage';
 import { TICK_HZ } from './ticker';
 
-/** 과부하 게이지 상승량 (spec 3.3) */
-export const OVERLOAD = { fuse: 0.35, burnout: 0.25, short: 0.4 } as const;
+/** 과부하 게이지 상승량 (spec 3.3). answer = 3지선다 오답(D14) */
+export const OVERLOAD = { fuse: 0.35, burnout: 0.25, short: 0.4, answer: 0.25 } as const;
 /** 단락 폭발한 전지를 쓸 수 없는 시간 s */
 export const BATTERY_DOWN = 3;
-/** 오답 뒤 다시 고를 수 있을 때까지 s (임시값, 선생님 확인 필요) */
-export const ANSWER_LOCK = 3;
 /** 특수 이벤트 보너스 */
 export const WHEATSTONE_BONUS = 1500;
 
 export type StageStatus = 'playing' | 'cleared' | 'over';
 export type ExplodeReason = 'fuse' | 'pushed' | 'held';
-export type OverloadCause = 'fuse' | 'burnout' | 'short';
+export type OverloadCause = 'fuse' | 'burnout' | 'short' | 'answer';
 
 export interface HeldPart {
   item: BeltItem;
@@ -79,7 +78,6 @@ export class StageRules {
   objectives: ObjectiveStatus[];
   result: StageResult | null = null;
   readonly answered = new Set<number>();
-  private answerLockUntil = 0;
   private readonly batteryDown = new Map<string, number>();
   private readonly tracker = new WheatstoneTracker();
   private readonly bonusGiven = new Set<string>();
@@ -109,7 +107,7 @@ export class StageRules {
   }
 
   /** 스테이지 전용 명령. 처리하지 않는 명령이면 null. */
-  apply(cmd: Command, board: BoardState, tick: number): BoardResult<unknown> | null {
+  apply(cmd: Command, board: BoardState, circuit: Circuit): BoardResult<unknown> | null {
     if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
     switch (cmd.type) {
       case 'place':
@@ -155,13 +153,18 @@ export class StageRules {
         return r;
       }
       case 'answer': {
+        // D14: 미지 저항이 팔에 들어간 휘트스톤 다리가 평형일 때만 답할 수 있다. 오답은 게이지 +25%.
         const obj = this.stage.objectives[cmd.objective];
         if (!obj || obj.kind !== 'answer') return { ok: false, reason: 'not_found' };
-        if (tick < this.answerLockUntil) return { ok: false, reason: 'locked' };
+        if (this.answered.has(cmd.objective)) return ok(true);
+        const balanced = findWheatstone(circuit).some(
+          (m) => m.balanced && m.arms.includes(obj.target),
+        );
+        if (!balanced) return { ok: false, reason: 'not_balanced' };
         const correct = cmd.choice === obj.correct;
-        if (correct) this.answered.add(cmd.objective);
-        else this.answerLockUntil = tick + Math.round(ANSWER_LOCK * TICK_HZ);
         this.out.push({ type: 'answer', objective: cmd.objective, correct });
+        if (correct) this.answered.add(cmd.objective);
+        else this.overload('answer', obj.target);
         return ok(correct);
       }
       default:

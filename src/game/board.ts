@@ -24,8 +24,8 @@ export type Rejection =
   | 'hand_full'
   /** 들고 있는 소자가 없음 */
   | 'empty_hand'
-  /** 잠깐 막혀 있음(오답 뒤 대기 등) */
-  | 'locked'
+  /** 휘트스톤 평형을 맞추기 전에는 답할 수 없음 */
+  | 'not_balanced'
   /** 스테이지가 끝남 */
   | 'not_playing';
 

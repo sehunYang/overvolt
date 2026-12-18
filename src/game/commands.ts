@@ -25,7 +25,7 @@ export type Command =
   | { type: 'put'; cell: Cell }
   /** 들고 있는 소자를 버리기 깔때기에 */
   | { type: 'discard' }
-  /** 3지선다 답(미지 저항) */
+  /** 3지선다 답(미지 저항). 그 저항이 든 휘트스톤 다리가 평형일 때만, 오답은 게이지 +25% */
   | { type: 'answer'; objective: number; choice: number };
 
 /** 기록된 명령: 적용된 틱 번호와 함께 */
