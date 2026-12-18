@@ -1,0 +1,24 @@
+import type { PartSpec } from '../sim';
+import type { Cell } from './board';
+
+/**
+ * 플레이어 입력 명령. 화면(입력 처리)이 만들고, 세션이 다음 틱에 적용한다.
+ * 모두 JSON으로 저장할 수 있어 리플레이 기록이 된다.
+ */
+export type Command =
+  /** 드래그 중 이웃한 두 칸 사이 도선 한 구간 */
+  | { type: 'wire'; from: Cell; to: Cell }
+  /** 칸의 도선 지우기(우클릭 드래그) */
+  | { type: 'erase'; cell: Cell }
+  /** 소자 놓기(샌드박스. 스테이지·아케이드는 M2에서 컨베이어 소자로 제한) */
+  | { type: 'place'; part: PartSpec }
+  /** 배치한 소자 회수 */
+  | { type: 'remove'; id: string }
+  | { type: 'toggle'; id: string }
+  | { type: 'rheostat'; id: string; ohms: number };
+
+/** 기록된 명령: 적용된 틱 번호와 함께 */
+export interface LoggedCommand {
+  tick: number;
+  cmd: Command;
+}

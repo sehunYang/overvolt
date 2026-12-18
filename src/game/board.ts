@@ -1,0 +1,249 @@
+import type { BoardSpec, PartSpec, Side } from '../sim';
+
+export type Cell = readonly [number, number];
+
+export interface PlacedPart {
+  spec: PartSpec;
+  /** 스테이지가 미리 놓은 고정 소자(옮기기·회수 불가) */
+  fixed: boolean;
+}
+
+/** 보드 조작이 거절된 이유. 화면은 이것으로 "치직" 소리·흔들림을 고른다. */
+export type Rejection =
+  | 'out_of_board'
+  | 'blocked'
+  | 'occupied'
+  | 'not_adjacent'
+  | 'no_ink'
+  | 'fixed'
+  | 'not_found'
+  | 'wrong_kind';
+
+export type BoardResult<T = void> = { ok: true; value: T } | { ok: false; reason: Rejection };
+
+const ok = <T>(value: T): BoardResult<T> => ({ ok: true, value });
+const no = (reason: Rejection): BoardResult<never> => ({ ok: false, reason });
+
+const OPPOSITE: Record<Side, Side> = { L: 'R', R: 'L', T: 'B', B: 'T' };
+
+/**
+ * 게임 보드 상태(spec 1.1~1.3). 회로 엔진에는 toSpec()으로 넘긴다.
+ * 바뀔 때마다 version이 올라간다. 세션은 version이 바뀐 틱에만 넷리스트를 다시 만든다.
+ */
+export class BoardState {
+  readonly blocked = new Set<number>();
+  private readonly wires = new Map<number, Set<Side>>();
+  private readonly parts = new Map<string, PlacedPart>();
+  private readonly partAt = new Map<number, string>();
+  version = 0;
+
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
+
+  key(x: number, y: number): number {
+    return y * this.width + x;
+  }
+
+  inBoard(x: number, y: number): boolean {
+    return (
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      x >= 0 &&
+      y >= 0 &&
+      x < this.width &&
+      y < this.height
+    );
+  }
+
+  partAtCell(x: number, y: number): PlacedPart | undefined {
+    const id = this.partAt.get(this.key(x, y));
+    return id === undefined ? undefined : this.parts.get(id);
+  }
+
+  wireSides(x: number, y: number): ReadonlySet<Side> | undefined {
+    return this.wires.get(this.key(x, y));
+  }
+
+  part(id: string): PlacedPart | undefined {
+    return this.parts.get(id);
+  }
+
+  get partList(): PlacedPart[] {
+    return [...this.parts.values()];
+  }
+
+  /** 도선 칸 수(효율 보너스 par.wires 비교용) */
+  get wireCellCount(): number {
+    return this.wires.size;
+  }
+
+  block(x: number, y: number): void {
+    this.blocked.add(this.key(x, y));
+    this.version++;
+  }
+
+  /** 칸에 무엇이든 놓을 수 있는가(보드 안, 막힌 칸 아님) */
+  private usable(x: number, y: number): Rejection | null {
+    if (!this.inBoard(x, y)) return 'out_of_board';
+    if (this.blocked.has(this.key(x, y))) return 'blocked';
+    return null;
+  }
+
+  /**
+   * 이웃한 두 칸 사이 도선 한 구간. 드래그하는 동안 칸을 넘을 때마다 부른다.
+   * 도선 칸 쪽에만 변을 더한다(소자 칸은 단자 변이 그 자리를 맡는다).
+   * 반환값: 도선이 새로 지나가게 된 칸 수 = 쓴 잉크.
+   */
+  drawSegment(from: Cell, to: Cell, ink: number): BoardResult<number> {
+    const [x0, y0] = from;
+    const [x1, y1] = to;
+    const bad = this.usable(x0, y0) ?? this.usable(x1, y1);
+    if (bad) return no(bad);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return no('not_adjacent');
+    const side: Side = dx === 1 ? 'R' : dx === -1 ? 'L' : dy === 1 ? 'B' : 'T';
+    const ends: [number, number, Side][] = [
+      [x0, y0, side],
+      [x1, y1, OPPOSITE[side]],
+    ];
+    // 잉크: 아직 도선이 없던 도선 칸 하나당 1
+    let cost = 0;
+    for (const [x, y] of ends) {
+      if (!this.partAt.has(this.key(x, y)) && !this.wires.has(this.key(x, y))) cost++;
+    }
+    if (cost > ink) return no('no_ink');
+    let changed = false;
+    for (const [x, y, s] of ends) {
+      const k = this.key(x, y);
+      if (this.partAt.has(k)) continue;
+      let set = this.wires.get(k);
+      if (!set) this.wires.set(k, (set = new Set()));
+      if (!set.has(s)) {
+        set.add(s);
+        changed = true;
+      }
+    }
+    if (changed) this.version++;
+    return ok(cost);
+  }
+
+  /** 칸의 도선을 모두 지운다. 이웃 칸에서 이 칸으로 오던 변도 지운다. 반환값: 지운 도선 칸 수. */
+  eraseCell(x: number, y: number): BoardResult<number> {
+    if (!this.inBoard(x, y)) return no('out_of_board');
+    const k = this.key(x, y);
+    const sides = this.wires.get(k);
+    if (!sides) return ok(0);
+    this.wires.delete(k);
+    let erased = 1;
+    for (const s of sides) {
+      const [nx, ny] =
+        s === 'L' ? [x - 1, y] : s === 'R' ? [x + 1, y] : s === 'T' ? [x, y - 1] : [x, y + 1];
+      if (!this.inBoard(nx, ny)) continue;
+      const nk = this.key(nx, ny);
+      const ns = this.wires.get(nk);
+      if (!ns) continue;
+      ns.delete(OPPOSITE[s]);
+      if (ns.size === 0) {
+        this.wires.delete(nk);
+        erased++;
+      }
+    }
+    this.version++;
+    return ok(erased);
+  }
+
+  place(spec: PartSpec, fixed = false): BoardResult {
+    const bad = this.usable(spec.x, spec.y);
+    if (bad) return no(bad);
+    const k = this.key(spec.x, spec.y);
+    if (this.partAt.has(k) || this.wires.has(k)) return no('occupied');
+    if (this.parts.has(spec.id)) return no('occupied');
+    this.parts.set(spec.id, { spec: { ...spec }, fixed });
+    this.partAt.set(k, spec.id);
+    this.version++;
+    return ok(undefined);
+  }
+
+  /** 배치한 소자 회수(→ 버리기, spec 1.3). 고정 소자는 안 된다. */
+  remove(id: string): BoardResult<PartSpec> {
+    const p = this.parts.get(id);
+    if (!p) return no('not_found');
+    if (p.fixed) return no('fixed');
+    this.parts.delete(id);
+    this.partAt.delete(this.key(p.spec.x, p.spec.y));
+    this.version++;
+    return ok(p.spec);
+  }
+
+  toggleSwitch(id: string): BoardResult<boolean> {
+    const p = this.parts.get(id);
+    if (!p) return no('not_found');
+    if (p.spec.kind !== 'switch') return no('wrong_kind');
+    p.spec = { ...p.spec, closed: !p.spec.closed };
+    this.version++;
+    return ok(p.spec.closed);
+  }
+
+  setRheostat(id: string, ohms: number): BoardResult<number> {
+    const p = this.parts.get(id);
+    if (!p) return no('not_found');
+    if (p.spec.kind !== 'rheostat') return no('wrong_kind');
+    const max = p.spec.maxOhms ?? 100;
+    const v = Math.max(0, Math.min(max, Math.round(ohms)));
+    if (v !== p.spec.ohms) {
+      p.spec = { ...p.spec, ohms: v };
+      this.version++;
+    }
+    return ok(v);
+  }
+
+  /** 회로 엔진 입력. 칸 순서·소자 순서가 늘 같다(결정성). */
+  toSpec(): BoardSpec {
+    const wires = [...this.wires.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([k, s]) => ({
+        x: k % this.width,
+        y: Math.floor(k / this.width),
+        sides: (['L', 'R', 'T', 'B'] as const).filter((x) => s.has(x)),
+      }));
+    const parts = [...this.parts.values()]
+      .map((p) => p.spec)
+      .sort((a, b) => this.key(a.x, a.y) - this.key(b.x, b.y));
+    return { width: this.width, height: this.height, wires, parts };
+  }
+}
+
+/** 도선 잉크 게이지(spec 1.2). 시간이 지나면 다시 찬다. */
+export class Ink {
+  value: number;
+
+  constructor(
+    readonly max: number,
+    /** 초당 충전량(칸/초) */
+    readonly regen: number,
+    /** 지울 때 돌려받는 비율 */
+    readonly refund = 0.5,
+  ) {
+    this.value = max;
+  }
+
+  /** 정수 칸만 쓸 수 있다 */
+  get available(): number {
+    return Math.floor(this.value + 1e-9);
+  }
+
+  spend(n: number): void {
+    this.value = Math.max(0, this.value - n);
+  }
+
+  give(n: number): void {
+    this.value = Math.min(this.max, this.value + n);
+  }
+
+  tick(dt: number): void {
+    this.give(this.regen * dt);
+  }
+}

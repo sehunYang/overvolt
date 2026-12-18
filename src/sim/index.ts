@@ -3,6 +3,8 @@ export * from './constants';
 export { buildNetlist, sidePort, portCount, terminalSides, NetlistError } from './netlist';
 export type { Netlist } from './netlist';
 export { Circuit } from './circuit';
+export { WireFlow, cellThroughput } from './wires';
+export type { CellFlow, WireFlowResult } from './wires';
 export type { AnyElement, VoltmeterReading } from './circuit';
 export { Battery } from './elements/battery';
 export { Bulb } from './elements/bulb';

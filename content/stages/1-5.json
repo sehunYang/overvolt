@@ -1,0 +1,26 @@
+{
+  "id": "1-5",
+  "chapter": 1,
+  "title": "stage.1-5.title",
+  "board": { "w": 7, "h": 5, "blocked": [[3, 2]] },
+  "fixed": [
+    { "type": "battery", "x": 0, "y": 2, "rot": 90, "V": 6 },
+    { "type": "ammeter", "id": "A1", "x": 6, "y": 2, "rot": 90 }
+  ],
+  "conveyor": {
+    "items": [
+      { "type": "resistor", "R": 12 },
+      { "type": "resistor", "R": 5 },
+      { "type": "resistor", "R": 20 }
+    ],
+    "interval": 4.5,
+    "fuse": 12,
+    "loop": true
+  },
+  "objectives": [{ "kind": "current", "target": "A1", "min": 0.48, "max": 0.52 }],
+  "hold": 1.5,
+  "ink": { "max": 18, "regen": 0.5 },
+  "par": { "time": 35, "parts": 1, "wires": 12 },
+  "concept": "concept.ohm",
+  "debrief": "debrief.1-5"
+}
