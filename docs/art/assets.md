@@ -13,24 +13,29 @@
 7. 생성 이미지의 이용 조건은 OpenAI 약관을 따른다. 3차 대중 공개 전에 한 번 확인한다.
 
 ## 재질·형태 원칙 (v7 시안 피드백, 모든 요소 공통)
-- **날카로운 가공 금속.** 건메탈·브러시드 스틸·크롬. 둥글고 말랑한 장난감 느낌 금지.
+- **화풍: 반사실·반그래픽 (D16).** 사진 같은 렌더링이 아니라 굵게 단순화한 형태, 또렷한 외곽선, 2~3단 셀 음영과 칼같이 끊기는 하이라이트 띠. 잔 질감·잔 디테일은 줄인다.
+- **날카로운 가공 금속.** 건메탈·스틸·크롬. 둥글고 말랑한 장난감 느낌 금지.
 - **모서리는 모따기(45°)나 직각.** 둥근 모서리 금지(유리 전구·원통 소자처럼 실제로 둥근 부분만 예외).
 - **반사는 경계가 또렷한 띠.** 부드러운 그라데이션 대신 밝은 하이라이트가 칼로 자른 듯 끊긴다.
 - 나사는 육각 볼트, 표시창·게이지는 각진 칸, 깔때기·조명 갓은 면이 나뉜 다면체.
 - **글꼴**: 숫자·영문은 Chakra Petch(모서리를 깎은 기계 글꼴), 한글은 Orbit. 둥근 글꼴(Orbitron, Noto Sans KR 등)은 쓰지 않는다.
-- **색: 저채도 (✅ 확정: 채도 55% · 밝기 88% · 대비 105%, v10 비교에서 선택).** 흑백 명암 대비를 먼저 지키고 색은 얇게 얹는다. 배경·금속·PCB는 거의 무채색(어두운 회녹색), 신호색만 약하게 남긴다.
-  - 시안 기준 팔레트: 배경 `#07090b`, PCB `#151b1a`, 칸 `#101514`, 도선 빛 `#a9d3da`, 강조 `#b9789f`, 위험 `#c8574a`, 정상 `#86b597`, 금 접점 `#c9ad6e`, 열 `#d98a50`
+- **색: 금속 무채색 + 특징 색 두 가지 (D16).** 화면 대부분은 금속 회색 명암으로 만든다. 특징 색은 **전구 노랑**(빛·전류·강조)과 **과열 빨강**(과열·위험)뿐이다. 파랑·시안·보라·마젠타는 쓰지 않는다. 최종 화면 톤 필터(채도 55% · 밝기 88% · 대비 105%, D13)는 그대로 둔다.
+  - 팔레트: [`style-guide.md`](style-guide.md) §6 표를 따른다.
   - 어두운 부분을 뭉개지 않는다(대비를 과하게 올리면 벨트·깔때기 디테일이 사라진다).
 - 조명: 천장 조명이 위에서 비추고 바깥으로 어두워진다. 이미지 에셋 자체는 위쪽에서 오는 빛을 기준으로 그린다.
 
 ## 공통 스타일 문구(모든 프롬프트 앞에 붙임)
 ```
-Game sprite for a dark industrial-cyber arcade puzzle game about electric circuits.
+Game sprite for an industrial arcade puzzle game about electric circuits.
+Semi-realistic, semi-graphic stylized illustration: bold simplified shapes, clean dark outlines,
+cel-shaded metal with 2 to 3 tone steps and crisp graphic highlight bands, very little texture noise.
+Not photorealistic, not a 3D render, no tiny photographic detail.
 2.5D view from slightly above, key light from directly overhead.
-Sharp machined metal: gunmetal, brushed steel and chrome with chamfered 45-degree edges,
-hard-edged specular highlights, hex bolts, crisp panel seams. No rounded toy-like shapes.
-Subtle cyan and magenta accent lights only where noted. High contrast, readable at small size.
-Centered, no text, no letters, no numbers, no logo, no watermark.
+Machined metal: gunmetal, steel and chrome in neutral greys, chamfered 45-degree edges,
+hex bolts, crisp panel seams. No rounded toy-like shapes.
+Color palette: neutral metallic greys only. No blue, no cyan, no purple, no magenta, no neon lights.
+The only accent colors allowed are warm bulb yellow and overheat red, and only where noted.
+High contrast, readable at small size. Centered, no text, no letters, no numbers, no symbols, no logo, no watermark.
 ```
 - 투명 배경이 필요한 에셋에는 끝에 `Transparent background.` 를 붙인다.
 
@@ -41,25 +46,25 @@ Centered, no text, no letters, no numbers, no logo, no watermark.
 
 | 파일명 | 내용 | 프롬프트(공통 문구 뒤에 붙임) |
 |---|---|---|
-| `comp_battery.png` | 전지 | `A cylindrical battery cell lying horizontally, positive terminal cap on the right side, short metal lead wires extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_battery.png` | 전지 | `A cylindrical battery cell lying horizontally, clearly a battery not a resistor: thick dark gunmetal body with a ribbed steel collar at the left (negative) end and a raised round positive terminal nub protruding on the right end, no markings, short metal lead wires extending exactly to the left and right edges at vertical center. Transparent background.` |
 | `comp_resistor_body.png` | 저항 몸통(색 띠 없음) | `An axial resistor lying horizontally, plain smooth dark ceramic body with NO color bands, thin metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
 | `comp_bulb.png` | 꺼진 전구 | `A small incandescent light bulb seen from above, mounted on a horizontal base, unlit glass with visible filament, metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
 | `comp_bulb_broken.png` | 끊어진 전구 | 위 `comp_bulb.png` 문구 + `The filament is snapped and the glass is slightly smoky.` |
 | `comp_switch_open.png` | 열린 스위치 | `A knife switch lying horizontally, lever raised and open, two contact posts, metal leads extending exactly to the left and right edges at vertical center. Transparent background.` |
 | `comp_switch_closed.png` | 닫힌 스위치 | 위 문구에서 `lever raised and open` → `lever down and closed, touching both contacts` |
 | `comp_rheostat.png` | 가변저항 몸통 | `A slide rheostat lying horizontally: a coil of resistance wire on a dark frame with an empty slider track on top (no slider knob), leads extending exactly to the left and right edges at vertical center. Transparent background.` |
-| `comp_meter.png` | 계측기 공통 몸통 | `A round analog panel meter with a blank dial face (no needle, no markings text, only tick marks), dark bezel, leads extending exactly to the left and right edges at vertical center. Transparent background.` (A/V/G 글자와 바늘은 코드가 그림) |
-| `comp_capacitor.png` | 축전기 | `An electrolytic capacitor lying horizontally, dark cylindrical can with a subtle stripe on one side, leads extending exactly to the left and right edges at vertical center. Transparent background.` |
-| `comp_unknown.png` | 미지 저항 상자 | `A sealed black mystery box component with glowing seams, leads extending exactly to the left and right edges at vertical center. Transparent background.` (물음표는 코드가 그림) |
-| `fx_burnt_overlay.png` | 소손 덧씌우기 | `Scorch marks and soot, irregular charred stain shape, semi-transparent, to be overlaid on a burnt electronic component. Transparent background.` |
+| `comp_meter.png` | 계측기 공통 몸통 | `A round analog panel meter with a blank dark grey dial face (no needle, no markings text, only light tick marks), dark steel bezel, leads extending exactly to the left and right edges at vertical center. Transparent background.` (A/V/G 글자와 바늘은 코드가 그림) |
+| `comp_capacitor.png` | 축전기 | `An electrolytic capacitor lying horizontally, dark cylindrical can with a subtle lighter steel stripe on one side, leads extending exactly to the left and right edges at vertical center. Transparent background.` |
+| `comp_unknown.png` | 미지 저항 상자 | `A sealed black mystery box component with deep dark panel seams and an empty flat center plate, leads extending exactly to the left and right edges at vertical center. Transparent background.` (물음표는 코드가 그림) |
+| `fx_burnt_overlay.png` | 소손 덧씌우기 | `Scorch marks and soot, irregular charred stain shape with a few dull overheat-red embers, semi-transparent, to be overlaid on a burnt electronic component. Only the stain, no component. Transparent background.` |
 
 보드·UI:
 | 파일명 | 크기 | 프롬프트 |
 |---|---|---|
-| `board_pcb_tile.png` | 512×512, **불투명, 이음매 없이 반복** | `Seamless tileable texture of a dark printed circuit board, very subtle traces and vias, low contrast so that bright neon elements on top stand out. Opaque.` |
-| `cell_blocked.png` | 256×256, 투명 | `A raised block of dark epoxy with yellow-black hazard edge, filling the whole square tile, meaning this grid cell is blocked. Transparent background.` |
-| `ui_conveyor_tile.png` | 256×128, **좌우 이음매 없이 반복** | `Seamless horizontally tileable conveyor belt segment seen from above, dark rubber belt with faint cyan guide lights on both rails. Opaque.` |
-| `ui_trash_ground.png` | 256×256, 투명 | `A disposal bin designed like an electrical ground terminal, dark metal with glowing cyan rim. Transparent background.` |
+| `board_pcb_tile.png` | 512×512, **불투명, 이음매 없이 반복** | `Seamless tileable texture of a dark printed circuit board, very subtle traces and vias, low contrast so that bright elements on top stand out. Opaque. This is a full-bleed background texture, not an object: fill the entire frame edge to edge with uniform PCB surface, flat top-down orthographic view, no central object, no frame, no border, no bolts, no lights. Nearly black neutral grey, very low contrast.` |
+| `cell_blocked.png` | 256×256, 투명 | `A raised block of dark epoxy with a muted yellow-black hazard edge, filling the whole square tile edge to edge, flat top, no pedestal, meaning this grid cell is blocked. Transparent background.` |
+| `ui_conveyor_tile.png` | 256×128, **좌우 이음매 없이 반복** | `Seamless horizontally tileable conveyor belt segment seen from above, dark rubber belt with steel side rails and hex bolts, no lights. Opaque.` |
+| `ui_trash_ground.png` | 256×256, 투명 | `A disposal bin designed like an electrical ground terminal, dark steel with a bright chamfered steel rim, no glow. Transparent background.` |
 
 ## B등급 — M3까지(목표 1/31)
 | 파일명 | 크기 | 내용 |
@@ -74,7 +79,7 @@ Centered, no text, no letters, no numbers, no logo, no watermark.
 | 파일명 | 크기 | 내용 |
 |---|---|---|
 | `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로 |
-| `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 네온 전류가 흐르는 원경 |
+| `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 전구 노랑 빛 전류가 흐르는 원경 |
 | `board_power_terminal.png` | 256×256, 투명 | 아케이드 전원 단자(보드 가장자리 소켓) |
 | `board_order_port.png` | 256×256, 투명 | 아케이드 주문 단자(목표 부하가 꽂히는 소켓) |
 
@@ -84,22 +89,22 @@ Centered, no text, no letters, no numbers, no logo, no watermark.
 - [ ] 단자가 좌우 가장자리 세로 중앙에 닿는가(빌드 스크립트가 경고를 띄움)
 - [ ] 글자·숫자가 들어가지 않았는가
 - [ ] 투명 배경 에셋의 가장자리에 흰 테두리가 남지 않았는가
-- [ ] 네온 컬러(시안·마젠타)가 다른 에셋과 같은 톤인가
+- [ ] 파랑·시안·보라·마젠타가 없고, 특징 색은 전구 노랑·과열 빨강뿐인가(검사 스크립트가 경고)
+- [ ] 반사실·반그래픽 화풍(외곽선, 2~3단 음영)이 다른 에셋과 같은가
+- [ ] 상태가 다른 짝(전구·끊어진 전구 등)이 겹쳐 놓았을 때 몸통이 어긋나지 않는가
 
 ---
 
 ## 생성 기록
 
-### A등급 (2026-12-19) — 15종 통과, `assets/raw/`
-- 1차: 위 표의 프롬프트 그대로 15종 × 2장(29장 저장, 축전기 1장은 저장 실패).
-- 2차 6장:
-  - `board_pcb_tile`: 1차가 바닥 질감 대신 물건을 그려 탈락. 문구 끝에 다음을 더해 다시 생성 →
-    `This is a full-bleed background texture, not an object: fill the entire frame edge to edge with uniform PCB surface, flat top-down orthographic view, no central object, no frame, no border, no bolts, no glowing lights. Nearly black green-grey, very low contrast.`
-  - **상태가 다른 짝**(`comp_bulb_broken`, `comp_switch_closed`)은 고른 원본(`comp_bulb`, `comp_switch_open`)을 참조 이미지로 넣고 "바뀌는 부분만 바꾸라"고 편집시켜 받침·위치를 맞췄다. 짝 에셋은 앞으로도 이 방식으로 만든다.
+### A등급 v2 (2026-12-19) — 15종 통과, `assets/raw/`
+- v1(사실적 렌더링 + 시안·마젠타 띠)은 선생님 피드백으로 폐기: "지나치게 사실적", "파랑·보라 계열이 구림" → D16.
+- 공통 문구를 위 v2로 바꾸고 15종을 다시 생성(26장 + 시험 3장 + 짝 4장 = 33장). 파랑·보라 계열 픽셀은 33장 모두 0.
+- 전지는 기호 없이 **형태로 극성**을 보이게 했다(왼쪽 주름 고리, 오른쪽 돌출 단자). 계측기 문자판은 어두운 회색.
+- 짝 에셋(`comp_bulb_broken`, `comp_switch_closed`)은 고른 원본을 참조 이미지로 넣고 바뀌는 부분만 편집시킨 뒤 몸통을 정합했다.
 - 후처리(그림은 건드리지 않고 배치만):
-  - 소자: 정사각형으로 맞추고(가로로 긴 원본은 위아래 투명 여백), 두 단자가 정확히 세로 중앙에 오도록 위치를 옮기거나 여백을 더한다. 여백 때문에 단자가 짧아지면 단자 끝 열을 복제해 늘린다.
-  - 닫힌 스위치는 열린 스위치에 몸통을 정합(크기·위치)했다.
+  - 소자: 정사각형으로 맞추고, 두 단자가 정확히 세로 중앙에 오도록 위치를 옮기거나 여백을 더한다. 짝은 같은 방식으로. 여백 때문에 단자가 짧아지면 단자 끝에서 6px 안쪽 열을 복제해 늘린다(맨 끝 열은 외곽선이라 검게 늘어남).
   - `board_pcb_tile`: 반 칸 밀어 겹치는 방식으로 상하좌우 이음매 제거.
-  - `ui_conveyor_tile`: 벨트 무늬 주기에 맞는 폭으로 2:1을 잘라 이음매 제거.
+  - `ui_conveyor_tile`: 벨트 무늬 주기에 맞는 폭으로 2:1을 잘라 이음매 제거. v2 벨트는 방향 없는 빗살 무늬라 좌우 반전이 필요 없다.
+  - `cell_blocked`: 칸을 가장자리까지 꽉 채운 평판이라 투명 부분이 없다(의도대로).
   - 저장 크기는 게임 크기의 2배(소자 512, PCB 1024, 컨베이어 512×256). 1배·WebP·아틀라스는 빌드 단계에서.
-- 승인 때 볼 것: 전지의 −/+ 기호와 빨간 캡, 계측기 흰 문자판의 밝기, 모든 소자에 들어간 시안·마젠타 띠, 컨베이어 화살표 방향(코드에서 좌우 반전), 막힌 칸의 받침.
