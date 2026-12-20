@@ -79,9 +79,11 @@ def wire_bits():
             bits.append((x, y, cols))
     return tile, bits
 tile, bits = wire_bits()
+NF, FADE0 = 24, 9                                       # fall and pile up first, then the pile fades slowly
 fr = []
-for f in range(14):
+for f in range(NF):
     im = Image.new('RGBA', (WT, WH))
+    fade = max(0.0, (f - FADE0) / (NF - 1 - FADE0))     # 0 -> 1 over the second half
     for i, (x, y, cols) in enumerate(bits):
         h = (i * 37 + x * 13) % 17 / 16                     # per-chunk spread
         start = abs(x - WT / 2) / (WT / 2) * 2            # cracks run out from the middle
@@ -91,14 +93,18 @@ for f in range(14):
                 put(im, x + k // 2, y + k % 2, c[:3] if not (f >= 1 and x % 12 == 6 and k < 2) else MET[0])
             continue
         vx = (h - 0.5) * 1.2 + (x - WT / 2) * 0.01
-        gx = x + vx * t; gy = min(WH - 4, y - (0.8 + h * 0.6) * t + 0.36 * t * t)   # hops, falls, rests on the floor
-        age = t / 11
-        if age >= 1: continue
-        if ((i * 53 + x * 7) % 29) / 29 > smoke_keep(age) * 0.9 + 0.15: continue   # chunks drop out one by one
-        c = mix(cols[1][:3], DUST[0], 0.3) if age < 0.25 else mix(cols[1][:3], DUST[i % 2], min(1, age * 1.5))
-        size = 2 if age < 0.45 else 1                      # 2x2 chunks break down to single grains
+        rest = WY + 6 + int(((i * 61 + x * 17) % 23) / 23 * 4 + ((i * 7 + x * 5) % 13) / 13 * 4)   # scattered low heap below the old wire
+        land = (0.8 + h * 0.6 + math.sqrt((0.8 + h * 0.6) ** 2 + 4 * 0.36 * (rest - y))) / (2 * 0.36)
+        tt = min(t, land)                                 # once landed it stays put
+        gx = x + vx * tt; gy = min(rest, y - (0.8 + h * 0.6) * tt + 0.36 * tt * tt)
+        if ((i * 53 + x * 7) % 29) / 29 < fade ** 0.7: continue   # the heap thins grain by grain, slowly
+        landed = t >= land
+        c = mix(cols[1][:3], DUST[0], 0.3) if not landed else mix(cols[1][:3], DUST[i % 2], 0.6 + 0.4 * fade)
+        size = 2 if (not landed or i % 3 == 0) and fade < 0.5 else 1   # most chunks settle as grains, a few stay chunky
         for dx in range(size):
             for dy in range(size): put(im, gx + dx, gy + dy, c if dy == 0 else mix(c, MET[0], 0.4))
+        if landed and ((i * 41 + x) % 31) / 31 >= fade ** 0.6:   # a chunk breaks into a second grain beside it
+            put(im, gx + (1 if h > 0.5 else -1) * (1 + i % 2), gy - (i % 3 == 1), mix(c, DUST[2], 0.35))
     fr.append(im)
 save('wire_erase', fr)
 
