@@ -168,7 +168,8 @@ for f in range(16):
     for j in range(2):
         t = ((f / 16) + j / 2) % 1
         wx = 36 + j * 10 + round(2 * math.sin(t * 6 + j)); wy = PAD + 18 - t * 30
-        keep = 1 - max(0.0, t - 0.4) / 0.6                     # common slow smoke fade
+        u = max(0.0, t - 0.3) / 0.7                           # common smoke fade (same as events.py)
+        keep = 1 - 2 * u if u < 0.3 else 0.4 * (1 - (u - 0.3) / 0.7)
         B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
         g = (128, 125, 120) if t < 0.5 else (92, 90, 88)
         for px_, py_, c in [(wx, wy, g), (wx, wy - 1, g), (wx + 1, wy, (100, 98, 95))]:

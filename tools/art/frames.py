@@ -71,6 +71,9 @@ glow=[(x,y) for y in range(body.height) for x in range(body.width) if isglow(bod
 cx=w//2
 L=[(206,203,198,255),(172,169,164,255),(140,137,133,255),(108,105,102,255)]
 BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]
+def smoke_keep(age):
+    u=max(0.0,age-0.3)/0.7
+    return 1-2*u if u<0.3 else 0.4*(1-(u-0.3)/0.7)
 def puff(im,x0,y0,r,age,f):
     subs=[(0,0,0.72),(-0.62,0.3,0.55),(0.62,0.25,0.55),(0.05,-0.55,0.58),(-0.3,-0.25,0.5)]
     m=set()
@@ -80,7 +83,7 @@ def puff(im,x0,y0,r,age,f):
             for sx,sy,sr in subs:
                 if math.hypot(dx-sx*r,dy-sy*r)<=sr*r+0.3: m.add((dx,dy)); break
     for dx,dy in m:
-        if BAYER[(y0+dy)%4][(x0+dx)%4] >= (1-max(0.0,age-0.4)/0.6)*16: continue   # common slow fade (same as events.py)
+        if BAYER[(y0+dy)%4][(x0+dx)%4] >= smoke_keep(age)*16: continue   # common smoke fade (same as events.py)
         if (dx-1,dy-1) not in m: c=L[0]
         elif (dx+1,dy+1) not in m: c=L[3]
         elif (dx-2,dy-2) not in m: c=L[1]

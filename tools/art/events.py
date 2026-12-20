@@ -62,8 +62,10 @@ def burst(im, x0, y0, age, n, seed, spread=(-175, 15), sp0=1.5, grav=0.32, life0
         put(im, xh, yh, HEAD if age <= 2 else HOT if age <= life - 2 else AMB)
 
 def smoke_keep(age):
-    """Common smoke fade (D17): full until 40% of a puff's life, then thins evenly by ordered dither to nothing."""
-    return 1 - max(0.0, age - 0.4) / 0.6
+    """Common smoke fade (D17): full until 30% of a puff's life, thins to 40% density, then lingers as a faint
+    afterimage that dies away slowly over the rest of its life (ordered dither)."""
+    u = max(0.0, age - 0.3) / 0.7
+    return 1 - 2 * u if u < 0.3 else 0.4 * (1 - (u - 0.3) / 0.7)
 def puff(im, x0, y0, r, age, f, pal=SMOKE):
     """Lumpy smoke puff, lit top-left, thinning by dither as it ages (same look as the overheat smoke)."""
     subs = [(0, 0, 0.72), (-0.62, 0.3, 0.55), (0.62, 0.25, 0.55), (0.05, -0.55, 0.58), (-0.3, -0.25, 0.5)]
@@ -98,8 +100,9 @@ body = Image.new('RGBA', (RW, RH)); b = res.crop((0, top, w, h)); body.paste(b, 
 burnt = small('burnt_96.png')
 yb = PAD + (13.5 - top); xc = 48; yc = int(PAD + 11 - top)       # body centre, coil centre
 BX, BY = xc - burnt.width // 2, int(round(yb - burnt.height / 2))
+ytop = PAD + 2                                                    # top edge of the coil: sparks fly out from here
 fr = []
-for f in range(18):
+for f in range(26):
     if f < 4:                                   # overload peak: coil glow climbs to white heat
         im = L3[f % len(L3)].copy(); k = (f + 1) / 4
         for y in range(RH):
@@ -110,7 +113,7 @@ for f in range(18):
                     im.putpixel((x, y), mix(p, tgt, k * 0.85) + (255,))
         if f >= 2: burst(im, xc + (6 if f == 2 else -8), yc - 4, 0, 0, f)
     else:
-        t = (f - 4) / 13                         # 0 at the pop .. 1 at the end
+        t = min(1, (f - 4) / 13)                 # 0 at the pop .. 1 at the end (smoke goes on after)
         im = Image.new('RGBA', (RW, RH))
         for y in range(RH):
             for x in range(RW):
@@ -132,17 +135,20 @@ for f in range(18):
         if f == 4:
             for ang in range(0, 360, 12):
                 r = 9; put(im, xc + math.cos(math.radians(ang)) * r * 1.6, yc + math.sin(math.radians(ang)) * r * 0.8, HOT)
-        burst(im, xc, yc - 2, f - 4, 12, 3, spread=(-178, -2), sp0=2.0, grav=0.30, life0=6)
-        if f >= 6: burst(im, xc - 12, yc, f - 6, 6, 8, spread=(-170, -60), sp0=1.4)
         for i, (dx, delay, rmax, rise) in enumerate([(0, 0, 12, 46), (-10, 2, 7, 30), (11, 3, 6, 26)]):
-            age = (f - 4 - delay) / 13
+            age = (f - 4 - delay) / 21
             if 0 <= age < 1: puff(im, xc + dx + age * 5, yc - 6 - age ** 1.1 * rise, 3 + (rmax - 3) * math.sqrt(age), age, f)
+        # sparks over the smoke
+        burst(im, xc, ytop, f - 4, 24, 3, spread=(-180, 0), sp0=5.2, grav=0.5, life0=7)
+        burst(im, xc + 8, ytop + 1, f - 4, 12, 12, spread=(-160, -20), sp0=3.4, grav=0.45, life0=6)
+        if f >= 5: burst(im, xc - 12, ytop + 1, f - 5, 12, 8, spread=(-178, -40), sp0=3.0, grav=0.4, life0=5)
+        if f >= 6: burst(im, xc + 14, ytop, f - 6, 10, 5, spread=(-140, -2), sp0=2.6, grav=0.4, life0=5)
         # embers settle in at the end
         if t > 0.6:
             for i, (x, y) in enumerate([(18, 20), (30, 26), (41, 17), (52, 28), (60, 21)]):
                 if (i + f) % 3: put(im, BX + x, BY + y, RED[2 + (i + f) % 2])
     fr.append(im)
-KEEP_BURN = [1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 17]
+KEEP_BURN = [1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25]
 save('res_burnout', [fr[i] for i in KEEP_BURN])
 
 # ================= bulb snap (one-shot, 16 frames, same frame size as bulb_l*)
@@ -181,11 +187,11 @@ save('bulb_snap', [fr[i] for i in KEEP_SNAP])
 # ================= explosion (one-shot cell overlay, 144x144 with the 96 cell in the middle)
 E = 144; cx, cy = 72, 78
 fr = []
-for f in range(30):
+for f in range(38):
     im = Image.new('RGBA', (E, E))
     # smoke underneath, from frame 4
     for i in range(7):
-        age = (f - 4 - (i % 3)) / 24                              # smoke lingers, spreads wide and thins slowly
+        age = (f - 4 - (i % 3)) / 32                              # smoke lingers, spreads wide and thins slowly
         if 0 <= age < 1:
             ox = ((i * 23) % 29) - 14; oy = ((i * 17) % 13) - 4
             puff(im, cx + ox * (0.6 + age * 1.8), cy + oy - age ** 1.1 * (34 + (i * 7) % 14), 6 + 13 * math.sqrt(age), age, f)
@@ -223,7 +229,7 @@ for f in range(30):
     if f >= 3: burst(im, cx - 14, cy + 6, f - 3, 6, 2, spread=(-150, -30), sp0=2.0)
     if f >= 5: burst(im, cx + 16, cy + 2, f - 5, 6, 6, spread=(-150, -30), sp0=2.0)
     fr.append(im)
-KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 24, 27]
+KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36]
 save('explode', [fr[i] for i in KEEP_EXP])
 
 # ================= circuit clear
@@ -409,10 +415,10 @@ def fuse_burn(hx, f, urgent):
     im = Image.new('RGBA', (96, 96)); clips(im); rope(im, CL, int(hx), CY); head(im, int(hx), CY, f, urgent); return im
 def fuse_out(hx):                             # vanish at a given length: spark snuffs with a puff, cord fades, brackets drop
     out = []
-    for f in range(6):
+    for f in range(9):
         im = Image.new('RGBA', (96, 96))
-        clips(im, [1, 1, 1, 0.6, 0.2, 0][f])
-        cov = [1, 1, 0.7, 0.4, 0.15, 0][f]
+        clips(im, [1, 1, 1, 0.6, 0.2, 0, 0, 0, 0][f])
+        cov = [1, 1, 0.7, 0.4, 0.15, 0, 0, 0, 0][f]
         tmp = Image.new('RGBA', (96, 96)); rope(tmp, CL, int(hx), CY)
         for y in range(CY, CY + 4):
             for x in range(CL, int(hx)):
@@ -420,8 +426,7 @@ def fuse_out(hx):                             # vanish at a given length: spark 
                 if q[3] and dith(x, y, cov): put(im, x, y, mix(q, (30, 28, 26), 0.25 * f))
         if f == 0:
             put(im, hx, CY + 1, RED[3]); put(im, hx, CY + 2, RED[2]); put(im, hx + 1, CY + 2, AMB)
-        if 0 <= f <= 4:
-            age = f / 5; puff(im, hx + 1 + f, CY - 2 - f * 3, 2 + f * 0.8, age, f)
+        age = f / 9; puff(im, hx + 1 + f, CY - 2 - f * 2.6, 2 + f * 0.6, age, f)
         out.append(im)
     return out
 FIN = fuse_in(); save('fuse_in', FIN)
@@ -441,5 +446,5 @@ for f in range(20):
     fr.append(c)
 for im in fuse_out(int(CR - 46)):
     c = cell_base(res_p); c.alpha_composite(im); fr.append(c)
-for _ in range(4): fr.append(cell_base(res_p))
+for _ in range(2): fr.append(cell_base(res_p))
 save('fuse_demo', fr)
