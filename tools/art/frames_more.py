@@ -66,19 +66,32 @@ def sheen(base, f, N, width=5, gain=46, thr=95, slope=0.6):
                 im.putpixel((x, y), tuple(min(255, int(v + k)) for v in p[:3]) + (255,))
     return im
 
-# ---------- capacitor: the light steel stripe fills with yellow as it charges, then breathes
+# ---------- capacitor: charge fills the whole can left to right as a yellow tint with a bright front,
+# then the full can breathes with a dithered halo (readable at a glance)
 cap = small('capacitor_96.png')
-stripe = [(x, y) for y in range(7, 14) for x in range(24, 72) if cap.getpixel((x, y))[3] and lum(cap.getpixel((x, y))) > 105]
-x0, x1 = min(x for x, _ in stripe), max(x for x, _ in stripe)
+body = [(x, y) for y in range(cap.height) for x in range(19, 74) if cap.getpixel((x, y))[3]]
+bx0, bx1 = min(x for x, _ in body), max(x for x, _ in body)
+edge = set((x, y) for x, y in body if any(not (0 <= x + dx < cap.width and 0 <= y + dy < cap.height) or cap.getpixel((x + dx, y + dy))[3] == 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
+def ytint(p, k):
+    v = lum(p) / 255; c = YE[min(4, int(v * 4.6))]
+    return tuple(int(a * (1 - k) + b * k) for a, b in zip(p[:3], c))
+PADC = 3
 fr = []
 for f in range(16):
-    im = cap.copy()
-    fill = min(1, f / 10)
-    pulse = 0 if f < 11 else 0.5 - 0.5 * math.cos(2 * math.pi * (f - 11) / 5)
-    for x, y in stripe:
-        if x <= x0 + (x1 - x0) * fill:
-            v = lum(cap.getpixel((x, y))) / 255
-            put(im, x, y, YE[min(4, int(1.6 + v * 2.2 + pulse))])
+    im = Image.new('RGBA', (cap.width, cap.height + PADC * 2)); im.paste(cap, (0, PADC), cap)
+    fill = min(1, f / 10); full = f >= 10
+    pulse = 0.5 - 0.5 * math.cos(2 * math.pi * (f - 10) / 6) if full else 0
+    front = bx0 + (bx1 - bx0) * fill
+    for x, y in body:
+        p = cap.getpixel((x, y))
+        if x < front - 1: im.putpixel((x, y + PADC), ytint(p, 0.62 + 0.25 * pulse) + (255,))
+        elif x <= front + 0.5 and fill < 1: im.putpixel((x, y + PADC), YE[4] + (255,))
+    if full:
+        for x, y in edge:
+            for dx, dy in ((0, -1), (0, 1), (0, -2), (0, 2)):
+                X, Y = x + dx, y + dy + PADC
+                if 0 <= Y < im.height and im.getpixel((X, Y))[3] == 0 and (X + Y + (abs(dy) == 2)) % 2 == 0 and (abs(dy) == 1 or pulse > 0.5):
+                    im.putpixel((X, Y), (YE[3] if abs(dy) == 1 else YE[2]) + (255,))
     fr.append(im)
 save('cap_charge', fr)
 save('cap_idle', [sheen(cap, f, 16) for f in range(16)])
@@ -96,15 +109,18 @@ for f in range(24):
     fr.append(im)
 save('switch_closed', fr, pad=(0, 10, 0, 0))
 
-# ---------- rheostat: light leaks between the windings (same as resistor option C)
+# ---------- rheostat: light leaks only through the true gaps between windings (same as the resistor)
 rh = small('rheostat_96.png')
-gap = [(x, y) for y in range(9, 23) for x in range(16, 78) if rh.getpixel((x, y))[3] and lum(rh.getpixel((x, y))) < 70]
+def rl(x, y): return lum(rh.getpixel((x, y))) if rh.getpixel((x, y))[3] else 0
+gap = [(x, y) for y in range(10, 21) for x in range(16, 78)
+       if rl(x, y) < 80 and any(rl(x - d, y) > 130 for d in (1, 2, 3)) and any(rl(x + d, y) > 130 for d in (1, 2, 3))]
+GP = [(96, 84, 60), (150, 124, 66), (214, 176, 86), (246, 224, 150), (255, 246, 210)]
 fr = []
 for f in range(12):
     p = 0.5 - 0.5 * math.cos(2 * math.pi * f / 12); im = rh.copy()
     for x, y in gap:
-        flick = 0.5 + 0.5 * math.sin(x * 1.7 + f * 0.9)
-        put(im, x, y, YE[min(4, round(0.4 + p * 1.6 + flick * 0.8))])
+        flick = 0.5 + 0.5 * math.sin((x + 0.08 * y) * 1.7 + f * 0.9)
+        put(im, x, y, GP[min(4, round(1.6 + p * 1.8 + flick * 0.9))])
     fr.append(im)
 save('rheostat_on', fr)
 
@@ -191,3 +207,33 @@ for f in range(12):
         for x in range(w): im.putpixel((x, y), cv.getpixel(((x + s) % w, y)))
     fr.append(im)
 save('conveyor', fr)
+
+# ---------- trash: disposal (plays once). The dropped part spins, shrinks from the opening size
+# down to the grate size and vanishes into the hole; a small ground spark at the end.
+part = small('batt_c1_96.png')
+OPEN_W, GRATE_W = 52, 12          # inner opening width / grate width at the bottom (art px)
+gx, gy = 37, 44                   # grate center
+fr = []
+N = 16
+for f in range(N):
+    im = tr.copy()
+    t = f / 11                        # the part is gone after frame 11
+    if t < 1:
+        e = t * t * (3 - 2 * t)       # ease in-out
+        wpx = OPEN_W + (GRATE_W - OPEN_W) * e
+        sc = wpx / part.width
+        p2 = part.resize((max(1, round(part.width * sc)), max(1, round(part.height * sc))), Image.NEAREST)
+        p2 = p2.rotate(-540 * e, resample=Image.NEAREST, expand=True)
+        cx = gx; cy = 30 + (gy - 30) * e
+        if t > 0.7:                   # dither out at the end
+            a = p2.getchannel('A')
+            keep = 1 - (t - 0.7) / 0.3
+            for y in range(p2.height):
+                for x in range(p2.width):
+                    if a.getpixel((x, y)) and ((x * 7 + y * 13) % 10) / 10 > keep: p2.putpixel((x, y), (0, 0, 0, 0))
+        im.paste(p2, (round(cx - p2.width / 2), round(cy - p2.height / 2)), p2)
+    else:
+        age = f - 11
+        burst(im, gx, gy, age, 4, 3, spread=(-165, -15), sp0=1.0, grav=0.3)
+    fr.append(im)
+save('trash_dispose', fr)
