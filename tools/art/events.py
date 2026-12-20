@@ -182,69 +182,6 @@ for f in range(8):
     im = wire_tile(); trace(im, -6 + f * 15, 11); fr.append(im)
 save('clear_trace', fr)
 
-def clear_pop(part, pad=24):
-    """Gold flash, then the part bursts into 3x3 light chips that fly out fast and slow down (ease-out),
-    split into 1-dot sparks, and fade one by one leaving a faint trail: staggered, not all at once."""
-    W0, H0 = part.size; W1, H1 = W0 + pad * 2, H0 + pad * 2
-    ccx, ccy = W1 / 2, H1 / 2
-    blocks = []
-    for by in range(0, H0, 3):
-        for bx in range(0, W0, 3):
-            n = sum(1 for y in range(by, min(H0, by + 3)) for x in range(bx, min(W0, bx + 3)) if part.getpixel((x, y))[3])
-            if n >= 5: blocks.append((bx + pad, by + pad))
-    FADE = [HEAD, HOT, YEL, AMB, EMB]
-    def chip_pos(i, bx, by, t):
-        dx, dy = bx + 1 - ccx, by + 1 - ccy
-        rot = math.radians(((i * 53) % 51) - 25)                # each chip turns a little off the radial line
-        dx, dy = dx * math.cos(rot) - dy * math.sin(rot), dx * math.sin(rot) + dy * math.cos(rot)
-        d = math.hypot(dx, dy) or 1
-        reach = 6 + (i * 31) % 23
-        e = 1 - (1 - min(1, t * 1.25)) ** 3                    # fast out, then glide
-        return bx + dx / d * reach * e * (0.65 + 0.35 * abs(dx) / d), by + dy / d * reach * e * 0.75 - (4 + i % 6) * t
-    out = []
-    for f in range(12):
-        im = Image.new('RGBA', (W1, H1))
-        if f <= 2:
-            k = [0.5, 0.85, 1.0][f]
-            for y in range(H0):
-                for x in range(W0):
-                    p = part.getpixel((x, y))
-                    if p[3]: im.putpixel((x + pad, y + pad), mix(p, YEL if lum(p) < 90 else HEAD, k) + (255,))
-            if f == 2:
-                for y in range(H0):
-                    for x in range(W0):
-                        if not part.getpixel((x, y))[3]: continue
-                        for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-                            if not (0 <= x + a < W0 and 0 <= y + b < H0) or not part.getpixel((x + a, y + b))[3]: put(im, x + a + pad, y + b + pad, YEL)
-            out.append(im); continue
-        t = (f - 2) / 9                                         # 0.11 .. 1
-        tp = (f - 3) / 9
-        for i, (bx, by) in enumerate(blocks):
-            life = 0.45 + ((i * 37) % 11) / 10 * 0.55            # each chip dies at its own time
-            if t > life + 0.12: continue
-            x, y = chip_pos(i, bx, by, t)
-            age = t / life
-            if t < 0.22:                                         # whole chip, bright
-                c = HEAD if t < 0.12 else HOT
-                for a in range(3):
-                    for b in range(3):
-                        if (a, b) != (2, 2) or t < 0.12: put(im, x + a, y + b, c)
-                continue
-            # split: up to four sparks spreading from the chip
-            ks = 4 if age < 0.5 else 2 if age < 0.8 else 1
-            for k in range(ks):
-                sx = x + 1 + (k % 2 * 2 - 1) * (t - 0.2) * (3 + (i + k) % 3)
-                sy = y + 1 + (k // 2 * 2 - 1) * (t - 0.2) * (2 + (i * 3 + k) % 3)
-                if t > life:                                     # afterglow: one dim dot, flickers out
-                    if (i + f + k) % 2 == 0: put(im, sx, sy, EMB)
-                    continue
-                c = FADE[min(4, 1 + int(age * 3.2))]
-                put(im, sx, sy, c)
-                if age < 0.7 and tp >= 0:                        # short trail toward the previous position
-                    px_, py_ = chip_pos(i, bx, by, max(0, t - 0.11))
-                    put(im, (sx + px_ + 1) / 2, (sy + py_ + 1) / 2, AMB if age < 0.45 else EMB)
-        out.append(im)
-    return out
 res_p, bulb_p, batt_p = small('res_cool_1_96.png'), small('bulb_1_96.png'), small('batt_c1_96.png')
 save('clear_pop_res', clear_pop(res_p)); save('clear_pop_bulb', clear_pop(bulb_p)); save('clear_pop_batt', clear_pop(batt_p))
 

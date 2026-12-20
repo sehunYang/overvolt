@@ -119,3 +119,4 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 바닥은 PCB 타일 대신 녹슨 금속판 `floor_r2b`.
 - 2026-12-20 가변 저항 다시 그림: `tools/art/prompts/rheostat_v2.txt`로 Codex 3장 생성, 1번 채택(감긴 선이 도자기 통 위에 또렷함). 96 도트로 맞추고 단자를 5도트로 다시 그림 → `assets/px/rheostat_96.png`.
 - 2026-12-20 소자 세로 방향: 가로 그림(`assets/px/*_96.png`)을 참고로 `tools/art/prompts/vertical_*.txt`로 Codex 편집 생성. 축전기(첫 장의 끝 십자 무늬는 가로 원본에도 있음)·가변 저항(`v_rheo2`, 미끄럼 막대가 또렷)은 다시 생성해 골랐다. 96 도트로 맞추되 계측기·미지 부품은 하우징이 가로판과 같은 크기가 되게 더 촘촘한 격자(119·108)로 맞춘 뒤 96으로 잘랐다. 단자를 5도트로 다시 그리고 96×96 칸 가운데에 맞춤 → `assets/px/v_*_96.png`.
+- 2026-12-20 세로 상태 움직임: 켜진 전구·끊어진 전구 세로판을 `v_bulb_96.png`에서 Codex 편집으로 만들고(`prompts/vertical_bulb_lit.txt`·`vertical_bulb_broken.txt`, 각 2장 중 첫 장), 단자를 다시 그려 `assets/px/v_bulb_lit_96.png`·`v_bulb_broken_96.png`. 움직임 시트 40가지는 `tools/art/vstates.py`가 만든다.
