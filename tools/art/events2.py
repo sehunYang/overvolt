@@ -48,6 +48,16 @@ def heat(t, f):
             l = lum(p); tgt = RED[min(3, int(l / 64 + t * 0.9))]          # dark red metal, hottest on the lit side
             put(im, x, y, mix(p, tgt, min(1, t * 1.05) * (0.45 + 0.4 * (l / 255))))
             if t > 0.5 and l > 150 and dith(x + f, y, (t - 0.5) * 0.9): put(im, x, y, RED[4] if t < 0.9 else HOT)
+    for y in range(BH):                                  # leads warm up too, fading out with distance from the body
+        for x in list(range(0, bx0)) + list(range(bx1, BW)):
+            p = bt.getpixel((x, y))
+            if not p[3]: continue
+            d = bx0 - x if x < bx0 else x - bx1 + 1
+            w = t * max(0.0, 1 - d / 14) ** 1.3
+            w = round(w * 6) / 6                          # stepped, pixel-art bands rather than a smooth ramp
+            if w <= 0: continue
+            l = lum(p); put(im, x, y, mix(p, RED[3] if l > 120 else RED[1], w * 0.85))
+            if t > 0.7 and d <= 2 and l > 120 and dith(x + f, y, t - 0.6): put(im, x, y, RED[4])
     sw = 1 + 0.12 * t * t                                # swell the body vertically about its centre line
     body = im.crop((bx0, 0, bx1, BH)); nh = int(round(BH * sw))
     body = body.resize((bx1 - bx0, nh), Image.NEAREST)
