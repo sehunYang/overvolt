@@ -41,7 +41,7 @@ def line(im, x0, y0, x1, y1, c):
     n = max(1, int(max(abs(x1 - x0), abs(y1 - y0))))
     for i in range(n + 1): put(im, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c)
 def dith(x, y, t):  # True if this pixel survives at coverage t (0..1)
-    return BAYER[y % 4][x % 4] < t * 16
+    return BAYER[int(y) % 4][int(x) % 4] < t * 16
 
 def burst(im, x0, y0, age, n, seed, spread=(-175, 15), sp0=1.5, grav=0.32, life0=4):
     """Broken-wire style spark burst (same look as the wire sparks)."""
@@ -61,6 +61,9 @@ def burst(im, x0, y0, age, n, seed, spread=(-175, 15), sp0=1.5, grav=0.32, life0
         line(im, xt, yt, xh, yh, YEL if age <= life - 2 else EMB)
         put(im, xh, yh, HEAD if age <= 2 else HOT if age <= life - 2 else AMB)
 
+def smoke_keep(age):
+    """Common smoke fade (D17): full until 40% of a puff's life, then thins evenly by ordered dither to nothing."""
+    return 1 - max(0.0, age - 0.4) / 0.6
 def puff(im, x0, y0, r, age, f, pal=SMOKE):
     """Lumpy smoke puff, lit top-left, thinning by dither as it ages (same look as the overheat smoke)."""
     subs = [(0, 0, 0.72), (-0.62, 0.3, 0.55), (0.62, 0.25, 0.55), (0.05, -0.55, 0.58), (-0.3, -0.25, 0.5)]
@@ -71,8 +74,7 @@ def puff(im, x0, y0, r, age, f, pal=SMOKE):
                 if math.hypot(dx - sx * r, dy - sy * r) <= sr * r + 0.3: m.add((dx, dy)); break
     x0, y0 = int(round(x0)), int(round(y0))
     for dx, dy in m:
-        if age > 0.68 and (x0 + dx + y0 + dy + f) % 2 == 0: continue
-        if age > 0.86 and (x0 + dx) % 2 == 0: continue
+        if not dith(x0 + dx, y0 + dy, smoke_keep(age)): continue     # common slow fade
         if (dx - 1, dy - 1) not in m: c = pal[0]
         elif (dx + 1, dy + 1) not in m: c = pal[3]
         elif (dx - 2, dy - 2) not in m: c = pal[1]
@@ -170,7 +172,8 @@ for f in range(8):                                                 # snap and fa
     burst(im, FX, FY, f, 7, 4, spread=(-170, -10), sp0=1.1, grav=0.28, life0=5)
     if 1 <= f <= 7:                                                # a thin wisp inside the glass
         t = (f - 1) / 7; wx = FX + round(math.sin(t * 5) * 2); wy = FY - 3 - t * 12
-        if t < 0.8: put(im, wx, wy, (150, 147, 143)); put(im, wx, wy - 1, (120, 118, 114))
+        if dith(wx, wy, smoke_keep(t)): put(im, wx, wy, (150, 147, 143))
+        if dith(wx, wy - 1, smoke_keep(t)): put(im, wx, wy - 1, (120, 118, 114))
     fr.append(im)
 KEEP_SNAP = [1, 3, 7, 8, 9, 10, 12, 15]
 save('bulb_snap', [fr[i] for i in KEEP_SNAP])
@@ -185,13 +188,7 @@ for f in range(30):
         age = (f - 4 - (i % 3)) / 24                              # smoke lingers, spreads wide and thins slowly
         if 0 <= age < 1:
             ox = ((i * 23) % 29) - 14; oy = ((i * 17) % 13) - 4
-            tmp = Image.new('RGBA', (E, E))
-            puff(tmp, cx + ox * (0.6 + age * 1.8), cy + oy - age ** 1.1 * (34 + (i * 7) % 14), 6 + 13 * math.sqrt(age), min(age * 1.15, 0.85), f)
-            keep = 1 - max(0, age - 0.45) / 0.55                  # thin out by dither over the last half
-            for y in range(E):
-                for x in range(E):
-                    q = tmp.getpixel((x, y))
-                    if q[3] and dith(x + i, y, keep): im.putpixel((x, y), q)
+            puff(im, cx + ox * (0.6 + age * 1.8), cy + oy - age ** 1.1 * (34 + (i * 7) % 14), 6 + 13 * math.sqrt(age), age, f)
     # fireball: lumpy disc, hot core cooling to red, eaten by dither as it burns out
     if f <= 9:
         R = [9, 15, 20, 24, 27, 29, 30, 30, 29, 28][f]
@@ -251,8 +248,8 @@ def trace(im, hx, wy, x0=0, x1=None):
             for i in range(5): put(im, hx + dx, wy + i, HEAD)
         for dx, dy in [(0, -3), (0, 7), (1, -4), (1, 8), (2, -2), (2, 6)]: put(im, hx + dx, wy + dy, HOT)
 fr = []
-for f in range(5):
-    im = wire_tile(); trace(im, -6 + f * 26, 11); fr.append(im)
+for f in range(8):
+    im = wire_tile(); trace(im, -6 + f * 15, 11); fr.append(im)
 save('clear_trace', fr)
 
 def clear_pop(part, pad=24):
@@ -323,17 +320,17 @@ save('clear_pop_res', clear_pop(res_p)); save('clear_pop_bulb', clear_pop(bulb_p
 
 # demo: three cells in a row (bulb, wire, resistor) on one wire; light runs once, parts pop in turn, wire fades
 DW, DH, WY = 288, 96, 46
-pops = {'bulb': (clear_pop(bulb_p), 48, 3), 'res': (clear_pop(res_p), 240, 4)}
+pops = {'bulb': (clear_pop(bulb_p), 48, 6), 'res': (clear_pop(res_p), 240, 7)}
 fr = []
-for f in range(17):
+for f in range(19):
     im = Image.new('RGBA', (DW, DH))
-    wcov = 1 if f < 6 else max(0, 1 - (f - 6) / 3)
+    wcov = 1 if f < 9 else max(0, 1 - (f - 9) / 3)
     if wcov > 0:
         for i, c in enumerate(WROWS):
             for x in range(DW):
                 if dith(x, WY + i, wcov): im.putpixel((x, WY + i), c + (255,))
-    hx = -10 + f * 95
-    if f < 4: trace(im, hx, WY)
+    hx = -10 + f * 48
+    if f < 7: trace(im, hx, WY)
     elif wcov > 0:                                             # whole path stays lit until it fades
         for x in range(DW):
             for i in range(1, 4):

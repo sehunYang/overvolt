@@ -70,6 +70,7 @@ def isglow(c):
 glow=[(x,y) for y in range(body.height) for x in range(body.width) if isglow(body.getpixel((x,y)))]
 cx=w//2
 L=[(206,203,198,255),(172,169,164,255),(140,137,133,255),(108,105,102,255)]
+BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]
 def puff(im,x0,y0,r,age,f):
     subs=[(0,0,0.72),(-0.62,0.3,0.55),(0.62,0.25,0.55),(0.05,-0.55,0.58),(-0.3,-0.25,0.5)]
     m=set()
@@ -79,8 +80,7 @@ def puff(im,x0,y0,r,age,f):
             for sx,sy,sr in subs:
                 if math.hypot(dx-sx*r,dy-sy*r)<=sr*r+0.3: m.add((dx,dy)); break
     for dx,dy in m:
-        if age>0.68 and (x0+dx+y0+dy+f)%2==0: continue
-        if age>0.86 and (x0+dx)%2==0: continue
+        if BAYER[(y0+dy)%4][(x0+dx)%4] >= (1-max(0.0,age-0.4)/0.6)*16: continue   # common slow fade (same as events.py)
         if (dx-1,dy-1) not in m: c=L[0]
         elif (dx+1,dy+1) not in m: c=L[3]
         elif (dx-2,dy-2) not in m: c=L[1]
