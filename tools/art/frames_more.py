@@ -328,3 +328,36 @@ for f in range(18):
     else: pass
     demo.append(im)
 save('place_demo', demo)
+
+# ---------- battery: the yellow band breathes. Level by combo: 1 slow and faint, 2 stronger with a warm
+# spill onto the metal beside the band, 3 strongest with an occasional spark at the + terminal.
+bt = small('batt_c1_96.png')
+def isband(p):
+    if p[3] == 0: return False
+    h, s_, v = colorsys.rgb_to_hsv(*(c / 255 for c in p[:3])); return 0.06 < h < 0.2 and s_ > 0.35
+band = [(x, y) for y in range(bt.height) for x in range(55, 80) if isband(bt.getpixel((x, y)))]
+bset = set(band)
+spill = sorted(set((x + dx, y) for x, y in band for dx in (-2, -1, 1, 2)
+                   if (x + dx, y) not in bset and 0 <= x + dx < bt.width and bt.getpixel((x + dx, y))[3]))
+for lv, (amp, sp, spark) in enumerate([(0.18, 0.0, False), (0.32, 0.35, False), (0.45, 0.55, True)], 1):
+    fr = []
+    for f in range(16):
+        b = 0.5 - 0.5 * math.cos(2 * math.pi * f / 16)
+        im = bt.copy()
+        for x, y in band:
+            p = bt.getpixel((x, y)); k = 1 - amp * 0.6 + amp * b
+            lift = int(70 * amp * b)
+            im.putpixel((x, y), tuple(min(255, int(c * k) + lift) for c in p[:3]) + (255,))
+        if sp and b > 0.35:
+            for x, y in spill:
+                d = min(abs(x - bx) for bx, by in band if by == y) if any(by == y for _, by in band) else 3
+                if d == 1 or (d == 2 and b > 0.7 and (x + y) % 2 == 0):
+                    p = bt.getpixel((x, y)); w = sp * (b - 0.35) / 0.65 * (1 if d == 1 else 0.6)
+                    im.putpixel((x, y), tuple(int(c * (1 - w) + g * w) for c, g in zip(p[:3], YE[3])) + (255,))
+        fr.append(im)
+    if spark:
+        for st in (0, 9):
+            for i in range(6):
+                age = i
+                burst(fr[(st + i) % 16], 86, 15, age, 4, st + 3, spread=(-150, 20), sp0=1.0, grav=0.28)
+    save(f'batt_l{lv}', fr)
