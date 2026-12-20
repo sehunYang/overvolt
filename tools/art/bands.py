@@ -30,7 +30,7 @@ def coil_bands(im, colors, lower_only):
                 im.putpixel((x, y), COL[c][k] + (255,)); break
     return im
 
-def tag(im, colors, y0):
+def tag(im, colors, y0, up=False):
     # light ceramic plate (so black reads too), 4 blocks of 3x4, gap 1, wider gap before tolerance
     x0, x1 = 34, 60
     for x in range(x0, x1):
@@ -44,15 +44,19 @@ def tag(im, colors, y0):
         for x in range(bx, bx + 3):
             for y in range(y0 + 1, y0 + 5):
                 im.putpixel((x, y), (COL[c][1] if (y == y0 + 1 or x == bx) else COL[c][0]) + (255,))
-    # two short straps up to the body
-    for y in range(y0 - 2, y0):
+    # two short straps to the body (above the tag when it hangs below, below it when it sits on top)
+    for y in (range(y0 + 6, y0 + 8) if up else range(y0 - 2, y0)):
         for x in (37, 56): im.putpixel((x, y), (60, 60, 62, 255))
     return im
 
+PAD_T = 8                                                     # extra rows above the body for a top tag
 def frames(option, colors, N=12):
     base = cw.gap_frames('on', N)            # current on: gap light
     out = []
     for f in base:
+        if option == 'D':                    # tag on top
+            im = Image.new('RGBA', (f.width, f.height + PAD_T)); im.paste(f, (0, PAD_T), f)
+            tag(im, colors, 0, up=True); out.append(im); continue
         im = Image.new('RGBA', (f.width, f.height + PAD_B)); im.paste(f, (0, 0), f)
         if option == 'A': coil_bands(im, colors, True)
         elif option == 'B': coil_bands(im, colors, False)
@@ -60,8 +64,28 @@ def frames(option, colors, N=12):
         out.append(im)
     return out
 
+def hot_frames(option, colors, level=2):
+    # tag on the overheat sheet (smoke included) to check the two tag positions against the smoke
+    sh = Image.open(OUT + f'anim/res_l{level}.png'); sh = sh.resize((sh.width // 4, sh.height // 4), Image.NEAREST)
+    a = cw.cool.getchannel('A')
+    top = next(y for y in range(cw.cool.height) if sum(1 for x in range(cw.cool.width) if a.getpixel((x, y))) > 30)
+    PAD = 56; w = cw.cool.width; n = sh.width // w
+    out = []
+    for i in range(n):
+        f = sh.crop((i * w, 0, (i + 1) * w, sh.height))
+        im = Image.new('RGBA', (w, f.height + PAD_B)); im.paste(f, (0, 0), f)
+        if option == 'D': tag(im, colors, PAD - top - PAD_T, up=True)
+        else: tag(im, colors, PAD + cw.cool.height - top)
+        out.append(im)
+    return out
+
 if __name__ == '__main__':
-    for opt in 'ABC':
+    for opt in 'CD':
+        fr = hot_frames(opt, SAMPLES['4k7']); w, h = fr[0].size
+        s = Image.new('RGBA', (w * len(fr), h))
+        for i, f in enumerate(fr): s.paste(f, (i * w, 0), f)
+        s.resize((s.width * 4, s.height * 4), Image.NEAREST).save(OUT + f'anim/band_{opt}_hot.png'); print(opt, 'hot', (w, h), len(fr))
+    for opt in 'ABCD':
         for name, cols in SAMPLES.items():
             fr = frames(opt, cols)
             w, h = fr[0].size
