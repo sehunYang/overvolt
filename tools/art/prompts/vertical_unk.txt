@@ -1,0 +1,3 @@
+Edit: redraw the SAME object turned a quarter turn so it stands VERTICALLY on the board: the object now stands upright with its connection points at the top and bottom; keep its look otherwise.
+Keep the exact same design, parts, materials, colours, wear, pixel size and level of detail, at about the same size. This is a re-drawing, not an image rotation: keep the light coming from the UPPER LEFT, so highlights stay on the upper-left edges and shadows on the lower-right, exactly like the reference.
+The two metal leads come straight out of the object and extend exactly to the TOP and BOTTOM edges of the image, both on the same vertical centre line. No leads on the left or right. Transparent background.
