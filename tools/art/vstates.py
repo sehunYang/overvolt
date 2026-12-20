@@ -384,7 +384,7 @@ for lv, fl in enumerate([[1, 1.03, 0.98, 1.04, 1, 0.97], [1, 1.08, 0.94, 1.12, 1
     save(f'v_bulb_l{lv}', fr)
     if lv == 3: B3 = fr
 save('v_bulb_off', [sheen(off, f, 16, width=4, gain=40, thr=110) for f in range(16)])
-FX, FY = max(glass, key=lambda q: lum(lit.getpixel(q)))         # hottest point of the filament
+FX, FY = 75, 47                                                 # snapped end of the sideways filament stem (v_bulb_broken)
 fr = []
 for f in range(24):
     im = brk.copy()
