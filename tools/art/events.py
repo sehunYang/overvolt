@@ -7,6 +7,8 @@
 #   clear_demo   wire light runs once, then the parts pop one by one and the wire fades
 #   fuse_head    sputtering spark at the burning end of a fuse cord (loop; code moves it)
 #   fuse_demo    a part with its fuse burning down right to left, faster and redder at the end
+# Real events are over in a blink: each sheet is drawn on a fine timeline, then only the key frames are kept
+# (KEEP_*), played at about 0.06-0.08 s a frame.
 # Input: assets/px/*_96.png and the res_l3 / bulb_l3 sheets from frames.py. Output: $ART_OUT/anim/*.png (x4).
 import os, math, colorsys
 from PIL import Image
@@ -138,7 +140,8 @@ for f in range(18):
             for i, (x, y) in enumerate([(18, 20), (30, 26), (41, 17), (52, 28), (60, 21)]):
                 if (i + f) % 3: put(im, BX + x, BY + y, RED[2 + (i + f) % 2])
     fr.append(im)
-save('res_burnout', fr)
+KEEP_BURN = [2, 4, 5, 6, 8, 10, 13, 17]
+save('res_burnout', [fr[i] for i in KEEP_BURN])
 
 # ================= bulb snap (one-shot, 16 frames, same frame size as bulb_l*)
 lit = small('bulb_1_96.png'); W, H = lit.size
@@ -169,7 +172,8 @@ for f in range(8):                                                 # snap and fa
         t = (f - 1) / 7; wx = FX + round(math.sin(t * 5) * 2); wy = FY - 3 - t * 12
         if t < 0.8: put(im, wx, wy, (150, 147, 143)); put(im, wx, wy - 1, (120, 118, 114))
     fr.append(im)
-save('bulb_snap', fr)
+KEEP_SNAP = [1, 3, 7, 8, 9, 10, 12, 15]
+save('bulb_snap', [fr[i] for i in KEEP_SNAP])
 
 # ================= explosion (one-shot cell overlay, 144x144 with the 96 cell in the middle)
 E = 144; cx, cy = 72, 78
@@ -216,7 +220,8 @@ for f in range(22):
     if f >= 3: burst(im, cx - 14, cy + 6, f - 3, 6, 2, spread=(-150, -30), sp0=2.0)
     if f >= 5: burst(im, cx + 16, cy + 2, f - 5, 6, 6, spread=(-150, -30), sp0=2.0)
     fr.append(im)
-save('explode', fr)
+KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 19]
+save('explode', [fr[i] for i in KEEP_EXP])
 
 # ================= circuit clear
 WROWS = [(17, 16, 15), (174, 171, 169), (112, 108, 106), (70, 70, 71), (17, 16, 15)]
@@ -240,8 +245,8 @@ def trace(im, hx, wy, x0=0, x1=None):
             for i in range(5): put(im, hx + dx, wy + i, HEAD)
         for dx, dy in [(0, -3), (0, 7), (1, -4), (1, 8), (2, -2), (2, 6)]: put(im, hx + dx, wy + dy, HOT)
 fr = []
-for f in range(10):
-    im = wire_tile(); trace(im, -6 + f * 12, 11); fr.append(im)
+for f in range(5):
+    im = wire_tile(); trace(im, -6 + f * 26, 11); fr.append(im)
 save('clear_trace', fr)
 
 def clear_pop(part, N=14, pad=24):
@@ -287,43 +292,43 @@ def clear_pop(part, N=14, pad=24):
                     put(im, x, y, HEAD)
                     for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)]: put(im, x + a, y + b, YEL if tt < 0.7 else AMB)
         out.append(im)
-    return out
+    return [out[i] for i in KEEP_POP]
+KEEP_POP = [0, 2, 3, 5, 7, 10, 13]
 res_p, bulb_p, batt_p = small('res_cool_1_96.png'), small('bulb_1_96.png'), small('batt_c1_96.png')
 save('clear_pop_res', clear_pop(res_p)); save('clear_pop_bulb', clear_pop(bulb_p)); save('clear_pop_batt', clear_pop(batt_p))
 
 # demo: three cells in a row (bulb, wire, resistor) on one wire; light runs once, parts pop in turn, wire fades
 DW, DH, WY = 288, 96, 46
-pops = {'bulb': (clear_pop(bulb_p), 48, 10), 'res': (clear_pop(res_p), 240, 14)}
+pops = {'bulb': (clear_pop(bulb_p), 48, 3), 'res': (clear_pop(res_p), 240, 4)}
 fr = []
-for f in range(30):
+for f in range(12):
     im = Image.new('RGBA', (DW, DH))
-    wcov = 1 if f < 18 else max(0, 1 - (f - 18) / 5)
+    wcov = 1 if f < 6 else max(0, 1 - (f - 6) / 3)
     if wcov > 0:
         for i, c in enumerate(WROWS):
             for x in range(DW):
                 if dith(x, WY + i, wcov): im.putpixel((x, WY + i), c + (255,))
-    hx = -10 + f * 34
-    if f < 10: trace(im, hx, WY)
+    hx = -10 + f * 95
+    if f < 4: trace(im, hx, WY)
     elif wcov > 0:                                             # whole path stays lit until it fades
         for x in range(DW):
             for i in range(1, 4):
                 p = im.getpixel((x, WY + i))
                 if p[3]: im.putpixel((x, WY + i), mix(p, YEL, 0.45) + (255,))
     for key, part, cxp in [('bulb', bulb_p, 48), ('res', res_p, 240)]:
-        sheet, _, start = pops[key][0], pops[key][1], pops[key][2]
+        sheet, start = pops[key][0], pops[key][2]
         lead_y = {'bulb': 50, 'res': 13}[key]                 # lead centre row in the part image
         px0, py0 = cxp - part.width // 2, WY + 2 - lead_y
         if f < start:
             p = part.copy()
             if hx > cxp - 48:                                 # lit up once the light has passed
-                p = Image.eval(p, lambda v: v)
                 for y in range(p.height):
                     for x in range(p.width):
                         q = p.getpixel((x, y))
                         if q[3] and lum(q) > 120: p.putpixel((x, y), mix(q, HOT, 0.25) + (255,))
             im.paste(p, (px0, py0), p)
         elif f - start < len(sheet):
-            s = sheet[f - start]; im.paste(s, (px0 - 24, py0 - 24), s)
+            sp = sheet[f - start]; im.paste(sp, (px0 - 24, py0 - 24), sp)
     fr.append(im)
 save('clear_demo', fr)
 
@@ -354,17 +359,66 @@ fr = []
 for f in range(6):
     im = Image.new('RGBA', (16, 16)); rope(im, 0, 7, 6); head(im, 7, 6, f, True); fr.append(im)
 save('fuse_head_urgent', fr)
+# --- fuse fixed to the bottom edge of the part's cell (96x96), shown only while it burns
+CL, CR, CY = 10, 86, 85                       # cord from x CL to CR, rows CY..CY+3
+def clips(im, k=1.0):                         # two small steel brackets holding the cord; k<1 = half up
+    for x0 in (CL - 3, CR + 1):
+        for y in range(CY - 1 + round((1 - k) * 5), CY + 5):
+            for x in range(x0, x0 + 2):
+                edge = y == CY + 4 or x == x0 + 1
+                put(im, x, y, MET[1] if edge else MET[3])
+        put(im, x0, CY - 1 + round((1 - k) * 5), MET[4])
+def cell_base(part):
+    im = Image.new('RGBA', (96, 96)); im.paste(part, (0, 48 - 13), part); return im
+def fuse_in():                                # appear: brackets pop up, cord unrolls, spark catches at the end
+    out = []
+    for f in range(6):
+        im = Image.new('RGBA', (96, 96))
+        clips(im, [0.4, 1, 1, 1, 1, 1][f])
+        if f == 0:
+            for x0 in (CL - 3, CR + 1):
+                for dx, dy in [(-2, 3), (3, 2), (-1, 1), (2, 0)]: put(im, x0 + dx, CY + dy, (120, 116, 110))
+        end = [CL, CL + 22, CL + 52, CR, CR, CR][f]
+        if end > CL: rope(im, CL, end, CY)
+        if f == 4: burst(im, CR, CY + 1, 0, 0, 0)
+        if f == 5: head(im, CR, CY, 0, False)
+        out.append(im)
+    return out
+def fuse_burn(hx, f, urgent):
+    im = Image.new('RGBA', (96, 96)); clips(im); rope(im, CL, int(hx), CY); head(im, int(hx), CY, f, urgent); return im
+def fuse_out(hx):                             # vanish at a given length: spark snuffs with a puff, cord fades, brackets drop
+    out = []
+    for f in range(6):
+        im = Image.new('RGBA', (96, 96))
+        clips(im, [1, 1, 1, 0.6, 0.2, 0][f])
+        cov = [1, 1, 0.7, 0.4, 0.15, 0][f]
+        tmp = Image.new('RGBA', (96, 96)); rope(tmp, CL, int(hx), CY)
+        for y in range(CY, CY + 4):
+            for x in range(CL, int(hx)):
+                q = tmp.getpixel((x, y))
+                if q[3] and dith(x, y, cov): put(im, x, y, mix(q, (30, 28, 26), 0.25 * f))
+        if f == 0:
+            put(im, hx, CY + 1, RED[3]); put(im, hx, CY + 2, RED[2]); put(im, hx + 1, CY + 2, AMB)
+        if 0 <= f <= 4:
+            age = f / 5; puff(im, hx + 1 + f, CY - 2 - f * 3, 2 + f * 0.8, age, f)
+        out.append(im)
+    return out
+FIN = fuse_in(); save('fuse_in', FIN)
+save('fuse_out', fuse_out(48))
+# demo on a cell: appear, burn 3/4 of the way (red at the end), problem fixed -> vanish, rest
 fr = []
-for f in range(32):
-    im = Image.new('RGBA', (96, 48)); im.paste(res_p, (0, 0), res_p)
-    hx = 88 - f * 80 / 31; urgent = f >= 24
-    rope(im, 8, int(hx), 34)
-    put(im, 7, 35, MET[2]); put(im, 7, 36, MET[2])               # cord clip
-    if f < 31: head(im, int(hx), 34, f, urgent)
-    if urgent and f % 2 == 0:                                     # the part blinks red near the end
-        for y in range(res_p.height):
+for im in FIN:
+    c = cell_base(res_p); c.alpha_composite(im); fr.append(c)
+for f in range(20):
+    hx = CR - f * 46 / 19; urgent = f >= 14
+    c = cell_base(res_p); c.alpha_composite(fuse_burn(hx, f, urgent))
+    if urgent and f % 2 == 0:
+        for y in range(35, 62):
             for x in range(96):
-                q = im.getpixel((x, y))
-                if q[3] and lum(q) > 140: im.putpixel((x, y), mix(q, RED[2], 0.35) + (255,))
-    fr.append(im)
+                q = c.getpixel((x, y))
+                if q[3] and lum(q) > 140: c.putpixel((x, y), mix(q, RED[2], 0.35) + (255,))
+    fr.append(c)
+for im in fuse_out(int(CR - 46)):
+    c = cell_base(res_p); c.alpha_composite(im); fr.append(c)
+for _ in range(4): fr.append(cell_base(res_p))
 save('fuse_demo', fr)
