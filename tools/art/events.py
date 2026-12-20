@@ -140,7 +140,7 @@ for f in range(18):
             for i, (x, y) in enumerate([(18, 20), (30, 26), (41, 17), (52, 28), (60, 21)]):
                 if (i + f) % 3: put(im, BX + x, BY + y, RED[2 + (i + f) % 2])
     fr.append(im)
-KEEP_BURN = [2, 4, 5, 6, 8, 10, 13, 17]
+KEEP_BURN = [1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 17]
 save('res_burnout', [fr[i] for i in KEEP_BURN])
 
 # ================= bulb snap (one-shot, 16 frames, same frame size as bulb_l*)
@@ -178,14 +178,20 @@ save('bulb_snap', [fr[i] for i in KEEP_SNAP])
 # ================= explosion (one-shot cell overlay, 144x144 with the 96 cell in the middle)
 E = 144; cx, cy = 72, 78
 fr = []
-for f in range(22):
+for f in range(30):
     im = Image.new('RGBA', (E, E))
     # smoke underneath, from frame 4
     for i in range(7):
-        age = (f - 4 - (i % 3)) / 17
+        age = (f - 4 - (i % 3)) / 24                              # smoke lingers, spreads wide and thins slowly
         if 0 <= age < 1:
             ox = ((i * 23) % 29) - 14; oy = ((i * 17) % 13) - 4
-            puff(im, cx + ox * (0.6 + age), cy + oy - age ** 1.1 * (30 + (i * 7) % 14), 6 + 12 * math.sqrt(age), age, f)
+            tmp = Image.new('RGBA', (E, E))
+            puff(tmp, cx + ox * (0.6 + age * 1.8), cy + oy - age ** 1.1 * (34 + (i * 7) % 14), 6 + 13 * math.sqrt(age), min(age * 1.15, 0.85), f)
+            keep = 1 - max(0, age - 0.45) / 0.55                  # thin out by dither over the last half
+            for y in range(E):
+                for x in range(E):
+                    q = tmp.getpixel((x, y))
+                    if q[3] and dith(x + i, y, keep): im.putpixel((x, y), q)
     # fireball: lumpy disc, hot core cooling to red, eaten by dither as it burns out
     if f <= 9:
         R = [9, 15, 20, 24, 27, 29, 30, 30, 29, 28][f]
@@ -220,7 +226,7 @@ for f in range(22):
     if f >= 3: burst(im, cx - 14, cy + 6, f - 3, 6, 2, spread=(-150, -30), sp0=2.0)
     if f >= 5: burst(im, cx + 16, cy + 2, f - 5, 6, 6, spread=(-150, -30), sp0=2.0)
     fr.append(im)
-KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 19]
+KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 24, 27]
 save('explode', [fr[i] for i in KEEP_EXP])
 
 # ================= circuit clear
@@ -249,7 +255,9 @@ for f in range(5):
     im = wire_tile(); trace(im, -6 + f * 26, 11); fr.append(im)
 save('clear_trace', fr)
 
-def clear_pop(part, N=14, pad=24):
+def clear_pop(part, pad=24):
+    """Gold flash, then the part bursts into 3x3 light chips that fly out fast and slow down (ease-out),
+    split into 1-dot sparks, and fade one by one leaving a faint trail: staggered, not all at once."""
     W0, H0 = part.size; W1, H1 = W0 + pad * 2, H0 + pad * 2
     ccx, ccy = W1 / 2, H1 / 2
     blocks = []
@@ -257,43 +265,59 @@ def clear_pop(part, N=14, pad=24):
         for bx in range(0, W0, 3):
             n = sum(1 for y in range(by, min(H0, by + 3)) for x in range(bx, min(W0, bx + 3)) if part.getpixel((x, y))[3])
             if n >= 5: blocks.append((bx + pad, by + pad))
+    FADE = [HEAD, HOT, YEL, AMB, EMB]
+    def chip_pos(i, bx, by, t):
+        dx, dy = bx + 1 - ccx, by + 1 - ccy
+        rot = math.radians(((i * 53) % 51) - 25)                # each chip turns a little off the radial line
+        dx, dy = dx * math.cos(rot) - dy * math.sin(rot), dx * math.sin(rot) + dy * math.cos(rot)
+        d = math.hypot(dx, dy) or 1
+        reach = 6 + (i * 31) % 23
+        e = 1 - (1 - min(1, t * 1.25)) ** 3                    # fast out, then glide
+        return bx + dx / d * reach * e * (0.65 + 0.35 * abs(dx) / d), by + dy / d * reach * e * 0.75 - (4 + i % 6) * t
     out = []
-    for f in range(N):
+    for f in range(12):
         im = Image.new('RGBA', (W1, H1))
-        if f <= 3:
-            k = [0.25, 0.5, 0.8, 1.0][f]
+        if f <= 2:
+            k = [0.5, 0.85, 1.0][f]
             for y in range(H0):
                 for x in range(W0):
                     p = part.getpixel((x, y))
                     if p[3]: im.putpixel((x + pad, y + pad), mix(p, YEL if lum(p) < 90 else HEAD, k) + (255,))
-            if f == 3:
+            if f == 2:
                 for y in range(H0):
                     for x in range(W0):
-                        if part.getpixel((x, y))[3] and not (0 < x < W0 - 1 and 0 < y < H0 - 1 and all(part.getpixel((x + a, y + b))[3] for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)])):
-                            for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-                                if not (0 <= x + a < W0 and 0 <= y + b < H0) or not part.getpixel((x + a, y + b))[3]: put(im, x + a + pad, y + b + pad, YEL)
-        else:
-            t = (f - 3) / (N - 3)
-            for i, (bx, by) in enumerate(blocks):
-                if i % 2 and t > 0.55: continue
-                dx, dy = bx + 1 - ccx, by + 1 - ccy; d = math.hypot(dx, dy) or 1
-                sp = 14 + (i * 31) % 13
-                x = bx + dx / d * sp * t * (0.6 + 0.4 * abs(dx) / d)
-                y = by + dy / d * sp * t * 0.7 - 10 * t
-                s = 3 if t < 0.3 else 2 if t < 0.65 else 1
-                c = HEAD if t < 0.2 else HOT if t < 0.45 else YEL if t < 0.75 else AMB
-                if t > 0.8 and (i + f) % 3: continue
-                for a in range(s):
-                    for b in range(s): put(im, x + a, y + b, c)
-            for j in range(5):                                  # a few twinkles
-                tt = t * 5 - j * 0.6
-                if 0 < tt < 1.2:
-                    x = ccx + ((j * 47) % 60 - 30); y = ccy - 6 - (j * 23) % 18 - tt * 6
-                    put(im, x, y, HEAD)
-                    for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)]: put(im, x + a, y + b, YEL if tt < 0.7 else AMB)
+                        if not part.getpixel((x, y))[3]: continue
+                        for a, b in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                            if not (0 <= x + a < W0 and 0 <= y + b < H0) or not part.getpixel((x + a, y + b))[3]: put(im, x + a + pad, y + b + pad, YEL)
+            out.append(im); continue
+        t = (f - 2) / 9                                         # 0.11 .. 1
+        tp = (f - 3) / 9
+        for i, (bx, by) in enumerate(blocks):
+            life = 0.45 + ((i * 37) % 11) / 10 * 0.55            # each chip dies at its own time
+            if t > life + 0.12: continue
+            x, y = chip_pos(i, bx, by, t)
+            age = t / life
+            if t < 0.22:                                         # whole chip, bright
+                c = HEAD if t < 0.12 else HOT
+                for a in range(3):
+                    for b in range(3):
+                        if (a, b) != (2, 2) or t < 0.12: put(im, x + a, y + b, c)
+                continue
+            # split: up to four sparks spreading from the chip
+            ks = 4 if age < 0.5 else 2 if age < 0.8 else 1
+            for k in range(ks):
+                sx = x + 1 + (k % 2 * 2 - 1) * (t - 0.2) * (3 + (i + k) % 3)
+                sy = y + 1 + (k // 2 * 2 - 1) * (t - 0.2) * (2 + (i * 3 + k) % 3)
+                if t > life:                                     # afterglow: one dim dot, flickers out
+                    if (i + f + k) % 2 == 0: put(im, sx, sy, EMB)
+                    continue
+                c = FADE[min(4, 1 + int(age * 3.2))]
+                put(im, sx, sy, c)
+                if age < 0.7 and tp >= 0:                        # short trail toward the previous position
+                    px_, py_ = chip_pos(i, bx, by, max(0, t - 0.11))
+                    put(im, (sx + px_ + 1) / 2, (sy + py_ + 1) / 2, AMB if age < 0.45 else EMB)
         out.append(im)
-    return [out[i] for i in KEEP_POP]
-KEEP_POP = [0, 2, 3, 5, 7, 10, 13]
+    return out
 res_p, bulb_p, batt_p = small('res_cool_1_96.png'), small('bulb_1_96.png'), small('batt_c1_96.png')
 save('clear_pop_res', clear_pop(res_p)); save('clear_pop_bulb', clear_pop(bulb_p)); save('clear_pop_batt', clear_pop(batt_p))
 
@@ -301,7 +325,7 @@ save('clear_pop_res', clear_pop(res_p)); save('clear_pop_bulb', clear_pop(bulb_p
 DW, DH, WY = 288, 96, 46
 pops = {'bulb': (clear_pop(bulb_p), 48, 3), 'res': (clear_pop(res_p), 240, 4)}
 fr = []
-for f in range(12):
+for f in range(17):
     im = Image.new('RGBA', (DW, DH))
     wcov = 1 if f < 6 else max(0, 1 - (f - 6) / 3)
     if wcov > 0:
