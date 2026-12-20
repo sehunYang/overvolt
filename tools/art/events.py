@@ -143,6 +143,9 @@ for f in range(26):
         burst(im, xc + 8, ytop + 1, f - 4, 12, 12, spread=(-160, -20), sp0=3.4, grav=0.45, life0=6)
         if f >= 5: burst(im, xc - 12, ytop + 1, f - 5, 12, 8, spread=(-178, -40), sp0=3.0, grav=0.4, life0=5)
         if f >= 6: burst(im, xc + 14, ytop, f - 6, 10, 5, spread=(-140, -2), sp0=2.6, grav=0.4, life0=5)
+        # fountain: sparks shot high up that arc over and fall back past the part
+        burst(im, xc - 2, ytop, f - 4, 12, 21, spread=(-122, -58), sp0=7.4, grav=0.38, life0=19)
+        if f >= 5: burst(im, xc + 6, ytop, f - 5, 8, 17, spread=(-115, -65), sp0=6.4, grav=0.36, life0=17)
         # embers settle in at the end
         if t > 0.6:
             for i, (x, y) in enumerate([(18, 20), (30, 26), (41, 17), (52, 28), (60, 21)]):

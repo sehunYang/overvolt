@@ -1,0 +1,7 @@
+Subject: a slide rheostat (variable resistor) lying horizontally, compact and wide like a small bench instrument.
+- Coil: a pale off-white glazed ceramic tube, tightly wound along its length with about 18 turns of dark gunmetal resistance wire. The turns lean very slightly to the right. Thin bright ceramic lines show between neighbouring turns. Each wire turn has a one-pixel light highlight on its upper part.
+- Ends: two chunky dark iron end blocks hold the tube at the left and right, each with one round bolt head.
+- Slider rod: a thick polished steel square rod runs straight above the coil along its full length, supported on the two end blocks. No slider, no knob, nothing on the rod.
+- Base: a low dark iron base plate under everything, slightly wider than the coil, with a rivet in each corner and a few single-pixel scratches.
+- Leads: short straight metal leads come out of the end blocks at exactly the vertical centre of the object and extend to the left and right edges, both at the same height.
+Transparent background.

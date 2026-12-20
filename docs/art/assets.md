@@ -117,4 +117,4 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 짝 정합: 스위치 닫힘은 열림 그림에 레버 부분만, 꺼진·끊어진 전구는 같은 받침에 유리만 바꿔 합성. 처음엔 켜진 전구의 받침을 공유했더니 꺼진 전구 소켓에 노란 반사가 남아, 꺼진 받침을 기준으로 바꿨다.
 - 컨베이어: 벨트 무늬 주기(48 도트)로 잘라 이음매 제거.
 - 바닥은 PCB 타일 대신 녹슨 금속판 `floor_r2b`.
-
+- 2026-12-20 가변 저항 다시 그림: `tools/art/prompts/rheostat_v2.txt`로 Codex 3장 생성, 1번 채택(감긴 선이 도자기 통 위에 또렷함). 96 도트로 맞추고 단자를 5도트로 다시 그림 → `assets/px/rheostat_96.png`.

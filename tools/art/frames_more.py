@@ -99,15 +99,19 @@ save('switch_closed', fr, pad=(0, 10, 0, 0))
 # ---------- rheostat: light leaks only through the true gaps between windings (same as the resistor)
 rh = small('rheostat_96.png')
 def rl(x, y): return lum(rh.getpixel((x, y))) if rh.getpixel((x, y))[3] else 0
-gap = [(x, y) for y in range(10, 21) for x in range(16, 78)
-       if rl(x, y) < 80 and any(rl(x - d, y) > 130 for d in (1, 2, 3)) and any(rl(x + d, y) > 130 for d in (1, 2, 3))]
+# the wire is dark on a pale ceramic tube: the warm cream strips between turns are the gaps
+def warm(x, y):
+    q = rh.getpixel((x, y)); return q[3] and q[0] - q[2] > 18 and lum(q) > 100
+gap = [(x, y) for y in range(9, 24) for x in range(18, 77) if warm(x, y)]
 GP = [(96, 84, 60), (150, 124, 66), (214, 176, 86), (246, 224, 150), (255, 246, 210)]
 fr = []
 for f in range(12):
     p = 0.5 - 0.5 * math.cos(2 * math.pi * f / 12); im = rh.copy()
     for x, y in gap:
         flick = 0.5 + 0.5 * math.sin((x + 0.08 * y) * 1.7 + f * 0.9)
-        put(im, x, y, GP[min(4, round(1.6 + p * 1.8 + flick * 0.9))])
+        q = rh.getpixel((x, y)); k = 0.12 + 0.28 * p + 0.45 * flick ** 2  # tint the ceramic, strongest where the wave passes
+        tgt = GP[3] if lum(q) > 170 else GP[2]
+        put(im, x, y, tuple(int(q[i] + (tgt[i] - q[i]) * k) for i in range(3)))
     fr.append(im)
 save('rheostat_on', fr)
 
