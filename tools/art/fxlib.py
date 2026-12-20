@@ -80,3 +80,11 @@ def isglow(c):
 def char(p):  # charred version of a body pixel
     l = lum(p); return (int(l * 0.30 + 14), int(l * 0.26 + 12), int(l * 0.25 + 12))
 
+
+# wire tile (same rows as the board wires)
+WROWS = [(17, 16, 15), (174, 171, 169), (112, 108, 106), (70, 70, 71), (17, 16, 15)]
+def wire_tile(wd=96, hh=27, wy=11):
+    im = Image.new('RGBA', (wd, hh))
+    for i, c in enumerate(WROWS):
+        for x in range(wd): im.putpixel((x, wy + i), c + (255,))
+    return im

@@ -163,12 +163,6 @@ KEEP_EXP = [0, 1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36]
 save('explode', [fr[i] for i in KEEP_EXP])
 
 # ================= circuit clear
-WROWS = [(17, 16, 15), (174, 171, 169), (112, 108, 106), (70, 70, 71), (17, 16, 15)]
-def wire_tile(wd=96, hh=27, wy=11):
-    im = Image.new('RGBA', (wd, hh))
-    for i, c in enumerate(WROWS):
-        for x in range(wd): im.putpixel((x, wy + i), c + (255,))
-    return im
 def trace(im, hx, wy, x0=0, x1=None):
     """Light head at hx on a horizontal wire whose rows start at wy; trail of 16 to the left."""
     x1 = im.width if x1 is None else x1
