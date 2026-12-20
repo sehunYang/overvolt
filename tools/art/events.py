@@ -139,13 +139,17 @@ for f in range(26):
             age = (f - 4 - delay) / 21
             if 0 <= age < 1: puff(im, xc + dx + age * 5, yc - 6 - age ** 1.1 * rise, 3 + (rmax - 3) * math.sqrt(age), age, f)
         # sparks over the smoke
-        burst(im, xc, ytop, f - 4, 24, 3, spread=(-180, 0), sp0=5.2, grav=0.5, life0=7)
-        burst(im, xc + 8, ytop + 1, f - 4, 12, 12, spread=(-160, -20), sp0=3.4, grav=0.45, life0=6)
-        if f >= 5: burst(im, xc - 12, ytop + 1, f - 5, 12, 8, spread=(-178, -40), sp0=3.0, grav=0.4, life0=5)
-        if f >= 6: burst(im, xc + 14, ytop, f - 6, 10, 5, spread=(-140, -2), sp0=2.6, grav=0.4, life0=5)
-        # fountain: sparks shot high up that arc over and fall back past the part
-        burst(im, xc - 2, ytop, f - 4, 12, 21, spread=(-122, -58), sp0=7.4, grav=0.38, life0=19)
-        if f >= 5: burst(im, xc + 6, ytop, f - 5, 8, 17, spread=(-115, -65), sp0=6.4, grav=0.36, life0=17)
+        # every burst dies out at the same moment (about 14 frames after the pop): life0 = 12 - start delay
+        burst(im, xc, ytop, f - 4, 24, 3, spread=(-180, 0), sp0=5.2, grav=0.5, life0=12)          # wide fan
+        burst(im, xc + 8, ytop + 1, f - 4, 12, 12, spread=(-160, -20), sp0=3.4, grav=0.45, life0=12)
+        if f >= 5: burst(im, xc - 12, ytop + 1, f - 5, 12, 8, spread=(-178, -40), sp0=3.0, grav=0.4, life0=11)
+        if f >= 6: burst(im, xc + 14, ytop, f - 6, 10, 5, spread=(-140, -2), sp0=2.6, grav=0.4, life0=10)
+        # diagonals: fill between the sideways fan and the high fountain
+        burst(im, xc - 4, ytop, f - 4, 10, 27, spread=(-152, -118), sp0=6.0, grav=0.5, life0=12)
+        burst(im, xc + 4, ytop, f - 4, 10, 31, spread=(-62, -28), sp0=6.0, grav=0.5, life0=12)
+        # fountain: shot high, arcs over and comes back down as it dies
+        burst(im, xc - 2, ytop, f - 4, 12, 21, spread=(-118, -62), sp0=7.4, grav=0.5, life0=12)
+        if f >= 5: burst(im, xc + 6, ytop, f - 5, 8, 17, spread=(-112, -68), sp0=6.8, grav=0.5, life0=11)
         # embers settle in at the end
         if t > 0.6:
             for i, (x, y) in enumerate([(18, 20), (30, 26), (41, 17), (52, 28), (60, 21)]):

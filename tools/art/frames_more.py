@@ -109,9 +109,7 @@ for f in range(12):
     p = 0.5 - 0.5 * math.cos(2 * math.pi * f / 12); im = rh.copy()
     for x, y in gap:
         flick = 0.5 + 0.5 * math.sin((x + 0.08 * y) * 1.7 + f * 0.9)
-        q = rh.getpixel((x, y)); k = 0.12 + 0.28 * p + 0.45 * flick ** 2  # tint the ceramic, strongest where the wave passes
-        tgt = GP[3] if lum(q) > 170 else GP[2]
-        put(im, x, y, tuple(int(q[i] + (tgt[i] - q[i]) * k) for i in range(3)))
+        put(im, x, y, GP[min(4, round(1 + p * 2 + flick * 0.8))])   # exactly the resistor's gap_frames('on') rule
     fr.append(im)
 save('rheostat_on', fr)
 
