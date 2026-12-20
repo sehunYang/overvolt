@@ -270,41 +270,57 @@ save('switch_open_anim', opn)
 # puffs up from the floor along the part's footprint and drifts outward, then thins out.
 # Overlay for one 96x96 cell; ground line = the part's lead line (passed in as GY).
 DUST = [(168, 162, 152), (138, 132, 122), (108, 103, 96), (80, 76, 71)]
-def dust_puff(im, x0, y0, r, age):
-    subs = [(0, 0, 0.75), (-0.6, 0.25, 0.55), (0.6, 0.2, 0.55), (0.1, -0.5, 0.55)]
-    m = set(); R = int(math.ceil(r * 1.4))
+def lcg(seed):
+    st = seed * 2654435761 % 2**32
+    while True:
+        st = (st * 1103515245 + 12345) % 2**31
+        yield (st >> 15) / 65536.0           # high bits only, 0..1
+def dust_puff(im, x0, y0, r, age, shape):
+    m = set(); R = int(math.ceil(r * 1.6))
     for dy in range(-R, R + 1):
         for dx in range(-R, R + 1):
-            for sx, sy, sr in subs:
+            for sx, sy, sr in shape:
                 if math.hypot(dx - sx * r, dy - sy * r) <= sr * r + 0.3: m.add((dx, dy)); break
     for dx, dy in m:
-        if age > 0.45 and (x0 + dx + y0 + dy) % 2 == 0: continue
-        if age > 0.75 and (x0 + dx) % 2 == 0: continue
+        if age > 0.5 and (x0 + dx + y0 + dy) % 2 == 0: continue
+        if age > 0.78 and (x0 + dx) % 2 == 0: continue
         if (dx - 1, dy - 1) not in m: c = DUST[0]
         elif (dx + 1, dy + 1) not in m: c = DUST[3]
         elif (dx + dy) > r * 0.3: c = DUST[2]
         else: c = DUST[1]
         put(im, x0 + dx, y0 + dy, c)
-def place_dust(GY, L=8, R=88, N=12, W=96, H=96):
-    """GY = bottom edge of the part's footprint, L..R = its left/right extent."""
+def place_dust(GY, L=8, R=88, N=16, W=96, H=96, TOP=None, seed=7):
+    """Irregular billowing dust around a part: GY = bottom edge of the footprint, L..R = its extent,
+    TOP = its top edge. Puffs start at scattered spots under, beside and around the part at uneven
+    times, grow as lumpy clouds, drift and rise unevenly, then thin out."""
+    TOP = GY - 30 if TOP is None else TOP
+    rnd = lcg(seed); nx = lambda: next(rnd)
+    puffs = []
+    for i in range(22):
+        side = nx()
+        if side < 0.4:   x, y = L + (R - L) * nx(), GY + 1 + 4 * nx()          # along the bottom edge
+        elif side < 0.58: x, y = L - 2 + 6 * nx(), TOP + (GY - TOP) * nx()       # left end
+        elif side < 0.76: x, y = R - 4 + 6 * nx(), TOP + (GY - TOP) * nx()       # right end
+        else:            x, y = L + (R - L) * nx(), TOP - 1 + 4 * nx()             # a little over the top edge
+        shape = [(0, 0, 0.7 + 0.15 * nx())] + [((nx() - 0.5) * 1.3, (nx() - 0.6) * 1.0, 0.4 + 0.25 * nx()) for _ in range(3 + int(nx() * 2))]
+        puffs.append(dict(x=x, y=y, t0=0.38 * nx(), life=0.5 + 0.45 * nx(), r=3.0 + 4.0 * nx(),
+                          vx=(x - (L + R) / 2) / (R - L) * 10 + (nx() - 0.5) * 5, rise=5 + 10 * nx(), shape=shape))
     fr = []
-    seeds = [(-1, L + 2, 6.0), (1, R - 2, 6.0), (-1, L + (R - L) * 0.25, 5.0), (1, L + (R - L) * 0.75, 5.0),
-             (-1, L + (R - L) * 0.45, 4.2), (1, L + (R - L) * 0.55, 4.2)]
     for f in range(N):
         im = Image.new('RGBA', (W, H)); t = f / (N - 1)
-        for i, (dirx, sx, r0) in enumerate(seeds):
-            tt = max(0, t - (i // 2) * 0.07)
-            if tt <= 0 or tt >= 1: continue
-            x = sx + dirx * (2 + (12 if i < 2 else 6) * tt ** 0.6)
-            y = GY + 5 - 4 * tt ** 0.8
-            dust_puff(im, round(x), round(y), r0 * (0.55 + 0.6 * tt), tt)
+        for q in sorted(puffs, key=lambda q: q['y']):
+            a = (t - q['t0']) / q['life']
+            if a <= 0 or a >= 1: continue
+            g = 1 - (1 - a) ** 2                                  # fast out, slow end: billowing
+            dust_puff(im, round(q['x'] + q['vx'] * g), round(q['y'] - q['rise'] * g),
+                      q['r'] * (0.4 + 0.9 * g), a, q['shape'])
         fr.append(im)
     return fr
-pd = place_dust(67, 4, 92)
+pd = place_dust(67, 4, 92, TOP=31)
 save('place_dust', pd)
 # demo: the cylinder battery dropped onto a cell, with the dust over it
 bat = small('batt_c1_96.png'); demo = []
-for f in range(14):
+for f in range(18):
     im = Image.new('RGBA', (96, 96))
     drop = [-8, -3, 0][f] if f < 3 else 0
     im.paste(bat, (0, 48 - 18 + drop), bat)
