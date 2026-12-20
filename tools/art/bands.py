@@ -93,3 +93,95 @@ if __name__ == '__main__':
             for i, f in enumerate(fr): s.paste(f, (i * w, 0), f)
             s.resize((s.width * 4, s.height * 4), Image.NEAREST).save(OUT + f'anim/band_{opt}_{name}.png')
             print(opt, name, (w, h), len(fr))
+
+# ---------- tag shape variants that blend into the part (all below the body, coil untouched)
+CER = {'ol': (19, 19, 18), 'dk': (97, 89, 82), 'sh': (139, 132, 126), 'md': (163, 152, 142),
+       'lt': (186, 175, 164), 'hi': (226, 220, 212)}
+MET = {'ol': (14, 13, 13), 'dk': (26, 25, 25), 'sh': (53, 52, 53), 'md': (79, 78, 79),
+       'lt': (112, 110, 108), 'hi': (150, 149, 149)}
+def _p(im, x, y, c): im.putpixel((x, y), tuple(c) + (255,))
+def _noise(x, y): return (x * 73 + y * 151) % 11 == 0
+def slots(im, colors, x0, y, pal, h=3):
+    # recessed colour slots: dark lip top-left, light lip bottom-right, colour with a lit top row
+    xs = [x0, x0 + 4, x0 + 8, x0 + 15]
+    for c, bx in zip(colors, xs):
+        for x in range(bx - 1, bx + 4):
+            for yy in range(y - 1, y + h + 1):
+                edge_tl = x == bx - 1 or yy == y - 1
+                edge_br = x == bx + 3 or yy == y + h
+                if edge_tl and not edge_br: _p(im, x, yy, pal['dk'])
+                elif edge_br and not edge_tl: _p(im, x, yy, pal['hi'])
+                elif not edge_tl and not edge_br: _p(im, x, yy, COL[c][1] if yy == y else COL[c][0])
+def shape_ceramic(im, colors):
+    # a ceramic skirt bulging out of the body bottom, same glaze and outline as the body
+    x0, x1, y0, y1 = 33, 62, 21, 30
+    for y in range(y0, y1 + 1):
+        inset = 2 if y == y1 else 1 if y == y1 - 1 else 0
+        for x in range(x0 + inset, x1 - inset + 1):
+            edge = x in (x0 + inset, x1 - inset) or y == y1
+            if edge and y > 23: c = CER['ol']
+            elif y <= 23: c = CER['dk'] if y == 23 else CER['sh']
+            elif y == 24: c = CER['hi'] if x < x1 - 3 else CER['lt']
+            elif y >= y1 - 1: c = CER['dk']
+            elif y == y1 - 2: c = CER['sh']
+            else: c = CER['sh'] if _noise(x, y) else CER['md'] if x > x1 - 6 else CER['lt']
+            _p(im, x, y, c)
+    slots(im, colors, 39, 26, CER)
+def shape_metal(im, colors):
+    # a chamfered gunmetal plate like the end caps, with a light glaze strip holding the colours
+    x0, x1, y0, y1 = 31, 64, 23, 31
+    for y in range(y0, y1 + 1):
+        ch = max(0, 2 - (y1 - y)) if y > y1 - 2 else 0
+        for x in range(x0 + ch, x1 - ch + 1):
+            edge = x in (x0 + ch, x1 - ch) or y in (y0, y1)
+            c = MET['ol'] if edge else MET['hi'] if y == y0 + 1 else MET['dk'] if y >= y1 - 1 else MET['sh'] if _noise(x, y) else MET['md']
+            _p(im, x, y, c)
+    for x in (33, 62): _p(im, x, 26, MET['hi']); _p(im, x, 27, MET['ol'])      # rivets
+    for x in range(37, 59):                                                    # glaze strip
+        for y in range(25, 30):
+            _p(im, x, y, CER['dk'] if y == 25 or x == 37 else CER['hi'] if y == 29 or x == 58 else CER['lt'])
+    slots(im, colors, 39, 26, CER)
+def shape_stand(im, colors):
+    # a low gunmetal stand the resistor sits on (like the bulb/switch bases); drawn first, body on top
+    x0, x1, y0, y1 = 14, 81, 14, 31
+    for y in range(y0, y1 + 1):
+        ch = 2 if y in (y0, y1) else 1 if y in (y0 + 1, y1 - 1) else 0
+        for x in range(x0 + ch, x1 - ch + 1):
+            edge = x in (x0 + ch, x1 - ch) or y in (y0, y1)
+            if edge: c = MET['ol']
+            elif y < 25: c = MET['sh'] if _noise(x, y) else MET['md']           # top face (mostly hidden)
+            elif y == 25: c = MET['hi']                                        # front edge highlight
+            else: c = MET['dk'] if y == y1 - 1 else MET['sh'] if _noise(x, y) else MET['md']
+            _p(im, x, y, c)
+    for x in (18, 77): _p(im, x, 27, MET['hi']); _p(im, x + 1, 28, MET['ol']); _p(im, x, 28, MET['lt'])   # bolts
+    for x in range(36, 60):
+        for y in range(26, 31):
+            _p(im, x, y, CER['dk'] if y == 26 or x == 36 else CER['hi'] if y == 30 or x == 59 else CER['lt'])
+    slots(im, colors, 39, 27, CER)
+SHAPES = {'S1': shape_ceramic, 'S2': shape_metal, 'S3': shape_stand}
+def shape_frames(kind, colors, N=12, hot=None):
+    if hot is None: base = cw.gap_frames('on', N); off = 0
+    else:
+        sh = Image.open(OUT + f'anim/res_l{hot}.png'); sh = sh.resize((sh.width // 4, sh.height // 4), Image.NEAREST)
+        a = cw.cool.getchannel('A')
+        top = next(y for y in range(cw.cool.height) if sum(1 for x in range(cw.cool.width) if a.getpixel((x, y))) > 30)
+        w = cw.cool.width; base = [sh.crop((i * w, 0, (i + 1) * w, sh.height)) for i in range(sh.width // w)]; off = 56 - top
+    out = []
+    for f in base:
+        im = Image.new('RGBA', (f.width, f.height + PAD_B))
+        if kind == 'S3':
+            layer = Image.new('RGBA', (f.width, 40)); SHAPES[kind](layer, colors); im.paste(layer, (0, off), layer)
+            im.paste(f, (0, 0), f)
+        else:
+            im.paste(f, (0, 0), f); layer = Image.new('RGBA', (f.width, 40)); SHAPES[kind](layer, colors); im.paste(layer, (0, off), layer)
+        out.append(im)
+    return out
+def save_sheet(fr, name):
+    w, h = fr[0].size; s = Image.new('RGBA', (w * len(fr), h))
+    for i, f in enumerate(fr): s.paste(f, (i * w, 0), f)
+    s.resize((s.width * 4, s.height * 4), Image.NEAREST).save(OUT + f'anim/{name}.png'); print(name, (w, h), len(fr))
+
+if __name__ == '__main__':
+    for k in SHAPES:
+        for name, cols in SAMPLES.items(): save_sheet(shape_frames(k, cols), f'tag_{k}_{name}')
+        save_sheet(shape_frames(k, SAMPLES['4k7'], hot=2), f'tag_{k}_hot')
