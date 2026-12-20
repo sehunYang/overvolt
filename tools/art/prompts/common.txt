@@ -1,0 +1,8 @@
+Hand-crafted high-resolution pixel art sprite for a dark industrial puzzle game about electric circuits.
+Style: detailed pixel art like high-detail classic strategy game unit sprites. Clearly visible square pixels on a strict grid (the object is about 64 pixels across, scaled up with nearest neighbour), hand-placed shading with 4 to 5 tone steps per material, selective dark outline (sel-out), small ordered dithering on large surfaces, single-pixel crisp highlights.
+No anti-aliasing blur, no smooth gradients, no painterly strokes, no 3D render look, no vector look.
+Readability: a strong clean silhouette that pops against a near-black background, like loot items in a dark pixel dungeon crawler.
+Surface texture: chunky blocky pixel noise on metal like low-resolution block game textures, wear and scratches drawn as single pixels.
+View: top-down, seen slightly from above. Light from the upper left.
+Palette: neutral metallic greys (gunmetal, iron, steel). The only accent colours allowed are warm bulb yellow and overheat red, only where noted. No blue, no cyan, no purple, no magenta, no green.
+Centered. No text, no letters, no numbers, no symbols, no logo, no watermark.
