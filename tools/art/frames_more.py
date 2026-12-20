@@ -66,32 +66,19 @@ def sheen(base, f, N, width=5, gain=46, thr=95, slope=0.6):
                 im.putpixel((x, y), tuple(min(255, int(v + k)) for v in p[:3]) + (255,))
     return im
 
-# ---------- capacitor: charge fills the whole can left to right as a yellow tint with a bright front,
-# then the full can breathes with a dithered halo (readable at a glance)
+# ---------- capacitor: the light steel stripe fills with yellow from left to right as it charges (DC: once),
+# then stays lit, still. In game play once and hold the last frame; play backwards to discharge.
 cap = small('capacitor_96.png')
-body = [(x, y) for y in range(cap.height) for x in range(19, 74) if cap.getpixel((x, y))[3]]
-bx0, bx1 = min(x for x, _ in body), max(x for x, _ in body)
-edge = set((x, y) for x, y in body if any(not (0 <= x + dx < cap.width and 0 <= y + dy < cap.height) or cap.getpixel((x + dx, y + dy))[3] == 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
-def ytint(p, k):
-    v = lum(p) / 255; c = YE[min(4, int(v * 4.6))]
-    return tuple(int(a * (1 - k) + b * k) for a, b in zip(p[:3], c))
-PADC = 3
+stripe = [(x, y) for y in range(7, 14) for x in range(24, 72) if cap.getpixel((x, y))[3] and lum(cap.getpixel((x, y))) > 105]
+x0, x1 = min(x for x, _ in stripe), max(x for x, _ in stripe)
 fr = []
-for f in range(16):
-    im = Image.new('RGBA', (cap.width, cap.height + PADC * 2)); im.paste(cap, (0, PADC), cap)
-    fill = min(1, f / 10); full = f >= 10
-    pulse = 0.5 - 0.5 * math.cos(2 * math.pi * (f - 10) / 6) if full else 0
-    front = bx0 + (bx1 - bx0) * fill
-    for x, y in body:
-        p = cap.getpixel((x, y))
-        if x < front - 1: im.putpixel((x, y + PADC), ytint(p, 0.62 + 0.25 * pulse) + (255,))
-        elif x <= front + 0.5 and fill < 1: im.putpixel((x, y + PADC), YE[4] + (255,))
-    if full:
-        for x, y in edge:
-            for dx, dy in ((0, -1), (0, 1), (0, -2), (0, 2)):
-                X, Y = x + dx, y + dy + PADC
-                if 0 <= Y < im.height and im.getpixel((X, Y))[3] == 0 and (X + Y + (abs(dy) == 2)) % 2 == 0 and (abs(dy) == 1 or pulse > 0.5):
-                    im.putpixel((X, Y), (YE[3] if abs(dy) == 1 else YE[2]) + (255,))
+for f in range(12):
+    im = cap.copy(); fill = f / 11
+    front = x0 + (x1 - x0) * fill
+    for x, y in stripe:
+        if x <= front:
+            v = lum(cap.getpixel((x, y))) / 255
+            put(im, x, y, YE[4] if (x >= front - 1 and f < 11) else YE[min(4, int(1.6 + v * 2.2))])
     fr.append(im)
 save('cap_charge', fr)
 save('cap_idle', [sheen(cap, f, 16) for f in range(16)])
@@ -225,15 +212,103 @@ for f in range(N):
         p2 = part.resize((max(1, round(part.width * sc)), max(1, round(part.height * sc))), Image.NEAREST)
         p2 = p2.rotate(-540 * e, resample=Image.NEAREST, expand=True)
         cx = gx; cy = 30 + (gy - 30) * e
-        if t > 0.7:                   # dither out at the end
-            a = p2.getchannel('A')
-            keep = 1 - (t - 0.7) / 0.3
-            for y in range(p2.height):
-                for x in range(p2.width):
-                    if a.getpixel((x, y)) and ((x * 7 + y * 13) % 10) / 10 > keep: p2.putpixel((x, y), (0, 0, 0, 0))
+        k = 1 - 0.92 * e              # darken as it sinks: full colour at the top, near black at the grate
+        px_ = p2.load()
+        for y in range(p2.height):
+            for x in range(p2.width):
+                r, g, b_, al = px_[x, y]
+                if al: px_[x, y] = (int(r * k), int(g * k), int(b_ * k), al)
         im.paste(p2, (round(cx - p2.width / 2), round(cy - p2.height / 2)), p2)
     else:
         age = f - 11
         burst(im, gx, gy, age, 4, 3, spread=(-165, -15), sp0=1.0, grav=0.3)
     fr.append(im)
 save('trash_dispose', fr)
+
+# ---------- switch: closing / opening. The lever rotates about its hinge; closing ends with a click
+# spark at the jaw, opening starts with a small arc as the blade leaves the jaw. Canvas = open sprite size.
+PIV = (29, 38)                       # hinge pivot in the open sprite
+ANG0 = 49.6                          # open lever angle above horizontal
+def lever_center(y): return 42 - 0.85 * (y - 25)
+# lever alone: the part above the plate as drawn, extended down to the pivot with the row-25 cross-section
+lev = Image.new('RGBA', so.size)
+for y in range(0, 26):
+    for x in range(34, 72):
+        p = so.getpixel((x, y))
+        if p[3] and abs(x - lever_center(y)) <= 4.5: lev.putpixel((x, y), p)
+row25 = [(x, so.getpixel((x, 25))) for x in range(35, 50) if so.getpixel((x, 25))[3]]
+for y in range(26, 40):
+    sh = round(0.85 * (y - 25))
+    for x, p in row25: lev.putpixel((x - sh, y), p)
+# base without the lever: drop everything above the plate, patch the plate where the lever crossed it
+base = so.copy()
+for y in range(0, 26):
+    for x in range(so.width): base.putpixel((x, y), (0, 0, 0, 0))
+for y in range(26, 34):
+    c = lever_center(y)
+    for x in range(int(c - 6), int(c + 6)): base.putpixel((x, y), so.getpixel((x + 16, y)))
+scl = small('switch_closed_96.png')
+closed_full = Image.new('RGBA', so.size); closed_full.paste(scl, (0, so.height - scl.height), scl)
+JAW = (61, 13 + so.height - scl.height)
+def lever_at(a):
+    im = base.copy()
+    k = 0.78 + 0.22 * (a / ANG0)      # foreshorten as it lowers so it lands on the closed blade length
+    sl = lev.resize((round(lev.width * k), round(lev.height * k)), Image.NEAREST)
+    big = Image.new('RGBA', lev.size); big.paste(sl, (round(PIV[0] - PIV[0] * k), round(PIV[1] - PIV[1] * k)), sl)
+    r = big.rotate(-(ANG0 - a), resample=Image.NEAREST, center=PIV)
+    im.paste(r, (0, 0), r); return im
+close = [so.copy()] + [lever_at(a) for a in (38, 25, 12)] + [closed_full.copy() for _ in range(6)]
+for i in range(6):
+    burst(close[4 + i], JAW[0], JAW[1], i, 5, 2, spread=(-170, -10), sp0=1.2, grav=0.3)
+save('switch_close', close)
+opn = [closed_full.copy() for _ in range(3)] + [lever_at(a) for a in (12, 25, 38)] + [so.copy() for _ in range(4)]
+for i in range(5):
+    burst(opn[1 + i], JAW[0], JAW[1], i, 3, 4, spread=(-160, -20), sp0=0.9, grav=0.25)
+save('switch_open_anim', opn)
+
+# ---------- placement dust (plays once): when a part is dropped on a cell or rotated, a little dust
+# puffs up from the floor along the part's footprint and drifts outward, then thins out.
+# Overlay for one 96x96 cell; ground line = the part's lead line (passed in as GY).
+DUST = [(168, 162, 152), (138, 132, 122), (108, 103, 96), (80, 76, 71)]
+def dust_puff(im, x0, y0, r, age):
+    subs = [(0, 0, 0.75), (-0.6, 0.25, 0.55), (0.6, 0.2, 0.55), (0.1, -0.5, 0.55)]
+    m = set(); R = int(math.ceil(r * 1.4))
+    for dy in range(-R, R + 1):
+        for dx in range(-R, R + 1):
+            for sx, sy, sr in subs:
+                if math.hypot(dx - sx * r, dy - sy * r) <= sr * r + 0.3: m.add((dx, dy)); break
+    for dx, dy in m:
+        if age > 0.45 and (x0 + dx + y0 + dy) % 2 == 0: continue
+        if age > 0.75 and (x0 + dx) % 2 == 0: continue
+        if (dx - 1, dy - 1) not in m: c = DUST[0]
+        elif (dx + 1, dy + 1) not in m: c = DUST[3]
+        elif (dx + dy) > r * 0.3: c = DUST[2]
+        else: c = DUST[1]
+        put(im, x0 + dx, y0 + dy, c)
+def place_dust(GY, L=8, R=88, N=12, W=96, H=96):
+    """GY = bottom edge of the part's footprint, L..R = its left/right extent."""
+    fr = []
+    seeds = [(-1, L + 2, 6.0), (1, R - 2, 6.0), (-1, L + (R - L) * 0.25, 5.0), (1, L + (R - L) * 0.75, 5.0),
+             (-1, L + (R - L) * 0.45, 4.2), (1, L + (R - L) * 0.55, 4.2)]
+    for f in range(N):
+        im = Image.new('RGBA', (W, H)); t = f / (N - 1)
+        for i, (dirx, sx, r0) in enumerate(seeds):
+            tt = max(0, t - (i // 2) * 0.07)
+            if tt <= 0 or tt >= 1: continue
+            x = sx + dirx * (2 + (12 if i < 2 else 6) * tt ** 0.6)
+            y = GY + 5 - 4 * tt ** 0.8
+            dust_puff(im, round(x), round(y), r0 * (0.55 + 0.6 * tt), tt)
+        fr.append(im)
+    return fr
+pd = place_dust(67, 4, 92)
+save('place_dust', pd)
+# demo: the cylinder battery dropped onto a cell, with the dust over it
+bat = small('batt_c1_96.png'); demo = []
+for f in range(14):
+    im = Image.new('RGBA', (96, 96))
+    drop = [-8, -3, 0][f] if f < 3 else 0
+    im.paste(bat, (0, 48 - 18 + drop), bat)
+    if f >= 2 and f - 2 < len(pd): im.paste(pd[f - 2], (0, 0), pd[f - 2])
+    else: pass
+    demo.append(im)
+save('place_demo', demo)
