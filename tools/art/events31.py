@@ -8,32 +8,11 @@
 # Motions: set_panel_idle (nameplate sheen, 16), set_toggle_turn_on / _off (7, once), set_toggle_glow (8, loop),
 #   set_fader_lit (8, loop, full strip), set_fader_cap_hold (6, loop), set_key_press / _release (5, once),
 #   set_key_glow (8, loop). Toggle sheets have PAD dots of room on every side for the sparks.
-import colorsys, math, os
+import math
 from PIL import Image
-from fxlib import save, put, mix, burst, lum, PX, OUT, HEAD, HOT, YEL, AMB, EMB
+from fxlib import save, hard, cut, dots, put, mix, burst, lum, PX, OUT, HEAD, HOT, YEL, AMB, EMB
 
 GEN = OUT + 'gen/out/'
-def hard(im, t=160):
-    im = im.convert('RGBA'); im.putalpha(im.getchannel('A').point(lambda v: 255 if v > t else 0)); return im
-def cut(im, box=None):
-    im = im.crop(box) if box else im
-    return im.crop(im.getbbox())
-RAMP = [8, 16, 25, 34, 44, 55, 68, 83, 100, 120, 144, 172, 200]
-def dots(im, g):
-    """Shrink to g dots on the long side. Steel goes to a fixed neutral grey ramp, brass and hazard yellow keep
-    their colour (plain colour reduction had tinted the steel tan)."""
-    s = g / max(im.size); w, h = round(im.width * s), round(im.height * s)
-    im = im.resize((w * 4, h * 4), Image.BOX).resize((w, h), Image.NEAREST); o = Image.new('RGBA', (w, h))
-    for y in range(h):
-        for x in range(w):
-            r, gg, b, a = im.getpixel((x, y))
-            if a <= 110: continue
-            hh, ss, vv = colorsys.rgb_to_hsv(r / 255, gg / 255, b / 255)
-            if ss > 0.42 and vv > 0.3 and hh < 0.18: c = tuple(min(255, v // 10 * 10 + 5) for v in (r, gg, b))
-            else:
-                l = min(RAMP, key=lambda v: abs(v - lum((r, gg, b)))); c = (l + (l > 40) * 2, l, max(0, l - (l > 40) * 2))
-            o.putpixel((x, y), c + (255,))
-    return o
 panel = dots(cut(hard(Image.open(GEN + 'set_panel_1.png'))), 500)
 src = hard(Image.open(GEN + 'set_parts_1.png'))
 tog_l, tog_r = dots(cut(src, (0, 200, 540, 500)), 56), dots(cut(src, (570, 200, 1080, 500)), 56)

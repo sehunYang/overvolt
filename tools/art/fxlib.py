@@ -230,3 +230,26 @@ def fireball(im, cx, cy, R, heat, seed=1, rise=0.0, fade=1.0, t=0.0, squash=1.0)
         k += (BAYER[y % 4][x % 4] / 16 - 0.5) * 0.7                   # ordered dither between ramp steps
         k = int(max(0, min(len(FIRE) - 1, k + ((1.5 if heat < 0.9 else 1.0) if rim else 0))))
         put(im, x, y, FIRE[k])
+
+# ---------- Codex picture -> dots
+def hard(im, t=160):
+    im = im.convert('RGBA'); im.putalpha(im.getchannel('A').point(lambda v: 255 if v > t else 0)); return im
+def cut(im, box=None):
+    im = im.crop(box) if box else im
+    return im.crop(im.getbbox())
+RAMP = [8, 16, 25, 34, 44, 55, 68, 83, 100, 120, 144, 172, 200]
+def dots(im, g):
+    """Shrink to g dots on the long side. Steel goes to a fixed neutral grey ramp, brass and hazard yellow keep
+    their colour (plain colour reduction had tinted the steel tan)."""
+    s = g / max(im.size); w, h = round(im.width * s), round(im.height * s)
+    im = im.resize((w * 4, h * 4), Image.BOX).resize((w, h), Image.NEAREST); o = Image.new('RGBA', (w, h))
+    for y in range(h):
+        for x in range(w):
+            r, gg, b, a = im.getpixel((x, y))
+            if a <= 110: continue
+            hh, ss, vv = colorsys.rgb_to_hsv(r / 255, gg / 255, b / 255)
+            if ss > 0.42 and vv > 0.3 and hh < 0.18: c = tuple(min(255, v // 10 * 10 + 5) for v in (r, gg, b))
+            else:
+                l = min(RAMP, key=lambda v: abs(v - lum((r, gg, b)))); c = (l + (l > 40) * 2, l, max(0, l - (l > 40) * 2))
+            o.putpixel((x, y), c + (255,))
+    return o
