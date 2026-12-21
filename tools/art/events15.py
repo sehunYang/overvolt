@@ -118,14 +118,25 @@ def dim(im, k):
             if q[3]: p[x, y] = (int(q[0] * k), int(q[1] * k), int(q[2] * k), q[3])
     return im
 LBL = (13, 30, 161, 74)                                           # dark label area (x0, y0, x1, y1)
-def hazard(im):                                                   # boss stage: hazard stripes on the label rim
-    x0, y0, x1, y1 = LBL
-    for y in range(y0 - 3, y1 + 4):
-        for x in range(x0 - 3, x1 + 4):
-            inner = x0 <= x <= x1 and y0 <= y <= y1
-            if inner or not im.getpixel((x, y))[3]: continue
-            if ((x + y) // 4) % 2 == 0: put(im, x, y, mix(YEL, AMB, 0.4))
-            else: put(im, x, y, (24, 22, 20))
+# the label well: an octagon (chamfered corners). Flood the dark well inside its box, then the hazard band is the
+# bevel lip just outside it (4 dots of stripes and a dark edge), so the stripes follow the chamfers instead of a plain rectangle.
+WELL = set(); _st = [(88, 57)]
+while _st:
+    x, y = _st.pop()
+    if (x, y) in WELL or not (12 <= x <= 163 and 39 <= y <= 74) or lum(P.getpixel((x, y))) >= 70: continue
+    WELL.add((x, y)); _st += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+BAND = []
+for y in range(32, 82):
+    for x in range(6, 170):
+        if (x, y) in WELL or not P.getpixel((x, y))[3]: continue
+        d = min((max(abs(dx), abs(dy)) for dx in range(-5, 6) for dy in range(-5, 6) if (x + dx, y + dy) in WELL), default=9)
+        if d <= 5: BAND.append((x, y, d))
+def hazard(im):                                                   # boss stage: hazard stripes on the label lip
+    for x, y, d in BAND:
+        if d == 5: put(im, x, y, (14, 13, 12)); continue          # dark outer edge so the band reads as one strip
+        yel = ((x - y) // 3) % 2 == 0                             # diagonal stripes, 3 dots each
+        c = (HOT if d == 1 else YEL if d <= 3 else AMB) if yel else ((40, 36, 32) if d == 1 else (24, 22, 20))
+        put(im, x, y, c)
 def state(n):
     if n == 'locked':
         im = dim(P, 0.55); im.alpha_composite(LOCK, ((PW - LOCK.width) // 2, 22)); return im
