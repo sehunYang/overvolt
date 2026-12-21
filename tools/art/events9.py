@@ -1,77 +1,111 @@
-# Wheatstone BALANCED cut-in (spec 1 special event): the banner sweeps open from the centre, flashes, then its arcs and
-# coil light crackle while it holds, and it fades out. The WHEATSTONE BALANCED words are drawn by the code.
+# Wheatstone BALANCED cut-in (spec 1 special event), built only from the game's own sprites: four resistors (res_on,
+# the normal-current gap light) in two arms, the vertical galvanometer (v_galv_balance) across the middle, joined by
+# wires in the common 5-px lead profile. Current pulses run A -> arms -> B; none runs through the galvanometer, whose
+# needle settles on zero as the banner opens. The WHEATSTONE BALANCED words are drawn by the code.
 # Deterministic: no random. Frames are 480x150 dots; sheets are saved at 1x (the page scales them up, pixelated).
-import math, colorsys
 from PIL import Image
 from fxlib import *
 
-ban = Image.open(PX + 'b/cutin_wheatstone.png').convert('RGBA')
-ban = ban.resize((ban.width // 4, ban.height // 4), Image.NEAREST)        # 480x150 dots
-W, H = ban.size
-def isy(p):
-    if not p[3]: return False
-    h, s_, v = colorsys.rgb_to_hsv(*(c / 255 for c in p[:3])); return 0.07 < h < 0.18 and s_ > 0.35 and v > 0.55
-GLOW = [(x, y) for y in range(H) for x in range(W) if isy(ban.getpixel((x, y)))]
-mid = [x for x, y in GLOW if abs(y - H / 2) < 6]
-LX, RX = min(mid), max(mid)                                                # the left and right corners, where arcs burst
-CX = W / 2
-AW = max(abs(x - CX) for y in range(H) for x in range(W) if ban.getpixel((x, y))[3])   # half width of the art
-NEEDLE = {(x, y) for x, y in GLOW if abs(x - CX) < 22 and abs(y - H / 2) < 32}         # gauge needle: keeps its colour
+W, H = 480, 150
+PROFILE = [(19, 18, 18), (185, 179, 173), (139, 139, 139), (66, 65, 66), (18, 17, 17)]
+YT, YB = 27, 122                    # top and bottom rails (galvanometer leads end on them)
+YM = (YT + YB) // 2                 # supply level
+AX, BX, CX = 64, 416, 240           # left node A, right node B, galvanometer column (C on top, D at the bottom)
+RES = [(104, YT), (280, YT), (104, YB), (280, YB)]    # left x of each resistor sprite, its lead row
+RES_ON = frames_of('res_on', 96)    # 12 frames 96x27, lead row 13
+RES_COOL = small('res_cool_1_96.png')
+GALV = frames_of('v_galv_balance', 96)   # 12 frames 96x96, lead column 48
+NODES = [(AX, YM), (BX, YM), (CX, YT), (CX, YB), (AX, YT), (AX, YB), (BX, YT), (BX, YB)]
+
+def hwire(im, x0, x1, cy):
+    for x in range(x0, x1 + 1):
+        for i, c in enumerate(PROFILE): put(im, x, cy - 2 + i, c)
+def vwire(im, cx, y0, y1):
+    for y in range(y0, y1 + 1):
+        for i, c in enumerate(PROFILE): put(im, cx - 2 + i, y, c)
+def node(im, x, y):                 # small riveted junction where wires meet
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            d = abs(dx) + abs(dy)
+            if d <= 4: put(im, x + dx, y + dy, MET[4] if (dx, dy) == (-1, -1) else MET[3] if d <= 1 else MET[2] if d <= 3 else MET[0])
+
+def path_points(poly):
+    pts = []
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:]):
+        n = max(abs(x1 - x0), abs(y1 - y0))
+        for i in range(n): pts.append((x0 + (x1 - x0) * i // n, y0 + (y1 - y0) * i // n, x1 == x0))
+    return pts
+# current paths: supply lead -> A -> top (or bottom) arm -> B -> supply lead. The galvanometer branch carries none.
+PATHS = [path_points([(0, YM), (AX, YM), (AX, y), (BX, y), (BX, YM), (W - 1, YM)]) for y in (YT, YB)]
+GAP = 32                            # dots between pulses; a loop moves them by one gap
+def run_pulses(im, t, k):
+    for pts in PATHS:
+        for i, (x, y, vert) in enumerate(pts):
+            ph = (i - t) % GAP
+            if ph < 6:                  # 6 dots long, bright head in front (current runs A -> B)
+                core = mix(PROFILE[2], [AMB, YEL, HOT, HOT, HEAD, HEAD][int(ph)], k)
+                for o in (-1, 0, 1):
+                    c = core if o == 0 else mix(PROFILE[2 + o], YEL if ph >= 2 else AMB, 0.7 * k)
+                    put(im, x + (o if vert else 0), y + (0 if vert else o), c)
+
+def frame(res_frames, galv, pulse_t=None, pulse_k=1.0):
+    im = Image.new('RGBA', (W, H))
+    hwire(im, 0, AX, YM); hwire(im, BX, W - 1, YM)
+    vwire(im, AX, YT - 2, YB + 2); vwire(im, BX, YT - 2, YB + 2)
+    hwire(im, AX, BX, YT); hwire(im, AX, BX, YB)
+    if pulse_t is not None: run_pulses(im, pulse_t, pulse_k)
+    for (x, cy), r in zip(RES, res_frames): im.alpha_composite(r, (x, cy - 13))
+    im.alpha_composite(galv, (CX - 48, YT))
+    for x, y in NODES: node(im, x, y)
+    for y in range(YM - 2, YM + 3):     # supply leads thin out toward the banner edges
+        for x in list(range(0, 24)) + list(range(W - 24, W)):
+            if not dith(x, y, min(x, W - 1 - x) / 24): im.putpixel((x, y), (0, 0, 0, 0))
+    return im
+def on(f): return [RES_ON[(f + j * 3) % 12] for j in range(4)]
+
 def save1(name, frames):
     s = Image.new('RGBA', (W * len(frames), H))
     for i, f in enumerate(frames): s.paste(f, (i * W, 0), f)
     s.save(OUT + 'anim/' + name + '.png'); print(name, (W, H), len(frames))
 
-def crackle(im, f, N=12, amp=0.45):
-    """Arcs and coil light shimmer in waves running out from the centre; sparks spit from both corners."""
-    for x, y in GLOW:
-        k = amp * max(0.0, math.sin(abs(x - CX) * 0.09 - 2 * math.pi * f / N * 2 + (y % 3) * 0.6))
-        if k > 0.05: put(im, x, y, mix(ban.getpixel((x, y)), HEAD, k))
-    for side, x0 in ((-1, LX), (1, RX)):                                   # outward fans of sparks
-        a0 = 180 if side < 0 else 0
-        burst(im, x0, H / 2, f % 6, 5, f // 6 + (side > 0) * 3, spread=(a0 - 60, a0 + 60), sp0=2.0, grav=0.1, life0=4)
-
-def loop(f): im = ban.copy(); crackle(im, f); return im
-CL = [loop(f) for f in range(12)]
+# loop (12): resistors glow gently, pulses travel one gap per loop, needle rests on zero
+CL = [frame(on(f), GALV[11], f * GAP / 12) for f in range(12)]
 save1('cutin_loop', CL)
+CL[0].resize((W * 4, H * 4), Image.NEAREST).save(PX + 'b/cutin_wheatstone.png')
 
-# in (once): a bright seam opens from the centre line outward, revealing the bridge, then one white flash
+# in (once, 12): a bright seam opens from the centre outward revealing the bridge (parts cool) while the galvanometer
+# needle swings and settles on zero (v_galv_balance); then current starts and a short flash marks the balance
 def enter(f):
-    im = Image.new('RGBA', (W, H))
-    if f < 7:
-        t = (f + 1) / 7 * (AW + 4)
+    if f < 6:
+        src = frame([RES_COOL] * 4, GALV[f]); im = Image.new('RGBA', (W, H)); t = (f + 1) / 6 * (W / 2 + 4)
         for y in range(H):
             for x in range(W):
-                d = abs(x - CX)
-                if d < t - 3:
-                    p = ban.getpixel((x, y))
+                if abs(x - W / 2) < t - 3:
+                    p = src.getpixel((x, y))
                     if p[3]: im.putpixel((x, y), p)
-        for y in range(int(H * 0.2), int(H * 0.8)):                       # the two travelling seams
+        for y in range(YT - 14, YB + 15):
             for e in (-1, 1):
-                x = CX + e * t
+                x = W / 2 + e * t
                 if dith(x, y, 0.85): put(im, x, y, HEAD); put(im, x - e, y, YEL)
         return im
-    im = ban.copy(); k = [0.85, 0.55, 0.3, 0.12, 0][min(4, f - 7)]
-    for y in range(H):
-        for x in range(W):
-            p = ban.getpixel((x, y))
-            if p[3]: put(im, x, y, mix(p, HEAD, k * (1.0 if (x, y) in GS else 0.5)))
-    crackle(im, f - 7, amp=0.45 * min(1, (f - 7) / 3))
+    if f < 8: return frame([RES_COOL] * 4, GALV[f])
+    im = frame(on(f), GALV[f], (f - 8) * GAP / 12, min(1, (f - 7) / 3))
+    k = {8: 0.7, 9: 0.4, 10: 0.15}.get(f, 0)
+    if k:
+        for y in range(H):
+            for x in range(W):
+                p = im.getpixel((x, y))
+                if p[3]: put(im, x, y, mix(p, HEAD, k))
     return im
-GS = set(GLOW)
 save1('cutin_in', [enter(f) for f in range(12)])
 
-# out (once): the light drains, then the banner dissolves from both ends toward the centre
+# out (once, 8): the current stops (resistors back to cool), then the bridge dissolves from both ends to the centre
 def leave(f):
-    im = ban.copy(); t = f / 7
+    im = frame([RES_COOL] * 4, GALV[11]); t = f / 7
     for y in range(H):
         for x in range(W):
-            p = ban.getpixel((x, y))
-            if not p[3]: continue
-            if (x, y) in GS and (x, y) not in NEEDLE: put(im, x, y, mix(p, (60, 52, 40), min(1, t * 2)))
-            edge = abs(x - CX) / (W / 2)
-            if not dith(x, y, min(1, (1 - edge - t * 1.2) * 4 + 0.2)): im.putpixel((x, y), (0, 0, 0, 0))
+            if not im.getpixel((x, y))[3]: continue
+            if not dith(x, y, min(1, (1 - abs(x - W / 2) / (W / 2) - t * 1.2) * 4 + 0.2)): im.putpixel((x, y), (0, 0, 0, 0))
     return im
 save1('cutin_out', [leave(f) for f in range(8)])
-# demo: in, hold (two crackle loops), out, gap
 save1('cutin_demo', [enter(f) for f in range(12)] + CL + CL + [leave(f) for f in range(8)] + [Image.new('RGBA', (W, H))] * 6)

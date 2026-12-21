@@ -70,11 +70,11 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 ## B등급 — M3까지(목표 1/31)
 | 파일명 | 크기 | 내용 |
 |---|---|---|
-| `cutin_wheatstone.png` | 1920×600, 투명 | (생성 프롬프트는 `prompts/b/cutin_wheatstone.txt`, 처음 문구:) `Dramatic wide banner artwork: four glowing resistor arms forming a diamond bridge with a galvanometer at the center, energy perfectly balanced, symmetrical, electric arcs, cinematic. Transparent background.` (WHEATSTONE BALANCED 글자는 코드) |
+| `cutin_wheatstone.png` | 1920×600, 투명 | 그리지 않고 게임 에셋으로 조합(`tools/art/events9.py`): 가로 저항 4개(`res_on` 켜짐 움직임)를 위·아래 팔에 2개씩, 세로 검류계(`v_galv_balance` 평형 움직임)를 두 팔의 가운데 점 C·D 사이에, 공통 5도트 도선으로 잇고 좌·우 끝 A·B로 전원 도선. 검류계 도선에는 전류 빛이 흐르지 않음 (WHEATSTONE BALANCED 글자는 코드) |
 | `concept_*.png` (12장) | 1024×768, 불투명 | 개념 카드 삽화. 회로도 기호가 아니라 **장면 비유 그림**(예: 직렬 = 한 줄로 늘어선 다리, 병렬 = 갈라지는 강). 아래 목록 |
 
 개념 카드 목록: `concept_closed_circuit`, `concept_switch`, `concept_series`, `concept_parallel`, `concept_ohm`, `concept_rating`, `concept_series_resistance`, `concept_parallel_resistance`, `concept_kirchhoff_current`, `concept_voltage_divider`, `concept_wheatstone`, `concept_rc`
-- 2026-12-21 생성(v3 도트, 최종 승인 대기): 결과는 `assets/px/b/`, 프롬프트는 `tools/art/prompts/b/`(장면 공통 `scene_common.txt`, 컷인 공통 `cutin_common.txt`). 도트 맞춤은 `tools/art/bcards.py`(카드: 가운데 4:3을 256×192 도트로, 4배 저장 1024×768 · 컷인: 480×150 도트, 4배 저장 1920×600), 컷인 움직임은 `tools/art/events9.py`(`cutin_in`·`cutin_loop`·`cutin_out`, 시트는 1배 저장).
+- 2026-12-21 생성(v3 도트, 최종 승인 대기): 결과는 `assets/px/b/`, 프롬프트는 `tools/art/prompts/b/`(장면 공통 `scene_common.txt`). 카드 도트 맞춤은 `tools/art/bcards.py`(가운데 4:3을 256×192 도트로, 4배 저장 1024×768). 컷인(480×150 도트, 4배 저장 1920×600)과 그 움직임은 `tools/art/events9.py`(`cutin_in`·`cutin_loop`·`cutin_out`, 시트는 1배 저장).
 - 개념 카드 비유는 한 세계로 통일한다(파랑 금지 규칙 때문에 물 비유 대신): 빛나는 노란 구슬 = 전하, 구슬을 끌어 올리는 승강탑(노란 띠) = 전지, 높이 = 전압, 좁고 거친 활강로 = 저항, 구슬이 지나면 켜지는 등 = 전구. 높이가 보이도록 옆에서 본 단면. 공식·힌트 글은 코드(i18n)가 쓰며 문구와 물리 감수는 선생님이 한다.
 
 ## C등급 — M4까지(목표 2/14)
@@ -127,3 +127,4 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 2026-12-21 측정 단자: 코드 대조에서 그림이 없던 측정 단자(`BoardState.addTerminal`, 네 방향 도선이 붙는 고정 칸)를 `prompts/probe_terminal.txt`로 Codex 2장 그려 첫 장 채택(도선 끝 고리와 톱니 테두리가 또렷함). 96 도트(64색 + accent) → `assets/px/probe_96.png`, 네 도선은 `leads.py`로 48행·48열 공통 단면에 맞춤. 움직임은 `events7.py`.
 - 2026-12-21 고정 소자 표시: 스테이지가 놓은 옮길 수 없는 소자(`PlacedPart.fixed`)를 구별하는 모서리 꺾쇠를 `prompts/fixed_clamps.txt`로 Codex 2장 그려 첫 장 채택(네 꺾쇠가 이미지 모서리에 정확히 닿음). 96 도트(48색 + accent) → `assets/px/fixed_96.png`. 가로·세로 소자 여덟 장(가장 큰 계측기·세로 전구 포함)과 겹치는 점이 없음을 확인. 움직임은 `events8.py`.
 - 2026-12-21 B등급: 휘트스톤 컷인 1장과 개념 카드 12장을 Codex로 각 1장 그려(1536×1024) 모두 채택. 컷인은 첫 그림에서 검류계가 좌·우 꼭짓점(전원 쪽)과도 가로 막대로 이어져 있어 물리적으로 틀리므로 `prompts/b/cutin_fix.txt`로 편집해 위·아래 꼭짓점에만 잇게 고침(편집 2장 중 한 장은 참조 이미지를 읽지 못해 실패, 나머지 한 장 채택). 도트 맞춤은 96색 + accent.
+- 2026-12-21 B등급 고침: ① 컷인의 저항·검류계가 게임 에셋과 달라서, Codex 그림을 버리고 게임 에셋(가로 저항, 세로 검류계, 공통 도선)만으로 다시 조합(`events9.py`; 쓰지 않게 된 컷인 프롬프트 3개는 지움). ② 키르히호프 전류 카드는 아래 가지가 빽빽해야 무게(중력) 느낌과 맞아서, 위 가지 구슬을 덜어 내고 아래 가지에 채움(`tools/art/kirchhoff_dense.py`, 구슬 위 8 : 아래 16, I₁이 아래 가지).

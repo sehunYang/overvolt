@@ -1,4 +1,0 @@
-Hand-crafted high-detail pixel art illustration for a dark industrial puzzle game about electric circuits, used as a full-screen special event cut-in banner.
-Style: detailed pixel art scene like high-detail classic strategy and adventure game backgrounds. Clearly visible square pixels on a strict grid (the whole picture is about 480 pixels wide, scaled up with nearest neighbour), hand-placed shading with 4 to 5 tone steps per material, selective dark outlines, small ordered dithering on large surfaces, single-pixel crisp highlights. No anti-aliasing blur, no smooth gradients, no painterly strokes, no 3D render look, no vector look.
-Palette: neutral metallic greys. The only accent colours allowed are warm bulb yellow and overheat red, only where noted. No blue, no cyan, no purple, no magenta, no green.
-No text, no letters, no numbers, no symbols, no arrows drawn as signs, no logo, no watermark, no UI frame, no border.
