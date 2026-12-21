@@ -88,13 +88,16 @@
 ## 7. 글꼴
 | 용도 | 글꼴 | 굵기 | 시안 크기 |
 |---|---|---|---|
-| 점수 | Chakra Petch | 700 | 28px |
-| 콤보 배율 | Chakra Petch | 700 | 32px, 전구 노랑 + 약한 발광 |
-| 계기 값·눈금·이름표 | Chakra Petch | 500~700 | 11~15px |
-| 한글(메뉴, 안내, 상세 설명) | Orbit | 400 | 12~20px |
+| 게임 제목(OVERVOLT) | Tektur | 900 | 64~72px, 충전색 금속 |
+| 점수 | Tektur | 700 | 28px |
+| 콤보 배율 | Tektur | 700 | 32px, 전구 노랑 + 약한 발광 |
+| 계기 값·눈금·이름표 | Tektur | 500~700 | 11~15px |
+| 한글 제목·메뉴 버튼·짧은 표시 | Black Han Sans | 400(한 굵기) | 16~40px, 강철색 금속(선택은 충전색) |
+| 한글 안내·상세 설명(긴 글) | Orbit | 400 | 12~20px |
 
-- Chakra Petch는 모서리를 깎은 기계 글꼴, Orbit은 한글 테크노 글꼴. 둘 다 Google Fonts.
-- 쓰지 않는 글꼴: Orbitron, Noto Sans KR 등 둥근 글꼴.
+- Tektur는 모서리를 깎은 각진 기계 글꼴(영문·숫자), Black Han Sans는 둥근 곳 없이 굵고 각진 한글 글꼴. 둘 다 Google Fonts. Black Han Sans는 굵기가 하나뿐이라 긴 글에는 Orbit을 그대로 쓴다.
+- 금속 글자(제목·버튼·짧은 표시): 부드러운 그라데이션 대신 띠를 나눈 색으로 칠하고, 검은 외곽선 2px과 아래 그림자 4px을 붙인다. 강철색 띠는 위에서부터 `#fbfaf6 · #d9d6d0 · #a4a19c · #5e5c5a · #8f8c87 · #c8c4bd`, 충전색 띠는 `#fffbe9 · #f6e3a6 · #f2c14e · #8a5f22 · #d9a240 · #f6e3a6`(+ 전구 노랑 약한 발광). 작은 글씨(15px 이하)는 금속을 입히지 않고 단색으로 쓴다.
+- 쓰지 않는 글꼴: Orbitron, Noto Sans KR 등 둥근 글꼴. Chakra Petch는 Tektur로 바꿨다(D18).
 
 ## 8. 계측 표시
 | 회로 완성 전 | 회로 완성 후 |
