@@ -1,6 +1,8 @@
 # C-grade motions. Deterministic: no random.
-#   logo_idle (16, 256x256 dots, saved x4): a light band runs down the bolt, the struck node pulses, the two side
-#             nodes breathe, and a tiny spark spits from the crack once per loop.
+#   logo_idle (16, 256x256 dots, saved x4): the lightning flickers like a real strike (two white flashes, then a
+#             steady glow with a light band running down the channel), the struck node pulses, the side nodes breathe.
+#   btn_menu states and motions (112x32 dots, saved x4): btn_menu_on (selected: lamp and light strip lit),
+#             btn_menu_down (pressed), btn_select (12, selected loop), btn_press (6, once).
 #   menu_loop (24, 480x270 dots, saved x1): current pulses run along the glowing traces toward the horizon, a few
 #             windows switch on and off, red warning lamps blink.
 import math
@@ -36,17 +38,19 @@ ys = [y for _, y in BOLT]; Y0, Y1 = min(ys), max(ys)
 SIDE = [c for c in lc[1:] if len(c) > 12][:2]                  # the two side nodes
 cx_ = [p for p in BOLT if abs(p[0] - LW / 2) < 12 and abs(p[1] - LH / 2) < 12]
 CX, CY = (sum(p[0] for p in cx_) / len(cx_), sum(p[1] for p in cx_) / len(cx_)) if cx_ else (LW / 2, LH / 2)
+FLICK = [0.9, 0.5, -1, 0.85, 0.3, 0.1] + [0] * 10              # strike, dim, re-strike, then steady
 def logo(f, N=16):
     im = L.copy(); band = Y0 - 10 + (Y1 - Y0 + 20) * f / N
     for x, y in BOLT:
-        k = max(0.0, 1 - abs(y - band) / 7) * 0.75
+        k = FLICK[f] * max(0.0, (lum(L.getpixel((x, y))) - 120) / 135) + max(0.0, 1 - abs(y - band) / 7) * 0.75
         k += max(0.0, 0.5 - math.hypot(x - CX, y - CY) / 18) * (0.6 + 0.4 * math.sin(2 * math.pi * f / N * 2))
         if k > 0.04: put(im, x, y, mix(L.getpixel((x, y)), HEAD, min(1, k)))
     for j, c in enumerate(SIDE):
         k = 0.35 * max(0.0, math.sin(2 * math.pi * f / N + j * math.pi))
         for x, y in c: put(im, x, y, mix(L.getpixel((x, y)), HEAD, k))
-    if 9 <= f < 15:                                             # a tiny spark from the crack beside the centre node
-        burst(im, CX + 10, CY + 8, f - 9, 4, 3, spread=(-30, 60), sp0=1.6, grav=0.25, life0=4)
+    if FLICK[f] < 0:                                            # between flashes the channel goes dim for a moment
+        for x, y in BOLT:
+            if math.hypot(x - CX, y - CY) > 10: put(im, x, y, mix(L.getpixel((x, y)), (90, 62, 28), 0.55))
     return im
 save('logo_idle', [logo(f) for f in range(16)])
 
@@ -82,3 +86,32 @@ fr = [menu(f) for f in range(24)]
 s = Image.new('RGBA', (MW * 24, MH))
 for i, f in enumerate(fr): s.paste(f, (i * MW, 0))
 s.save(OUT + 'anim/menu_loop.png'); print('menu_loop', (MW, MH), 24, 'trace', len(TRACE), 'win', len(WIN), 'lamps', len(LAMP))
+
+# ---- menu button: lamp (left round glass) and light strip (bottom) light up when selected
+BT = small('c/btn_menu.png'); BW, BH = BT.size
+LX, LY, LR = 11.5, 16, 5.2
+LAMP_PX = [(x, y) for y in range(BH) for x in range(BW) if math.hypot(x - LX, y - LY) <= LR and BT.getpixel((x, y))[3]]
+STRIP = [(x, y) for y in (26, 27) for x in range(22, 91) if BT.getpixel((x, y))[0] > BT.getpixel((x, y))[2] + 25]
+def lit(k=1.0, pulse=None, lamp=1.0):
+    im = BT.copy()
+    for x, y in LAMP_PX:
+        d = math.hypot(x - LX + 1, y - LY + 1) / LR            # hot centre slightly up-left
+        c = HEAD if d < 0.3 else HOT if d < 0.55 else YEL if d < 0.8 else AMB
+        put(im, x, y, mix(BT.getpixel((x, y)), c, lamp))
+    for x, y in STRIP:
+        c = mix(BT.getpixel((x, y)), HOT if y == 26 else YEL, 0.85 * k)
+        if pulse is not None and 0 <= (x - pulse) % 80 < 6: c = mix(c, HEAD, 0.9)
+        put(im, x, y, c)
+    return im
+def down(im):                                                   # pressed: the plate sinks one dot and darkens a little
+    out = Image.new('RGBA', (BW, BH)); out.paste(im.crop((0, 0, BW, BH - 1)), (0, 1))
+    for y in range(BH):
+        for x in range(BW):
+            p = out.getpixel((x, y))
+            if p[3] and (x, y) not in LAMP_PX: out.putpixel((x, y), mix(p, (0, 0, 0), 0.18) + (255,))
+    return out
+save('btn_menu_on', [lit()]); save('btn_menu_down', [down(lit(lamp=1.0))])
+save('btn_select', [lit(0.75 + 0.25 * math.sin(2 * math.pi * f / 12), pulse=22 + f * 80 / 12, lamp=0.8 + 0.2 * math.cos(2 * math.pi * f / 12)) for f in range(12)])
+save('btn_press', [lit(), down(lit()), down(lit()), lit(), lit(), lit()])
+import shutil
+for n in ('btn_menu_on', 'btn_menu_down'): shutil.copy(OUT + 'anim/' + n + '.png', PX + 'c/' + n + '.png')
