@@ -152,3 +152,23 @@ def clear_pop(part, pad=24):
                     put(im, (sx + px_ + 1) / 2, (sy + py_ + 1) / 2, AMB if age < 0.45 else EMB)
         out.append(im)
     return out
+
+
+# ground-bin discard lamps (events13): three round lamps on the bin's front panel (bin 73x84 dots)
+BIN_LAMPS = [(21, 72), (36, 72), (51, 72)]
+def bin_lamp(im, i, state, k=1.0, ox=0, oy=0):
+    """state: 'off' dark glass, 'on' lit (k brightness), 'red' warning. Ring 11 dots, glass 9 dots."""
+    cx, cy = BIN_LAMPS[i]; cx += ox; cy += oy
+    for dy in range(-5, 6):
+        for dx in range(-5, 6):
+            d = math.hypot(dx, dy)
+            if d > 5.4: continue
+            if d > 4.4: c = (18, 17, 17) if d > 4.9 or dx + dy > 1 else (150, 147, 143)   # steel ring, lit upper left
+            else:
+                off = (34, 27, 20) if d > 3.2 else (48, 38, 27) if d > 1.6 else (60, 47, 32)
+                lit = HEAD if d < 1.3 else HOT if d < 2.3 else YEL if d < 3.4 else AMB
+                if state == 'off': c = off
+                elif state == 'red': c = mix(off, (255, 196, 110) if d < 1.3 else RED[3] if d < 2.6 else RED[2] if d < 3.6 else RED[1], k)
+                else: c = mix(off, lit, k)
+                if (dx, dy) in ((-2, -2), (-1, -2), (-2, -1)): c = mix(c, (255, 255, 255), 0.5)   # glass glint
+            put(im, cx + dx, cy + dy, c)

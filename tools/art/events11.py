@@ -56,7 +56,8 @@ for f in range(16): sh.paste(dust(f), (f * DW, 0))
 sh.save(OUT + 'anim/lamp_dust.png'); print('lamp_dust', (DW, DH), 16)
 
 # ---- belt discard: bin at the left end of the belt
-BIN = small('trash_96.png')                                       # 73x84
+BIN = small('trash_lamps_96.png')                                # 73x84, lamps painted below
+for i_ in range(3): bin_lamp(BIN, i_, 'on' if i_ < 2 else 'off')   # automatic discard spends no lamp
 BELT = frames_of('conveyor', 48)                                  # 12 frames 48x50, moves left
 PART = small('res_cool_1_96.png')                                 # 96x27
 W, H = 73 + 48 * 4 - 8, 96
