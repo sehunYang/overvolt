@@ -1,0 +1,4 @@
+Hand-crafted high-resolution pixel art game asset sheet for a dark industrial puzzle game about electric circuits.
+Style: detailed pixel art like high-detail classic strategy games. Clearly visible square pixels on a strict grid (each icon is about 40 pixels across, scaled up with nearest neighbour), hand-placed shading with 4 to 6 tone steps per material, selective dark outline, small ordered dithering, crisp single-pixel highlights. No anti-aliasing blur, no smooth gradients, no painterly strokes, no 3D render look, no vector look.
+Palette: neutral gunmetal and steel greys, worn brass; the only accent is warm bulb yellow-white light. No blue, no cyan, no purple, no green.
+Isolated objects on a fully transparent background. No room, no floor, no logo, no watermark.
