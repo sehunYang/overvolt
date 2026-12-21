@@ -91,6 +91,8 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 | `c/score_tag.png` | 720×208, 투명 | 회로 클리어 점수 이름표(180×52 도트 ×4): 모서리 깎인 쇠 테, 양쪽 리벳, 놋쇠 테두리 안 어두운 유리 창(도트 20~162 × 6~45, 항목·숫자는 코드). 움직임 `tag_pop`·`tag_hot`(`tools/art/events17.py`). 프롬프트 `prompts/c/lamp_common.txt` + `tag.txt`(B안, A안은 가로로 너무 길고 비대칭) |
 | `c/clear_banner.png` | 896×356, 투명 | 스테이지 클리어 띠(224×89 도트 ×4): 두꺼운 쇠 테, 네 귀 리벳, 양쪽 표시등, 두 줄 글자가 들어가는 높은 어두운 유리 창(도트 17~206 × 15~72, STAGE 번호·CLEAR는 코드), 놋쇠 테두리. 움직임 `banner_drop`·`banner_hot`(`tools/art/events18.py`). 프롬프트 `prompts/c/lamp_common.txt` + `banner.txt`(두 번째 그림 A안. 첫 그림은 가로로 너무 길어 글자와 맞지 않아 버림) |
 | `c/goal_<종류>.png` | 160×160, 투명 | 스테이지 목표 아이콘(40×40 도트 ×4), 종류 `lit`(전구)·`current`(A)·`voltage`(V)·`resistance`(Ω)·`galvo`(0을 가리키는 계기)·`answer`(?)·`waveform`(사인파): 놋쇠 테 둥근 쇠 배지에 놋쇠 기호. 움직임 `goal_idle`·`goal_hold`·`goal_done`(`tools/art/events19.py`). 프롬프트 `prompts/c/goal_common.txt` + `goals.txt`(일곱 개를 한 장에 2벌 그려 1안, 계기 눈금과 기호가 더 또렷함) |
+| `c/scope_glass.png` | 624×380, 투명 | 파형 창 화면 유리(156×95 도트 ×4): 어두운 따뜻한 브라운관 유리, 8×6 눈금과 가운데 눈금자, 어두운 둥근 모서리, 반사 한 줄. 눈금은 파형이 돋보이게 30% 눌러 씀. 움직임 `scope_on`, 파형 모습 보기 `scope_demo`(`tools/art/events20.py`). 프롬프트 `prompts/c/lamp_common.txt` + `scope_glass.txt`(2안, 격자가 또렷함) |
+| `c/probe_ch1.png`·`c/probe_ch2.png` | 48×256, 투명 | 파형 창 프로브(12×64 도트 ×4): CH1 노란 손잡이·CH2 쇠빛 흰 손잡이, 아래 끝 갈고리 집게가 소자에 닿는 점, 위는 케이블 토막(창까지 선은 코드). 움직임 `probe_attach`·`probe_live`. 프롬프트 `prompts/c/lamp_common.txt` + `probes.txt`(1안, 손잡이 홈과 집게가 자세함) |
 | `c/stage_plate.png` | 704×460, 투명 | 스테이지 선택 판(176×115 도트 ×4): 모서리 리벳 쇠판, 위 가운데 표시등, 가운데 빈 이름 칸(도트 13~161 × 30~74, 번호·제목은 코드), 아래 별 구멍 셋(중심 (52,93)·(87,93)·(121,93)). 표시등·작은 별은 코드(`tools/art/events15.py`). 움직임 `plate_states`·`plate_select`·`plate_unlock`. 프롬프트 `plate.txt`(A안) |
 | `c/padlock.png` | 196×256, 투명 | 잠긴 판에 얹는 자물쇠(49×64 도트 ×4). 프롬프트 `padlock.txt`(B안) |
 | `c/belt_divider.png` | 40×200, 불투명 | 벨트 구간 이음매(10×50 도트 ×4): 레일 위아래를 잇는 볼트 판 + 가운데 롤러. 벨트는 `conveyor_96` 4타일(192도트)마다 하나, 통 바로 오른쪽과 FEED 앞에도 하나. `tools/art/events13.py`가 코드로 그림 |
@@ -125,6 +127,7 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 2026-12-21 스테이지 클리어: 화면 위 스테이지 클리어 띠 `clear_banner`(Codex 2장 중 A안)와 움직임 `banner_drop`(위에서 떨어져 눌렸다 튐, 유리 번쩍, 표시등 켜짐, 놋쇠 테를 빛이 한 바퀴)·`banner_hot`(표시등 숨 쉼, 유리에 빛이 지나감). 스테이지 모드에서만 쓰고 회로는 지우지 않음. 아케이드 회로 클리어에서는 전원 단자(전지)가 남음(선생님 확인). 글자는 코드, 스테이지 이름은 번호만. 처음 넣은 글자가 띠 유리 창을 넘어서 줄임. 띠가 가로로 너무 길어 글자를 줄여도 맞지 않는다는 지적에 따라, 두 줄 글자에 맞는 비율(약 2.5:1)로 Codex 2장을 다시 그려 A안 채택(쇠 테가 두껍고 표시등이 테 안에 들어감).
 - 2026-12-21 클리어 연출 나눔(선생님 결정): 아케이드는 끝없는 모드라 판을 가리는 점수 이름표 대신 빠른 빛·흩어짐·떠오르는 합계로 1.5초 안에 끝내고, 등급별 덧연출 `clear_grade1~4`는 스테이지 클리어로 옮김. 점수 이름표 `score_tag`·`tag_pop`·`tag_hot`은 보류(쓰지 않음).
 - 2026-12-21 스테이지 목표 표시: 스펙 §3.2 목표 종류 일곱 가지의 아이콘을 Codex로 한 장에 그려(2벌 중 1안) 잘라 40 도트로 맞춤. 바탕 무늬의 청동 얼룩·긁힘이 기호와 함께 빛나서, 밝은 놋쇠 면과 12점 이상 이어진 덩어리만 기호로 잡음. 달성 빛 고리는 처음 점선처럼 얇아 빛 단계 번짐으로 다시 그림.
+- 2026-12-21 파형 창: 화면 유리와 프로브 두 개를 Codex로 각 2장 그려 유리 2안·프로브 1안 채택. 프로브는 처음 48 도트로 맞췄다가 판 위에서 너무 작아 64 도트로 키움. 파형 목표 띠는 처음 너무 작아 넓히고 점선 테를 밝게 함.
 
 ---
 
