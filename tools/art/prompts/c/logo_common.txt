@@ -1,0 +1,5 @@
+Hand-crafted high-resolution pixel art emblem for a dark industrial puzzle game about electric circuits called OVERVOLT (the name is NOT drawn; it is set in a font by the game).
+Style: detailed pixel art like a high-detail classic game title emblem. Clearly visible square pixels on a strict grid (the emblem is about 160 pixels across, scaled up with nearest neighbour), hand-placed shading with 4 to 5 tone steps per material, selective dark outline (sel-out), small ordered dithering, single-pixel crisp highlights. No anti-aliasing blur, no smooth gradients, no painterly strokes, no 3D render look, no vector look.
+Material: riveted gunmetal and iron plate, worn steel edges, like the game's metal parts. Light from the upper left.
+Palette: neutral metallic greys. The only accent colours allowed are warm bulb yellow (the main glow) and a little overheat red. No blue, no cyan, no purple, no magenta, no green.
+Strong, simple silhouette that still reads at 48 pixels on a near-black background. Centered with generous transparent margin. No text, no letters, no numbers, no watermark, no background.

@@ -80,10 +80,12 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 ## C등급 — M4까지(목표 2/14)
 | 파일명 | 크기 | 내용 |
 |---|---|---|
-| `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로 |
-| `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 전구 노랑 빛 전류가 흐르는 원경 |
+| `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로. 도트판: `assets/px/c/logo_overvolt_mark.png`(256 도트 ×4), 프롬프트 `prompts/c/logo_common.txt` + `logo_a.txt` |
+| `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 전구 노랑 빛 전류가 흐르는 원경. 도트판: `assets/px/c/bg_menu.png`(480×270 도트 ×4), 프롬프트 `prompts/c/menu_common.txt` + `menu_b.txt` |
 | `board_power_terminal.png` | 256×256, 투명 | 아케이드 전원 단자(보드 가장자리 소켓) |
 | `board_order_port.png` | 256×256, 투명 | 아케이드 주문 단자(목표 부하가 꽂히는 소켓) |
+
+- 2026-12-21 생성(v3 도트, 최종 승인 대기): 로고·메뉴 배경을 Codex로 각 2장 그려 로고는 A안(둥근 쇠판, 번개가 가운데 노드를 꿰뚫고 판이 갈라짐: 48 px로 줄여도 읽힘), 메뉴는 B안(도시 전체가 회로 기판인 원경: 가운데가 비어 제목·버튼 자리가 넉넉함)을 채택. 도트 맞춤은 `tools/art/cfit.py`(로고 64색, 메뉴 96색 + accent), 움직임은 `tools/art/events10.py`(`logo_idle` 16장: 번개 빛 띠·가운데 노드 맥박·양쪽 노드 숨쉬기·틈새 불티 / `menu_loop` 24장, 1배 저장: 회로 길 전류 빛이 지평선 쪽으로 흐름·창 몇 개 꺼졌다 켜짐·경고등 깜빡임).
 
 ---
 
