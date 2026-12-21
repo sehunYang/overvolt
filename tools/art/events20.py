@@ -4,12 +4,14 @@
 #   scope_glass.png  screen face (Codex prompts/c/lamp_common.txt + scope_glass.txt, candidate 2, grid dimmed by 30% so
 #                    the trace stands out, pixelized at 156 dots, 40 colours), 156x~95 dots: dark warm CRT glass with an
 #                    8x6 graticule, centre-line ticks, dark rounded corners and one reflection.
-#   probe_ch1.png / probe_ch2.png  probes (Codex prompts/c/lamp_common.txt + probes.txt, candidate 1, cut apart and
-#                    pixelized 64 dots tall, 40 colours + accent): CH1 bulb-yellow grip, CH2 steel-white grip, hook clip at
-#                    the bottom (the point that touches the part), cable stub at the top (the cable to the panel is code).
-#   probe_attach (10, once)  a probe snaps onto a part: drops a few dots, clip bites with a small spark, the grip flashes
-#                    its channel colour and a ring pulses out.
-#   probe_live (8, loop)     an attached probe: a band of light runs down the grip in its channel colour (it is measuring).
+#   probe_ch1 / probe_ch2 / probe_com  probes (Codex prompts/c/lamp_common.txt + probes.txt, second pair candidate 1,
+#                    three cut apart and pixelized 64 dots on the long side, 40 colours + accent), slanted about 55 degrees:
+#                    needle at the lower left (the point stabbed into a wire), cable stub at the upper right (the cable to
+#                    the panel is code; the game may mirror a probe). CH1 bulb-yellow grip, CH2 steel-white grip, common
+#                    (reference) black grip. Each channel reads the voltage between its needle and the common needle.
+#   probe_attach (10, once)  a probe stabs into a wire: comes in along its own slant, the needle bites with a small spark,
+#                    the grip flashes and a flat ring pulses out round the point.
+#   probe_live (8, loop)     an attached probe: a band of its channel colour runs down to the needle (it is measuring).
 #   scope_on (14, once)      the glass powers on: a bright horizontal line in the middle opens up, the grid fades in warm.
 #   scope_demo (40, loop)    look of the traces (code in the game): CH1 yellow an RC charge curve scrolling with the latest
 #                    point bright at the right edge and older trace cooling, CH2 steel-white a square step; the goal band
@@ -40,69 +42,81 @@ for y in range(GH):                                               # dim the grid
 GL.resize((GW * 4, GH * 4), Image.NEAREST).save(PX + 'c/scope_glass.png')
 GRID = {(x, y) for y in range(GH) for x in range(GW) if gp[x, y][3] and lum(gp[x, y]) > base + 16}
 print('glass', GW, GH, 'grid px', len(GRID))
-# ---- probes
-src = Image.open(G_ + 'probes_1.png').convert('RGBA'); al = src.split()[3].point(lambda v: 255 if v > 40 else 0)
-cols = [any(al.getpixel((x, y)) for y in range(0, src.height, 2)) for x in range(src.width)]
-runs = []; s = None
-for x, c in enumerate(cols + [False]):
-    if c and s is None: s = x
-    if not c and s is not None:
-        if x - s > 40: runs.append((s, x))
-        s = None
-assert len(runs) == 2, runs
-PROBES = []
-for n, (x0, x1) in zip(('ch1', 'ch2'), runs):
-    part = src.crop((x0, 0, x1, src.height)); part = part.crop(part.split()[3].point(lambda v: 255 if v > 40 else 0).getbbox())
-    part.save(OUT + 'probe_src_' + n + '.png')
+# ---- probes: three, slanted ~55 degrees, needle at the lower left, cable at the upper right
+src = Image.open(G_ + 'dprobes_1.png').convert('RGBA'); A = src.split()[3]
+S8 = A.resize((src.width // 8, src.height // 8)); sw, sh_ = S8.size; sp = S8.load()
+lab = {}; comps = []
+for y in range(sh_):
+    for x in range(sw):
+        if sp[x, y] > 200 and (x, y) not in lab:
+            st = [(x, y)]; lab[(x, y)] = len(comps); c = []
+            while st:
+                u, v = st.pop(); c.append((u, v))
+                for du, dv in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    q = (u + du, v + dv)
+                    if 0 <= q[0] < sw and 0 <= q[1] < sh_ and q not in lab and sp[q] > 200: lab[q] = len(comps); st.append(q)
+            comps.append(c)
+comps = sorted([c for c in comps if len(c) > 50], key=lambda c: min(u for u, v in c))
+assert len(comps) == 3, len(comps)
+PROBES = []; TIPS = []
+for n, c in zip(('ch1', 'ch2', 'com'), comps):
+    cells = set(c); m = Image.new('L', src.size, 0); mp = m.load()
+    for u, v in cells:                                            # this probe's cells, one cell of margin
+        for du in (-1, 0, 1):
+            for dv in (-1, 0, 1):
+                for yy in range((v + dv) * 8, (v + dv) * 8 + 8):
+                    for xx in range((u + du) * 8, (u + du) * 8 + 8):
+                        if 0 <= xx < src.width and 0 <= yy < src.height: mp[xx, yy] = 255
+    part = src.copy(); a = Image.composite(A.point(lambda v: 255 if v > 160 else 0), Image.new('L', src.size, 0), m); part.putalpha(a)
+    part = part.crop(a.getbbox()); part.save(OUT + 'probe_src_' + n + '.png')
     subprocess.run([sys.executable, H_ + '/pixelize.py', OUT + 'probe_src_' + n + '.png', OUT + 'c_probe_' + n + '.png', '64', '1', '40', 'accent'], check=True)
     im = neutral(Image.open(OUT + 'c_probe_' + n + '.png').convert('RGBA'))
     im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(PX + 'c/probe_' + n + '.png')
+    pp = im.load(); pts = [(x, y) for y in range(im.height) for x in range(im.width) if pp[x, y][3]]
+    TIPS.append(max(pts, key=lambda q: q[1] - q[0] * 0.6))           # needle point: lowest, leftmost
     PROBES.append(im)
-print('probes', [p.size for p in PROBES])
-CHC = [(255, 214, 92), (232, 230, 224)]                          # CH1 bulb yellow, CH2 steel white
-def grip_rows(im):
-    p = im.load(); rows = []
-    for y in range(im.height):
-        n = sum(1 for x in range(im.width) if p[x, y][3] and (p[x, y][0] > 150 and (p[x, y][0] - p[x, y][2] > 60 or lum(p[x, y]) > 170)))
-        if n >= 3: rows.append(y)
-    return (min(rows), max(rows)) if rows else (0, im.height)
-PW = max(p.width for p in PROBES) + 24; PH = 64 + 20
+print('probes', [p.size for p in PROBES], 'tips', TIPS)
+CHC = [(255, 214, 92), (232, 230, 224), (150, 146, 140)]          # CH1 bulb yellow, CH2 steel white, common grey
+PAD = 14
+PW = max(p.width for p in PROBES) + PAD * 2; PH = max(p.height for p in PROBES) + PAD * 2
+AX = (-0.55, 0.83)                                                # unit axis from cable towards the needle
+STEP = [(14, -21), (7, -10), (0, 0), (-1, 1), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)]
 for k, pr in enumerate(PROBES):
-    g0, g1 = grip_rows(pr); c = CHC[k]
+    c = CHC[k]; tx0, ty0 = TIPS[k]; pp0 = pr.load()
+    body = [(x, y) for y in range(pr.height) for x in range(pr.width) if pp0[x, y][3]]
+    proj = {q: q[0] * AX[0] + q[1] * AX[1] for q in body}; pmin, pmax = min(proj.values()), max(proj.values())
     fr = []
     for f in range(10):
-        out = Image.new('RGBA', (PW, PH)); dy = [-6, -3, 0, 1, 0, 0, 0, 0, 0, 0][f]
-        im = pr.copy(); p = im.load()
+        out = Image.new('RGBA', (PW, PH)); im = pr.copy(); p = im.load()
         fl = [0, 0, 0, 0.7, 0.45, 0.25, 0.1, 0, 0, 0][f]
         if fl:
-            for y in range(g0, g1 + 1):
-                for x in range(im.width):
-                    if p[x, y][3] and lum(p[x, y]) > 60: p[x, y] = mix(p[x, y], HEAD, fl) + (255,)
-        ox = (PW - im.width) // 2; out.alpha_composite(im, (ox, 6 + dy)); o = out.load()
-        tx, ty = PW // 2, 6 + im.height - 2                       # clip tip
-        if 2 <= f <= 5:                                           # bite spark
+            for q in body:
+                if lum(p[q]) > 30: p[q] = mix(p[q], HEAD if k < 2 else (200, 196, 190), fl) + (255,)
+        dx, dy = STEP[f]; out.alpha_composite(im, (PAD + dx, PAD + dy)); o = out.load()
+        tx, ty = PAD + tx0, PAD + ty0
+        if 2 <= f <= 5:                                           # the needle bites: sparks kick out from the point
             for s_ in range(6):
-                a = math.pi * (0.15 + s_ * 0.14); d = 2 + (f - 2) * 3
-                x, y = int(tx + math.cos(a + math.pi) * d), int(ty + math.sin(a + math.pi) * d * 0.6 + (f - 2))
+                a = math.pi * (1.05 + s_ * 0.16); d = 2 + (f - 2) * 3
+                x, y = int(tx + math.cos(a) * d), int(ty + math.sin(a) * d * 0.7 + (f - 2) * 0.8)
                 if 0 <= x < PW and 0 <= y < PH: o[x, y] = (HEAD if f < 4 else YEL) + (255,)
-        if 3 <= f <= 8:                                           # ring pulse at the tip
+        if 3 <= f <= 8:                                           # ring pulse round the point, flat (on the board)
             r = 3 + (f - 3) * 2.2; v = 1 - (f - 3) / 6
             for i in range(int(2 * math.pi * r * 1.5)):
-                a = i / (r * 1.5); x, y = int(tx + math.cos(a) * r), int(ty + math.sin(a) * r * 0.45)
+                a = i / (r * 1.5); x, y = int(tx + math.cos(a) * r), int(ty + math.sin(a) * r * 0.5)
                 if 0 <= x < PW and 0 <= y < PH and dith(x, y, v) and not o[x, y][3]: o[x, y] = mix(c, HEAD, v * 0.5) + (255,)
         fr.append(out)
-    save('probe_attach_' + ('ch1', 'ch2')[k], fr)
+    save('probe_attach_' + ('ch1', 'ch2', 'com')[k], fr)
     fr = []
-    for f in range(8):
+    for f in range(8):                                            # a band of the channel colour runs down to the needle
         out = Image.new('RGBA', (PW, PH)); im = pr.copy(); p = im.load()
-        band = g0 + (g1 - g0 + 8) * f / 8 - 4
-        for y in range(g0, g1 + 1):
-            d = abs(y - band)
-            if d < 4:
-                for x in range(im.width):
-                    if p[x, y][3] and lum(p[x, y]) > 50: p[x, y] = mix(p[x, y], HEAD if d < 1.5 else c, 0.55 * (1 - d / 4)) + (255,)
-        out.alpha_composite(im, ((PW - im.width) // 2, 6)); fr.append(out)
-    save('probe_live_' + ('ch1', 'ch2')[k], fr)
+        band = pmin + (pmax - pmin + 10) * f / 8 - 5
+        for q in body:
+            d = abs(proj[q] - band)
+            if d < 4 and lum(p[q]) > 18: p[q] = mix(p[q], HEAD if d < 1.5 and k < 2 else c, 0.6 * (1 - d / 4)) + (255,)
+        out.alpha_composite(im, (PAD, PAD)); fr.append(out)
+    save('probe_live_' + ('ch1', 'ch2', 'com')[k], fr)
+print('frame', PW, PH, 'tips in frame', [(PAD + t[0], PAD + t[1]) for t in TIPS])
+
 # ---- scope power-on and trace look
 GLOWR = [HEAD, HOT, YEL, AMB, EMB]
 def put_glow(p, x, y, v, ramp=GLOWR):
