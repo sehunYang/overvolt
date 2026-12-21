@@ -26,9 +26,24 @@ for x, c in enumerate(cols + [False]):
         if x - s > 40: runs.append((s, x))
         s = None
 assert len(runs) == 5, runs
+# the lamp was redrawn (teacher: the first one looked wrong): prompts/c/cursor_lamp.txt, the first of three on its sheet
+# (a stubby gunmetal flashlight with a big brass-rimmed lens, held diagonally, lens up-left, no beam: the light circle
+# around it is the code's blackout mask)
+LSRC = Image.open(os.path.join(ROOT, '.art-work/gen/out/cursor_lamp_3.png')).convert('RGBA')
+la = LSRC.split()[3].point(lambda v: 255 if v > 40 else 0)
+lc = [any(la.getpixel((x, y)) for y in range(0, LSRC.height, 2)) for x in range(LSRC.width)]
+lruns = []; s_ = None
+for x, c in enumerate(lc + [False]):
+    if c and s_ is None: s_ = x
+    if not c and s_ is not None:
+        if x - s_ > 40: lruns.append((s_, x))
+        s_ = None
+assert len(lruns) == 3, lruns
+SRCS = {k: (SRC, r) for k, r in zip(KINDS, runs)}; SRCS['lamp'] = (LSRC, lruns[0])
 CUR = {}
-for k, (x0, x1) in zip(KINDS, runs):
-    part = SRC.crop((x0, 0, x1, SRC.height)); part = part.crop(part.split()[3].point(lambda v: 255 if v > 40 else 0).getbbox())
+for k in KINDS:
+    src_, (x0, x1) = SRCS[k]
+    part = src_.crop((x0, 0, x1, src_.height)); part = part.crop(part.split()[3].point(lambda v: 255 if v > 40 else 0).getbbox())
     tmp = OUT + 'cur_src_' + k + '.png'; part.save(tmp)
     subprocess.run([sys.executable, H_ + '/pixelize.py', tmp, OUT + 'c_cur_' + k + '.png', str(N), '1', '32', 'accent'], check=True)
     im = Image.open(OUT + 'c_cur_' + k + '.png').convert('RGBA'); p = im.load()
@@ -48,7 +63,9 @@ pts = opaque(CUR['point']); HOT['point'] = min(pts, key=lambda q: q[0] + q[1])
 pts = opaque(CUR['iron']); HOT['iron'] = min(pts, key=lambda q: q[0] - q[1])
 pts = opaque(CUR['erase']); HOT['erase'] = min(pts, key=lambda q: q[0] - q[1])
 pts = opaque(CUR['grab']); bot = max(y for _, y in pts); xs = [x for x, y in pts if y >= bot - 1]; HOT['grab'] = ((min(xs) + max(xs)) // 2, bot)
-lens = bright(CUR['lamp']); HOT['lamp'] = (sum(x for x, _ in lens) // max(1, len(lens)), sum(y for _, y in lens) // max(1, len(lens)))
+lens = bright(CUR['lamp'])
+_core = [q for q in lens if lum(CUR['lamp'].getpixel(q)) > 215] or lens   # the lens core (the cone ahead of it is dimmer)
+HOT['lamp'] = (round(sum(x for x, _ in _core) / len(_core)), round(sum(y for _, y in _core) / len(_core)))
 print('HOT', HOT)
 def shift(im, dx, dy):
     f = Image.new('RGBA', (F, F)); f.alpha_composite(im, (dx, dy)); return f
