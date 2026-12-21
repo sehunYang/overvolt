@@ -2,7 +2,8 @@
 #   logo_idle (16, 256x256 dots, saved x4): the lightning flickers like a real strike (two white flashes, then a
 #             steady glow with a light band running down the channel), the struck node pulses, the side nodes breathe.
 #   btn_menu states and motions (112x32 dots, saved x4): btn_menu_on (selected: lamp and light strip lit),
-#             btn_menu_down (pressed), btn_select (12, selected loop), btn_press (6, once).
+#             btn_menu_down (pressed), btn_select (12, selected loop), btn_press (6, once),
+#             btn_light (8, off -> selected, once), btn_unlight (6, selected -> off, once).
 #   menu_loop (24, 480x270 dots, saved x1): current pulses run along the glowing traces toward the horizon, a few
 #             windows switch on and off, red warning lamps blink.
 import math
@@ -50,7 +51,7 @@ def logo(f, N=16):
         for x, y in c: put(im, x, y, mix(L.getpixel((x, y)), HEAD, k))
     if FLICK[f] < 0:                                            # between flashes the channel goes dim for a moment
         for x, y in BOLT:
-            if math.hypot(x - CX, y - CY) > 10: put(im, x, y, mix(L.getpixel((x, y)), (90, 62, 28), 0.55))
+            if math.hypot(x - CX, y - CY) > 10: put(im, x, y, mix(L.getpixel((x, y)), (110, 52, 22), 0.5))
     return im
 save('logo_idle', [logo(f) for f in range(16)])
 
@@ -87,18 +88,32 @@ s = Image.new('RGBA', (MW * 24, MH))
 for i, f in enumerate(fr): s.paste(f, (i * MW, 0))
 s.save(OUT + 'anim/menu_loop.png'); print('menu_loop', (MW, MH), 24, 'trace', len(TRACE), 'win', len(WIN), 'lamps', len(LAMP))
 
-# ---- menu button: lamp (left round glass) and light strip (bottom) light up when selected
+# ---- menu button: the lamp (left round glass) and the light strip (bottom) light up when selected. Lighting paints
+# exactly the unlit glass pixels, so the lit lamp is the same size as the dark one.
 BT = small('c/btn_menu.png'); BW, BH = BT.size
-LX, LY, LR = 11.5, 16, 5.2
-LAMP_PX = [(x, y) for y in range(BH) for x in range(BW) if math.hypot(x - LX, y - LY) <= LR and BT.getpixel((x, y))[3]]
+def glass():
+    seen, st = set(), [(9, 15)]
+    while st:
+        x, y = st.pop()
+        if (x, y) in seen or math.hypot(x - 9.5, y - 15.5) > 4.9: continue   # inside the round glass only
+        p = BT.getpixel((x, y))
+        if lum(p) > 60 and (x, y) != (8, 13): continue
+        seen.add((x, y)); st += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    return sorted(seen)
+LAMP_PX = glass()
+LX = sum(x for x, _ in LAMP_PX) / len(LAMP_PX); LY = sum(y for _, y in LAMP_PX) / len(LAMP_PX)
+LR = max(math.hypot(x - LX, y - LY) for x, y in LAMP_PX) + 0.5
 STRIP = [(x, y) for y in (26, 27) for x in range(22, 91) if BT.getpixel((x, y))[0] > BT.getpixel((x, y))[2] + 25]
-def lit(k=1.0, pulse=None, lamp=1.0):
+SX0, SX1 = min(x for x, _ in STRIP), max(x for x, _ in STRIP)
+def lit(k=1.0, pulse=None, lamp=1.0, fill=1.0):
+    """k: strip brightness, lamp: lamp brightness, fill: how far the strip is lit from the left (0..1)."""
     im = BT.copy()
     for x, y in LAMP_PX:
-        d = math.hypot(x - LX + 1, y - LY + 1) / LR            # hot centre slightly up-left
+        d = math.hypot(x - LX + 0.8, y - LY + 0.8) / LR          # hot spot slightly up-left, like the glass highlight
         c = HEAD if d < 0.3 else HOT if d < 0.55 else YEL if d < 0.8 else AMB
         put(im, x, y, mix(BT.getpixel((x, y)), c, lamp))
     for x, y in STRIP:
+        if x > SX0 + (SX1 - SX0) * fill: continue
         c = mix(BT.getpixel((x, y)), HOT if y == 26 else YEL, 0.85 * k)
         if pulse is not None and 0 <= (x - pulse) % 80 < 6: c = mix(c, HEAD, 0.9)
         put(im, x, y, c)
@@ -108,10 +123,16 @@ def down(im):                                                   # pressed: the p
     for y in range(BH):
         for x in range(BW):
             p = out.getpixel((x, y))
-            if p[3] and (x, y) not in LAMP_PX: out.putpixel((x, y), mix(p, (0, 0, 0), 0.18) + (255,))
+            if p[3] and (x, y - 1) not in LAMP_PX: out.putpixel((x, y), mix(p, (0, 0, 0), 0.18) + (255,))
     return out
-save('btn_menu_on', [lit()]); save('btn_menu_down', [down(lit(lamp=1.0))])
-save('btn_select', [lit(0.75 + 0.25 * math.sin(2 * math.pi * f / 12), pulse=22 + f * 80 / 12, lamp=0.8 + 0.2 * math.cos(2 * math.pi * f / 12)) for f in range(12)])
+save('btn_menu_on', [lit()]); save('btn_menu_down', [down(lit())])
+save('btn_select', [lit(0.75 + 0.25 * math.sin(2 * math.pi * f / 12), pulse=SX0 + f * 80 / 12, lamp=0.8 + 0.2 * math.cos(2 * math.pi * f / 12)) for f in range(12)])
 save('btn_press', [lit(), down(lit()), down(lit()), lit(), lit(), lit()])
+# light (once, 8): the lamp flickers on like a bulb (catch, drop, catch), then the strip fills from left to right
+LAMP_ON = [0, 0.35, 0.08, 0.6, 0.9, 1, 1, 1]; FILL = [0, 0, 0, 0, 0.3, 0.65, 1, 1]
+save('btn_light', [lit(k=1.0, lamp=LAMP_ON[f], fill=FILL[f]) if f else BT.copy() for f in range(8)])
+# unlight (once, 6): the strip drains to the left while the lamp fades out
+save('btn_unlight', [lit(k=1.0, lamp=l, fill=fl) for l, fl in zip([1, 0.7, 0.45, 0.25, 0.1, 0], [1, 0.6, 0.3, 0.1, 0, 0])])
 import shutil
 for n in ('btn_menu_on', 'btn_menu_down'): shutil.copy(OUT + 'anim/' + n + '.png', PX + 'c/' + n + '.png')
+print('lamp', len(LAMP_PX), (round(LX, 1), round(LY, 1)), round(LR, 1))

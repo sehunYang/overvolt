@@ -80,14 +80,15 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 ## C등급 — M4까지(목표 2/14)
 | 파일명 | 크기 | 내용 |
 |---|---|---|
-| `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로. 도트판: `assets/px/c/logo_overvolt_mark.png`(256 도트 ×4), 프롬프트 `prompts/c/logo_common.txt` + `logo_c.txt` |
+| `logo_overvolt_mark.png` | 1024×1024, 투명 | 로고 심볼(번개 + 회로 노드 모티프, 글자 없음). "OVERVOLT" 글자는 코드에서 폰트로. 도트판: `assets/px/c/logo_overvolt_mark.png`(256 도트 ×4), 프롬프트 `prompts/c/logo_common.txt` + `logo_a.txt`, 번개는 `logo_bolt_guide.txt`(직접 그린 윤곽을 기준으로 편집) |
 | `bg_menu.png` | 1920×1080, 불투명 | 메뉴 배경: 어두운 회로 도시 풍경, 전구 노랑 빛 전류가 흐르는 원경. 도트판: `assets/px/c/bg_menu.png`(480×270 도트 ×4), 프롬프트 `prompts/c/menu_common.txt` + `menu_b.txt` |
-| `btn_menu.png` (+ `_on`, `_down`) | 448×128, 투명 | 메뉴 버튼 쇠판(112×32 도트 ×4): 빈 글자 칸, 왼쪽 둥근 표시등, 아래 불빛 띠. 상태 셋(보통·선택·눌림), 글자는 코드. 도트판 `assets/px/c/`, 프롬프트 `prompts/c/button_common.txt` + `button.txt` |
+| `btn_menu.png` (+ `_on`, `_down`) | 448×128, 투명 | 메뉴 버튼 쇠판(112×32 도트 ×4): 빈 글자 칸, 왼쪽 둥근 표시등, 아래 불빛 띠. 상태 셋(보통·선택·눌림), 글자는 코드. 움직임 `btn_select`·`btn_press`·`btn_light`(켜짐)·`btn_unlight`(꺼짐). 도트판 `assets/px/c/`, 프롬프트 `prompts/c/button_common.txt` + `button.txt` |
 | `board_power_terminal.png` | 256×256, 투명 | 아케이드 전원 단자(보드 가장자리 소켓) |
 | `board_order_port.png` | 256×256, 투명 | 아케이드 주문 단자(목표 부하가 꽂히는 소켓) |
 
 - 2026-12-21 생성(v3 도트, 최종 승인 대기): 로고·메뉴 배경을 Codex로 각 2장 그려 로고는 A안(둥근 쇠판, 번개가 가운데 노드를 꿰뚫고 판이 갈라짐: 48 px로 줄여도 읽힘), 메뉴는 B안(도시 전체가 회로 기판인 원경: 가운데가 비어 제목·버튼 자리가 넉넉함)을 채택. 도트 맞춤은 `tools/art/cfit.py`(로고 64색, 메뉴 96색 + accent), 움직임은 `tools/art/events10.py`(`logo_idle` 16장: 번개 빛 띠·가운데 노드 맥박·양쪽 노드 숨쉬기·틈새 불티 / `menu_loop` 24장, 1배 저장: 회로 길 전류 빛이 지평선 쪽으로 흐름·창 몇 개 꺼졌다 켜짐·경고등 깜빡임).
 - 2026-12-21 고침(선생님 의견): ① 로고 번개가 만화 아이콘 같아서 진짜 낙뢰로 다시 그림. 번개만 바꾼 편집 2장(`logo_bolt_edit.txt`)과 새 그림 1장(`logo_c.txt`) 중, 하늘에서 내리꽂는 굵은 줄기가 48 px에서도 읽히는 새 그림을 채택. `logo_idle`은 실제 번개처럼 두 번 번쩍한 뒤 은은히 빛남. ② 메뉴 버튼이 CSS 상자라 화풍과 어긋나서 쇠판 버튼을 새로 그림(2장 중 비율이 맞는 쪽 채택, 48색 + accent). 선택·눌림 상태와 `btn_select`(12장, 표시등 숨쉬기·띠 빛 흐름)·`btn_press`(6장) 움직임은 `events10.py`.
+- 2026-12-21 다시 고침(선생님 의견): ① 낙뢰보다 굵은 지그재그가 좋고, 문제는 지그재그의 비례(위는 뭉툭한 쐐기, 아래는 긴 바늘)였음. Codex 편집 3장(`logo_bolt_fix.txt`)도 같은 버릇이 남아서, 번개 윤곽을 직접 다각형으로 그린 기준 그림(위 평평·홈 두 번·끝만 뾰족)을 주고 그 윤곽대로 칠하게 함(`logo_bolt_guide.txt`, 3장 중 판 밖 찌꺼기가 없는 1장 채택). 깜빡임 사이 어두운 장면은 초록 기운이 돌지 않게 호박색으로. ② 버튼 전구가 켜지면 꺼진 유리보다 크게 칠해지던 것을, 꺼진 유리 픽셀만 그대로 칠하도록 고침. 켜짐(8장: 깜빡 붙음 → 꺼짐 → 다시 붙음, 띠가 왼쪽부터 차오름)·꺼짐(6장) 움직임 추가. ③ 글꼴: 금속 질감(띠 나눈 강철색·전구 노랑 충전색, 검은 외곽선) 후보를 보드에서 비교. 추천은 제목 Tektur 900, 한글 Black Han Sans. D13 글꼴 결정을 바꾸는 일이라 고른 뒤 반영.
 
 ---
 
