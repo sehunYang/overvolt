@@ -172,3 +172,61 @@ def bin_lamp(im, i, state, k=1.0, ox=0, oy=0):
                 else: c = mix(off, lit, k)
                 if (dx, dy) in ((-2, -2), (-1, -2), (-2, -1)): c = mix(c, (255, 255, 255), 0.5)   # glass glint
             put(im, cx + dx, cy + dy, c)
+
+
+# ---- detailed fireball (D17 explosions): a cluster of billows, each shaded as a ball lit from the hot core, heat
+# perturbed by deterministic value noise and mapped onto a long ramp with ordered dither between steps, a darker
+# rim on the silhouette, cooling outside-in into soot. Used by `explode` and `overload_blast`.
+FIRE = [(255, 253, 240), (255, 243, 196), (253, 222, 136), (247, 188, 78), (236, 146, 48), (214, 100, 36),
+        (176, 62, 28), (128, 38, 24), (86, 30, 24), (58, 34, 30), (42, 34, 32), (30, 27, 26)]
+def _h(ix, iy, s):
+    n = (ix * 374761393 + iy * 668265263 + s * 1442695041) & 0xffffffff
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+    return ((n ^ (n >> 16)) & 0xffff) / 65535
+def vnoise(x, y, s):
+    ix, iy = math.floor(x), math.floor(y); fx, fy = x - ix, y - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b, c, d = _h(ix, iy, s), _h(ix + 1, iy, s), _h(ix, iy + 1, s), _h(ix + 1, iy + 1, s)
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+def fbm(x, y, s): return vnoise(x, y, s) * 0.6 + vnoise(x * 2.1, y * 2.1, s + 7) * 0.28 + vnoise(x * 4.3, y * 4.3, s + 13) * 0.12
+def billows(seed, n=13):
+    out = []
+    for i in range(n):
+        a = math.radians(i * 137.5 + seed * 29); d = math.sqrt((i + 0.5) / n) * 0.62
+        r = 0.46 - d * 0.22 + (_h(i, seed, 3) - 0.5) * 0.1
+        out.append((math.cos(a) * d, math.sin(a) * d * 0.9, r, d))
+    return out
+def fireball(im, cx, cy, R, heat, seed=1, rise=0.0, fade=1.0, t=0.0, squash=1.0):
+    """Paint a fireball of radius R (dots). heat 1.3 = white flash, 1 = fresh fire, 0.5 = cooling red, 0.15 = soot.
+    rise lifts the outer billows (buoyant cooling), fade < 1 dissolves by dither, t scrolls the noise (flicker)."""
+    B = billows(seed)
+    x0, x1 = int(cx - R * 1.3) - 2, int(cx + R * 1.3) + 2; y0, y1 = int(cy - R * 1.3 - rise) - 2, int(cy + R * 1.2) + 2
+    hit = {}
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            best = None
+            wob = None
+            for bx, by, br, bd in B:
+                ux = (x - cx) / R - bx; uy = (y - cy + rise * bd * 1.6) / (R * squash) - by
+                q = (ux * ux + uy * uy) / (br * br)
+                if q > 1.3: continue
+                if wob is None: wob = (fbm(x / (R * 0.22) + t, y / (R * 0.22) - t * 0.6, seed) - 0.5) * 0.5
+                if q < 1 + wob:
+                    hgt = math.sqrt(max(0.0, 1 - q)) * br + (0.62 - bd) * 0.25   # front-most billow wins
+                    if best is None or hgt > best[0]: best = (hgt, ux / br, uy / br, bd, q)
+            if best: hit[(x, y)] = best
+    for (x, y), (hgt, nx, ny, bd, q) in hit.items():
+        if fade < 1 and not dith(x, y, fade): continue
+        core = math.hypot(x - cx, y - cy + rise * 0.3) / R
+        # ball shading of the billow: facing the hot core and the top-left reads brighter, its far side darker
+        tc = -(nx * (x - cx) + ny * (y - cy + rise * 0.3)) / (R + 1)
+        tl = -nx * 0.55 - ny * 0.75
+        edge = math.sqrt(max(0.0, q))                                 # 0 at the billow centre, 1 at its edge
+        shade = tc * 0.55 + tl * 0.32 - edge ** 3 * 0.35 * max(0.2, 1.3 - heat)
+        n = fbm(x / (R * 0.14) + t * 1.3, y / (R * 0.14) + t, seed + 5)
+        T = heat * (1.12 - core * 0.72) + shade * (0.35 + 0.35 * heat) + (n - 0.5) * 0.3 - bd * (1.2 - heat) * 0.55
+        rim = any((x + dx, y + dy) not in hit for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        k = (1.25 - T) * 8.5
+        k += (BAYER[y % 4][x % 4] / 16 - 0.5) * 0.7                   # ordered dither between ramp steps
+        k = int(max(0, min(len(FIRE) - 1, k + ((1.5 if heat < 0.9 else 1.0) if rim else 0))))
+        put(im, x, y, FIRE[k])

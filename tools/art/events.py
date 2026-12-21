@@ -125,21 +125,10 @@ for f in range(38):
         if 0 <= age < 1:
             ox = ((i * 23) % 29) - 14; oy = ((i * 17) % 13) - 4
             puff(im, cx + ox * (0.6 + age * 1.8), cy + oy - age ** 1.1 * (34 + (i * 7) % 14), 6 + 13 * math.sqrt(age), age, f)
-    # fireball: lumpy disc, hot core cooling to red, eaten by dither as it burns out
-    if f <= 9:
-        R = [9, 15, 20, 24, 27, 29, 30, 30, 29, 28][f]
-        cov = 1 if f < 5 else 1 - (f - 4) / 6
-        for y in range(cy - 36, cy + 36):
-            for x in range(cx - 36, cx + 36):
-                dx, dy = x - cx, (y - cy) * 1.1
-                ang = math.atan2(dy, dx)
-                rr = R * (1 + 0.07 * math.sin(3 * ang + 1.3 + f * 0.4) + 0.06 * math.sin(7 * ang - f * 0.7) + 0.04 * math.sin(11 * ang + 2))
-                d = math.hypot(dx, dy) / rr
-                if d > 1 or not dith(x, y, cov): continue
-                if f <= 1: c = HEAD if d < 0.7 else HOT
-                elif f <= 4: c = HEAD if d < 0.3 - f * 0.05 else HOT if d < 0.55 else YEL if d < 0.78 else RED[3] if d < 0.92 else RED[2]
-                else: c = YEL if d < 0.2 else RED[3] if d < 0.45 else RED[2] if d < 0.75 else RED[1]
-                put(im, x, y, c)
+    # fireball: billowed ball, white core cooling outside-in to red and soot (fxlib.fireball, shared with the big blast)
+    if f <= 17:
+        fireball(im, cx, cy, 31 * (1 - math.exp(-(f + 1) / 1.3)) + f * 0.3, 1.4 * math.exp(-f / 7.5), seed=4,
+                 rise=f * 0.7, fade=1 if f < 9 else max(0.0, 1 - (f - 9) / 9), t=f * 0.2)
     # shock ring
     if 1 <= f <= 6:
         r = 14 + f * 8

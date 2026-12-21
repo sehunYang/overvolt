@@ -11,35 +11,24 @@ from PIL import Image
 from fxlib import *
 E = 320; CX, CY = 160, 176
 SOOT = [(104, 99, 94), (80, 76, 72), (60, 57, 54), (42, 40, 38)]     # darker smoke than a part's: burnt insulation
-LOBES = [(-40, 12, 0.62, 2), (40, 18, 0.58, 3), (4, -36, 0.6, 3), (0, 0, 1.0, 0)]   # dx, dy, size, delay (side lobes under the main ball)
-RAD = [16, 34, 52, 66, 76, 82, 86, 88, 89, 89, 88, 86, 83, 79, 74, 68, 61, 53]
-def fireball(im, f):
-    for lx, ly, k, dl in LOBES:
+LOBES = [(-46, 14, 0.6, 2, 7), (44, 20, 0.56, 3, 11), (4, -40, 0.58, 3, 5), (0, 0, 1.0, 0, 3)]   # dx, dy, size, delay, seed
+def fireball_(im, f):
+    for lx, ly, k, dl, sd in LOBES:
         g = f - dl
-        if g < 0 or g >= len(RAD): continue
-        R = RAD[g] * k; cov = 1 if g < 9 else 1 - (g - 8) / 10
-        if k < 1: g += 3                                          # side lobes burn cooler: no white core of their own
-        cx, cy = CX + lx, CY + ly
-        for y in range(int(cy - R * 1.25) - 2, int(cy + R * 1.25) + 2):
-            for x in range(int(cx - R * 1.25) - 2, int(cx + R * 1.25) + 2):
-                dx, dy = x - cx, (y - cy) * 1.08
-                ang = math.atan2(dy, dx)
-                rr = R * (1 + 0.08 * math.sin(3 * ang + 1.3 + g * 0.4) + 0.06 * math.sin(7 * ang - g * 0.7) + 0.04 * math.sin(13 * ang + 2))
-                d = math.hypot(dx, dy) / max(rr, 1)
-                if d > 1 or not dith(x, y, cov): continue
-                if g <= 1: c = HEAD if d < 0.75 else HOT
-                elif g <= 5: c = HEAD if d < 0.32 - g * 0.04 else HOT if d < 0.55 else YEL if d < 0.76 else RED[3] if d < 0.9 else RED[2]
-                elif g <= 11: c = HOT if d < 0.12 else YEL if d < 0.3 else RED[3] if d < 0.55 else RED[2] if d < 0.8 else RED[1]
-                else: c = RED[3] if d < 0.25 else RED[2] if d < 0.6 else RED[1] if d < 0.85 else RED[0]
-                put(im, x, y, c)
+        if g < 0: continue
+        R = 92 * k * (1 - math.exp(-(g + 1) / 2.4)) + g * 0.6 * k
+        heat = (1.38 if k == 1 else 1.1) * math.exp(-g / (10 if k == 1 else 8))
+        fade = 1 if g < 24 else max(0.0, 1 - (g - 24) / 16)
+        if fade <= 0: continue
+        fireball(im, CX + lx, CY + ly, R, heat, seed=sd, rise=g * 1.7, fade=fade, t=g * 0.17)
 def frame(f):
     im = Image.new('RGBA', (E, E))
-    for i in range(18):                                           # sooty smoke under the fire, from frame 4
-        age = (f - 4 - (i % 5)) / 34
+    for i in range(10):                                           # sooty smoke spreading under the fire, from frame 10
+        age = (f - 10 - (i % 5)) / 34
         if 0 <= age < 1:
             ox = ((i * 41) % 71) - 35; oy = ((i * 23) % 23) - 8
             puff(im, CX + ox * (0.9 + age * 2.6), CY + oy - age ** 1.1 * (64 + (i * 13) % 36), 16 + 40 * math.sqrt(age), age, f, pal=SOOT)
-    fireball(im, f)
+    fireball_(im, f)
     if 1 <= f <= 8:                                               # shock ring
         r = 30 + f * 17
         for a in range(0, 360, 2):
