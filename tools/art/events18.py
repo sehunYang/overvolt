@@ -1,4 +1,5 @@
-# Stage-clear headline banner shown along the top of the screen when a stage (or an arcade order) is cleared.
+# Stage-clear headline banner shown along the top of the screen when a stage is cleared (stage mode only; an arcade
+# circuit clear has no banner).
 # Deterministic: no random.
 #   clear_banner.png  banner plate (Codex prompts/c/lamp_common.txt + banner.txt, candidate A, pixelized at 320 dots,
 #                     56 colours + accent), 320x72 dots: riveted gunmetal frame with chamfered ends, a signal lamp in each
