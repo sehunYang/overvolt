@@ -1,0 +1,5 @@
+Hand-crafted high-resolution pixel art UI element for a dark industrial puzzle game about electric circuits.
+Style: detailed pixel art like high-detail classic strategy game interface panels. Clearly visible square pixels on a strict grid (the whole element is about 64 pixels across, scaled up with nearest neighbour), hand-placed shading with 4 to 5 tone steps per material, selective dark outline (sel-out), small ordered dithering, single-pixel crisp highlights. No anti-aliasing blur, no smooth gradients, no painterly strokes, no 3D render look, no vector look.
+Material: riveted gunmetal and iron plate with worn steel edges and pixel scratches, matching the game's metal circuit parts and its chamfered riveted menu buttons. Light from the upper left.
+Palette: neutral metallic greys. The only accent colours allowed are warm bulb yellow and overheat red, only where noted. No blue, no cyan, no purple, no magenta, no green.
+Seen straight from the front, perfectly symmetric left to right, perfectly square and axis-aligned (no perspective). Transparent outside the frame. No text, no letters, no numbers, no symbols, no icons, no logo, no watermark.
