@@ -4,8 +4,9 @@
 #   lamp_blackout (12)    blackout entry: flicker 2-3 times, then off. BEAM gives the beam strength per frame for the code.
 #   lamp_dust (16, 1x)    dust motes drifting in the beam (the beam itself is the code's light hole); loops.
 #   belt_discard (28)     a part whose fuse ran out at the left end of the belt: blinks red faster and faster, pops
-#                         (small flash, sparks, smoke, the body chars), the belt carries it into the ground bin, it
-#                         spins down shrinking and darkening through the grate, a small spark at the ground.
+#                         (small flash, sparks, smoke, the body chars), it tips over the end of the belt into the ground
+#                         bin (the belt stays still: it runs only when a new part arrives from FEED), spins down
+#                         shrinking and darkening through the grate, a small spark at the ground.
 import os, sys, math, subprocess
 from PIL import Image
 from fxlib import *
@@ -104,8 +105,8 @@ def frame(f):
             for xx in range(min(W, MOUTH[2] + 2)):
                 if out.getpixel((xx, yy))[3] and not (MOUTH[0] <= xx < MOUTH[2] and MOUTH[1] <= yy < MOUTH[3]): out.putpixel((xx, yy), (0, 0, 0, 0))
         return out
-    if f < 20:                                                    # the belt carries it over the lip into the opening
-        a = f - 14; x = PX0 - (a + 1) * 9; im = scene(a * 2)
+    if f < 20:                                                    # it tips over the end of the still belt into the opening
+        a = f - 14; x = PX0 - (a + 1) * 9; im = scene(0)
         puff(im, PX0 + 50 - a, PY - 2 - a * 2, 8, (4 + a) / 10, f)
         p = CH.copy()
         for yy in range(p.height):                                # what hangs over the opening tips down into shadow
@@ -114,7 +115,7 @@ def frame(f):
         im.alpha_composite(clip(p, x, PY + a // 2) if x < MOUTH[0] else p, (0, 0) if x < MOUTH[0] else (int(x), PY + a // 2))
         return im
     a = f - 20                                                    # spins down through the grate, shrinking, darker
-    im = scene(12)
+    im = scene(0)
     if a < 6:
         s_ = 0.62 - a * 0.1; ang = 40 * (a + 1)
         p = CH.resize((max(4, int(96 * s_)), max(2, int(27 * s_))), Image.NEAREST).rotate(ang, expand=True, resample=Image.NEAREST)
