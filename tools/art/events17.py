@@ -5,7 +5,7 @@
 #   tag_pop (12)    a score item pops out: the tag springs up from small and white, overshoots and settles, the window
 #                   flashes warm and a light runs once round the brass edge (once).
 #   tag_hot (8)     a multiplier tag at rest: a warm glint sweeps across the glass and the brass edge breathes (loop).
-#   clear_grade1..4 (16)  overlay at the centre of a cleared circuit, on top of clear_trace / clear_pop:
+#   clear_grade1..4 (16)  480x480-dot overlay at the centre of a cleared circuit (stage mode; fills the board height):
 #                   1 series: a small gold flash.  2 parallel: + a ring of light running out.
 #                   3 mixed: + a second ring and electric arcs crackling outward.  4 bridge: + long light rays and
 #                   gold motes falling.  (Shake by code: none, none, light, medium.)
@@ -84,7 +84,7 @@ for f in range(8):
     fr.append(scaled(lit_tag(0.06, edge=br, sweep=-30 + f * 30 if f < 7 else None), 1, 1))
 save('tag_hot', fr)
 # ---- grade overlays
-S = 288; C = S // 2; SQ = 0.82                                    # rings are squashed a little (board seen from above at a slant)
+S = 480; C = S // 2; SQ = 0.82; K = S / 288                     # K: grown 1.67x (v3.61 feedback: too small on the board)                                    # rings are squashed a little (board seen from above at a slant)
 GLOW = [HEAD, HOT, YEL, AMB, EMB]
 def glow_put(im, x, y, v):
     """v 0..1 light level -> ramp colour with ordered dither between steps; brighter wins over what is there."""
@@ -123,7 +123,7 @@ def bolt(im, ang, r0, r1, seed, f, v0, branch=True):
     pts = []; n = 10
     for i in range(n + 1):
         r = r0 + (r1 - r0) * i / n
-        j = (vnoise(i * 1.9, f * 1.7, seed) - 0.5) * 26 * (0 < i < n)
+        j = (vnoise(i * 1.9, f * 1.7, seed) - 0.5) * 26 * K * (0 < i < n)
         a = ang + j / max(r, 1)
         pts.append((C + math.cos(a) * r, C + math.sin(a) * r * SQ))
     def seg(p0, p1, v):
@@ -135,8 +135,8 @@ def bolt(im, ang, r0, r1, seed, f, v0, branch=True):
     for i, (p0, p1) in enumerate(zip(pts, pts[1:])): seg(p0, p1, v0 * (1 - i / n * 0.5))
     if branch:
         i = 3 + seed % 4; x, y = pts[i]; a2 = ang + (0.5 if seed % 2 else -0.5)
-        q = (x + math.cos(a2) * 16, y + math.sin(a2) * 16 * SQ); seg((x, y), q, v0 * 0.6)
-        seg(q, (q[0] + math.cos(a2 + 0.4) * 9, q[1] + math.sin(a2 + 0.4) * 9 * SQ), v0 * 0.4)
+        q = (x + math.cos(a2) * 16 * K, y + math.sin(a2) * 16 * K * SQ); seg((x, y), q, v0 * 0.6)
+        seg(q, (q[0] + math.cos(a2 + 0.4) * 9 * K, q[1] + math.sin(a2 + 0.4) * 9 * K * SQ), v0 * 0.4)
 def grade(g):
     out = []
     for f in range(16):
@@ -144,35 +144,35 @@ def grade(g):
         # flash + glint, all grades (bigger with grade)
         if f < 7:
             v = [1.0, 1.0, 0.85, 0.65, 0.45, 0.28, 0.14][f]
-            flash(im, [12, 22, 28, 30, 30, 28, 26][f] * (1 + 0.22 * (g - 1)), v)
-            if f < 6: glint(im, [26, 44, 52, 46, 34, 20][f] * (1 + 0.3 * (g - 1)), v * 1.1, 2 if g >= 3 and f < 3 else 1)
+            flash(im, [12, 22, 28, 30, 30, 28, 26][f] * K * (1 + 0.22 * (g - 1)), v)
+            if f < 6: glint(im, [26, 44, 52, 46, 34, 20][f] * K * (1 + 0.3 * (g - 1)), v * 1.1, 3 if g >= 3 and f < 3 else 2)
         if g >= 2 and 1 <= f <= 12:
-            t = (f - 1) / 11; r = 26 + (C - 16 - 26) * (1 - (1 - t) ** 2)
-            shock(im, r, 1.05 - t * 0.8, 7 - t * 4, 3, broken=max(0, t - 0.35) * 1.1)
+            t = (f - 1) / 11; r = 26 * K + (C - 16 * K - 26 * K) * (1 - (1 - t) ** 2)
+            shock(im, r, 1.05 - t * 0.8, (7 - t * 4) * K, 3, broken=max(0, t - 0.35) * 1.1)
         if g >= 3:
             if 4 <= f <= 14:
-                t = (f - 4) / 10; r = 20 + (C - 40 - 20) * (1 - (1 - t) ** 2)
-                shock(im, r, 0.95 - t * 0.75, 5 - t * 3, 8, broken=max(0, t - 0.25) * 1.2)
+                t = (f - 4) / 10; r = 20 * K + (C - 40 * K - 20 * K) * (1 - (1 - t) ** 2)
+                shock(im, r, 0.95 - t * 0.75, (5 - t * 3) * K, 8, broken=max(0, t - 0.25) * 1.2)
             if 1 <= f <= 9:
                 for i in range(6):
                     if (f + i) % 3 == 2: continue                 # each bolt flickers
                     a = math.radians(i * 60 + 15 + f * 4)
-                    bolt(im, a, 24 + f * 3, 62 + f * 8, i * 5 + 1, f, 1.0 - f * 0.06)
+                    bolt(im, a, (24 + f * 3) * K, (62 + f * 8) * K, i * 5 + 1, f, 1.0 - f * 0.06)
         if g >= 4:
             if f <= 10:
-                L = [36, 80, 118, 136, 140, 140, 138, 132, 124, 112, 96][f]; v0 = [1, 1, 0.95, 0.85, 0.72, 0.6, 0.48, 0.36, 0.26, 0.16, 0.08][f]
+                L = [36, 80, 118, 136, 140, 140, 138, 132, 124, 112, 96][f] * K; v0 = [1, 1, 0.95, 0.85, 0.72, 0.6, 0.48, 0.36, 0.26, 0.16, 0.08][f]
                 for i in range(8):
-                    a = math.radians(i * 45 + 22.5 + f * 1.5); w = 3 if i % 2 == 0 else 2
-                    for s_ in range(14, int(L)):
+                    a = math.radians(i * 45 + 22.5 + f * 1.5); w = 4 if i % 2 == 0 else 3
+                    for s_ in range(int(14 * K), int(L)):
                         k = (1 - s_ / L) ** 0.8 * v0
                         for o in range(-w + 1, w):
                             glow_put(im, C + math.cos(a) * s_ - math.sin(a) * o, C + (math.sin(a) * s_ + math.cos(a) * o) * SQ, k * (1 - abs(o) / w))
             if f >= 3:
-                for i in range(30):
-                    x0 = C + (_h(i, 1, 9) - 0.5) * 240; y0 = C - 50 + (_h(i, 2, 9) - 0.5) * 120
+                for i in range(48):
+                    x0 = C + (_h(i, 1, 9) - 0.5) * 240 * K; y0 = C - 50 * K + (_h(i, 2, 9) - 0.5) * 120 * K
                     t = f - 3 - (i % 4)
                     if t < 0 or t > 11: continue
-                    x = x0 + math.sin(t * 0.7 + i) * 3; y = y0 + t * (2.0 + i % 3)
+                    x = x0 + math.sin(t * 0.7 + i) * 3 * K; y = y0 + t * (2.0 + i % 3) * K
                     v = 1.0 - t / 12
                     glow_put(im, x, y, v); glow_put(im, x, y - 1, v * 0.5)
                     if i % 5 == 0 and t < 6 and (t + i) % 2 == 0:   # some motes twinkle
