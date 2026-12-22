@@ -1,0 +1,72 @@
+import type { ObjectiveDef, PartDef } from '../game';
+import { ko } from '../i18n/ko';
+
+const trim = (v: number, digits: number) => String(Number(v.toFixed(digits)));
+
+export const ohms = (r: number) => (r >= 1000 ? `${trim(r / 1000, 1)}kΩ` : `${trim(r, 1)}Ω`);
+
+/** 소자 앞 값 표시표 */
+export function partLabel(d: PartDef): string {
+  switch (d.type) {
+    case 'battery':
+      return `${trim(d.V ?? 0, 1)}V`;
+    case 'resistor':
+      return ohms(d.R ?? 0);
+    case 'bulb':
+      return `${trim(Math.sqrt((d.R ?? 0) * (d.P ?? 0)), 1)}V`;
+    case 'rheostat':
+      return `0~${ohms(d.Rmax ?? 100)}`;
+    case 'capacitor':
+      return `${trim((d.C ?? 0) * 1e6, 0)}μF`;
+    case 'ammeter':
+      return 'A';
+    case 'voltmeter':
+      return 'V';
+    case 'galvanometer':
+      return 'G';
+    case 'unknown':
+      return '?';
+    default:
+      return '';
+  }
+}
+
+export function objectiveText(o: ObjectiveDef): string {
+  const g = ko.goal;
+  switch (o.kind) {
+    case 'lit':
+      return g.lit(o.min, o.max);
+    case 'current':
+      return g.current(`${((o.min + o.max) / 2).toFixed(2)} A`);
+    case 'voltage':
+      return g.voltage(`${((o.min + o.max) / 2).toFixed(1)} V`);
+    case 'resistance':
+      return g.resistance(o.a, o.b, `${trim((o.min + o.max) / 2, 1)} Ω`);
+    default:
+      return g[o.kind];
+  }
+}
+
+const GOAL_ICON: Record<ObjectiveDef['kind'], string> = {
+  lit: 'lit',
+  current: 'current',
+  voltage: 'voltage',
+  resistance: 'resistance',
+  galvanometer_zero: 'galvo',
+  answer: 'answer',
+  waveform: 'waveform',
+};
+export const objectiveIcon = (o: ObjectiveDef) => GOAL_ICON[o.kind];
+
+/** 계기 눈금 끝 값: 목표의 두 배쯤 되는 읽기 쉬운 값 */
+export function niceRange(target: number): number {
+  const want = target * 1.6;
+  const unit = 10 ** Math.floor(Math.log10(want));
+  for (const k of [1, 2, 5, 10]) if (k * unit >= want - 1e-9) return k * unit;
+  return 10 * unit;
+}
+
+export const clock = (s: number) => {
+  const t = Math.max(0, Math.ceil(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};

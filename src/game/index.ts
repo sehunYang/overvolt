@@ -1,6 +1,7 @@
 export {
   BoardState,
   Ink,
+  RHEOSTAT_STEP,
   type Cell,
   type PlacedPart,
   type Rejection,

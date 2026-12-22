@@ -1,3 +1,74 @@
-// 임시 진입점. 화면(렌더링·UI)은 스타일 가이드 최종 승인 뒤에 만든다.
-const app = document.querySelector<HTMLDivElement>('#app');
-if (app) app.textContent = 'OVERVOLT — 엔진 개발 중';
+import './ui/style.css';
+import { parseStage, type StageDef } from './game';
+import { ko } from './i18n/ko';
+import { PlayScreen } from './play/playScreen';
+import { Atlas } from './render/atlas';
+import { WORLD_H, WORLD_W } from './render/layout';
+import { Pipeline } from './render/pipeline';
+import { el } from './ui/dom';
+
+const stageFiles = import.meta.glob<unknown>('../content/stages/*.json', {
+  import: 'default',
+  eager: true,
+});
+
+function loadStage(id: string): StageDef {
+  const raw = stageFiles[`../content/stages/${id}.json`];
+  if (!raw) throw new Error(`스테이지가 없습니다: ${id}`);
+  return parseStage(raw);
+}
+
+async function start(app: HTMLElement): Promise<void> {
+  const canvas = el('canvas');
+  canvas.id = 'view';
+  const ui = el('div');
+  ui.id = 'ui';
+  app.replaceChildren(canvas, ui);
+  const [pipeline, atlas] = await Promise.all([Pipeline.create(canvas), Atlas.load()]);
+
+  // 16:9를 지키며 창에 맞춘다. 글자 층은 1920×1080을 통째로 줄이고 늘린다.
+  const fit = () => {
+    const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const w = Math.round(1920 * k);
+    const h = Math.round(1080 * k);
+    const left = Math.floor((window.innerWidth - w) / 2);
+    const top = Math.floor((window.innerHeight - h) / 2);
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    pipeline.resize(Math.round(w * ratio), Math.round(h * ratio));
+    for (const e of [canvas, ui]) Object.assign(e.style, { left: `${left}px`, top: `${top}px` });
+    Object.assign(canvas.style, { width: `${w}px`, height: `${h}px` });
+    ui.style.transform = `scale(${w / WORLD_W / 1.5}, ${h / WORLD_H / 1.5})`;
+  };
+  fit();
+  window.addEventListener('resize', fit);
+
+  const stage = loadStage(new URLSearchParams(location.search).get('stage') ?? '1-5');
+  let screen: PlayScreen;
+  const open = () => {
+    pipeline.setLamp(1);
+    screen = new PlayScreen(stage, pipeline, atlas, canvas, ui, {
+      restart: () => {
+        screen.destroy();
+        open();
+      },
+    });
+    // 개발용: 브라우저 콘솔과 자동 확인에서 상태를 본다.
+    if (import.meta.env.DEV) (window as unknown as { overvolt: PlayScreen }).overvolt = screen;
+  };
+  open();
+
+  let before = performance.now();
+  const loop = (now: number) => {
+    const ms = now - before;
+    before = now;
+    screen.frame(ms);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+const app = document.querySelector<HTMLElement>('#app')!;
+start(app).catch((e: unknown) => {
+  console.error(e);
+  app.replaceChildren(el('div', { class: 'message', text: ko.error }));
+});

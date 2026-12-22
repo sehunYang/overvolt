@@ -1,0 +1,542 @@
+import {
+  FixedTicker,
+  GameSession,
+  RHEOSTAT_STEP,
+  type Cell,
+  type Command,
+  type GameEvent,
+  type PartDef,
+  type StageDef,
+} from '../game';
+import { Container, Sprite } from 'pixi.js';
+import type { Atlas, Strip } from '../render/atlas';
+import { showStrip } from '../render/atlas';
+import { BeltView, FuseView, partSprite } from '../render/beltView';
+import { BoardView } from '../render/boardView';
+import { BELT_PART_Y, WORLD_H, WORLD_W } from '../render/layout';
+import { CursorView, PanelsView, type CursorKind } from '../render/panels';
+import type { Pipeline } from '../render/pipeline';
+import { activeGroups, complexity, type StructureGrade } from '../sim';
+import { niceRange, partLabel } from '../ui/format';
+import { Hud, readMeter, type MeterInfo } from '../ui/hud';
+import { clearBanner, clearResult, overResult, PauseMenu, type FailCause } from '../ui/overlays';
+
+const GRADE: Record<StructureGrade, number> = {
+  simple: 1,
+  series: 1,
+  parallel: 2,
+  mixed: 3,
+  bridge: 4,
+};
+/** 이만큼 끌면 클릭이 아니라 끌기 (도트) */
+const DRAG = 14;
+
+type Mode = 'idle' | 'draw' | 'erase';
+
+/** 스테이지 한 판. 세션(규칙)을 진행시키고, 그리고, 입력을 명령으로 바꾼다. */
+export class PlayScreen {
+  readonly session: GameSession;
+  private readonly ticker = new FixedTicker();
+  private readonly world = new Container();
+  private readonly glow = new Container();
+  private readonly board: BoardView;
+  private readonly belt: BeltView;
+  private readonly panels: PanelsView;
+  private readonly cursor: CursorView;
+  private readonly hud: Hud;
+  private readonly meters: MeterInfo[];
+  private readonly defs = new Map<string, PartDef>();
+  private readonly hand = new Container();
+  private readonly fuse: FuseView;
+  private handKey = '';
+  private handShake = 0;
+  private readonly abort = new AbortController();
+  private readonly bigFx: { sprite: Sprite; strip: Strip; t: number; fps: number }[] = [];
+  private readonly counts = { fuse: 0, burnout: 0, short: 0, answer: 0 };
+  private readonly damage = new Map<FailCause, number>();
+  private pointer = { x: 0, y: 0, inside: false };
+  private mode: Mode = 'idle';
+  private last: Cell | null = null;
+  private down: { x: number; y: number; cell: Cell | null; picked: boolean } | null = null;
+  private running = false;
+  private pause: PauseMenu | null = null;
+  private shake = 0;
+  private dead = false;
+
+  constructor(
+    stage: StageDef,
+    private readonly pipeline: Pipeline,
+    private readonly atlas: Atlas,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly ui: HTMLElement,
+    private readonly on: { restart: () => void },
+  ) {
+    this.session = new GameSession(stage, { seed: 1 });
+    stage.fixed.forEach((f, i) => this.defs.set(f.id ?? `F${i}`, f));
+    this.meters = this.session.board.partList.flatMap(({ spec }) =>
+      spec.kind === 'ammeter' || spec.kind === 'voltmeter' || spec.kind === 'galvanometer'
+        ? [{ id: spec.id, kind: spec.kind, range: this.rangeFor(spec.id, spec.kind) }]
+        : [],
+    );
+    this.board = new BoardView(atlas, this.session, (id) => this.rangeOf(id));
+    this.belt = new BeltView(atlas, this.session);
+    const { rect } = this.board;
+    this.panels = new PanelsView(atlas, rect.x + rect.w / 2, this.meters.length);
+    this.cursor = new CursorView(atlas);
+    this.fuse = new FuseView(atlas);
+    this.world.addChild(this.board.root, this.belt.root, this.panels.root);
+    this.glow.addChild(
+      this.board.glow,
+      this.belt.glow,
+      this.hand,
+      this.fuse.root,
+      this.cursor.root,
+    );
+    pipeline.world.addChild(this.world);
+    pipeline.glow.addChild(this.glow);
+    pipeline.setBoard(rect, 20);
+    this.hud = new Hud(this.session, this.meters);
+    ui.append(this.hud.root);
+    this.listen();
+    void this.hud.countdown().then(() => (this.running = !this.dead));
+  }
+
+  /** 눈금 끝: 그 계측기를 쓰는 목표의 값에 맞춘다. */
+  private rangeFor(id: string, kind: MeterInfo['kind']): number {
+    for (const o of this.session.stage.objectives) {
+      if ((o.kind === 'current' || o.kind === 'voltage') && o.target === id) {
+        return niceRange(o.max);
+      }
+    }
+    return kind === 'voltmeter' ? 10 : kind === 'ammeter' ? 1 : 0.1;
+  }
+
+  private rangeOf(id: string): number {
+    return this.meters.find((m) => m.id === id)?.range ?? 1;
+  }
+
+  destroy(): void {
+    this.dead = true;
+    this.running = false;
+    this.abort.abort();
+    this.hud.root.remove();
+    this.ui.replaceChildren();
+    this.world.destroy({ children: true });
+    this.glow.destroy({ children: true });
+  }
+
+  // ── 입력 ───────────────────────────────────────────────
+
+  private send(cmd: Command): void {
+    if (this.running && !this.pause) this.session.input(cmd);
+  }
+
+  private listen(): void {
+    const { signal } = this.abort;
+    const c = this.canvas;
+    const at = (e: PointerEvent | WheelEvent) => {
+      const r = c.getBoundingClientRect();
+      this.pointer = {
+        x: ((e.clientX - r.left) / r.width) * WORLD_W,
+        y: ((e.clientY - r.top) / r.height) * WORLD_H,
+        inside: true,
+      };
+    };
+    c.addEventListener(
+      'pointerdown',
+      (e) => {
+        at(e);
+        c.setPointerCapture(e.pointerId);
+        if (e.button === 0) this.press();
+        else if (e.button === 2) this.pressRight();
+      },
+      { signal },
+    );
+    c.addEventListener(
+      'pointermove',
+      (e) => {
+        // 빨리 움직여도 지나간 칸을 빠뜨리지 않게 모인 움직임을 하나씩 본다.
+        const steps = e.getCoalescedEvents?.() ?? [];
+        for (const s of steps.length ? steps : [e]) {
+          at(s);
+          this.move();
+        }
+      },
+      { signal },
+    );
+    const up = (e: PointerEvent) => {
+      at(e);
+      this.release();
+    };
+    c.addEventListener('pointerup', up, { signal });
+    c.addEventListener('pointercancel', () => this.stop(), { signal });
+    c.addEventListener('pointerleave', () => (this.pointer.inside = false), { signal });
+    c.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    c.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        at(e);
+        this.wheel(Math.sign(e.deltaY));
+      },
+      { signal, passive: false },
+    );
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.code === 'Escape' && !e.repeat) this.togglePause();
+        else if (e.code === 'KeyR' && !e.repeat && this.held) this.send({ type: 'rotate' });
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'blur',
+      () => {
+        this.stop();
+        if (this.running && !this.pause && !this.session.finished) this.togglePause();
+      },
+      { signal },
+    );
+  }
+
+  private get held() {
+    return this.session.rules?.held ?? null;
+  }
+
+  private press(): void {
+    const { x, y } = this.pointer;
+    const cell = this.board.cellAt(x, y);
+    this.down = { x, y, cell, picked: false };
+    if (this.held) return;
+    const item = this.belt.itemAt(x, y);
+    if (item) {
+      this.send({ type: 'pick', item: item.id });
+      this.down.picked = true;
+      return;
+    }
+    if (cell) {
+      this.mode = 'draw';
+      this.last = cell;
+    }
+  }
+
+  private pressRight(): void {
+    if (this.held) {
+      this.send({ type: 'rotate' });
+      return;
+    }
+    const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
+    if (!cell) return;
+    const part = this.session.board.partAtCell(cell[0], cell[1]);
+    if (part) {
+      this.send({ type: 'remove', id: part.spec.id });
+      return;
+    }
+    this.mode = 'erase';
+    this.last = cell;
+    this.send({ type: 'erase', cell });
+  }
+
+  private move(): void {
+    if (this.mode === 'idle' || !this.last) return;
+    const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
+    if (!cell) return;
+    while (this.last[0] !== cell[0] || this.last[1] !== cell[1]) {
+      const [x, y]: Cell = this.last;
+      const dx = cell[0] - x;
+      const dy = cell[1] - y;
+      const next: Cell =
+        Math.abs(dx) >= Math.abs(dy) ? [x + Math.sign(dx), y] : [x, y + Math.sign(dy)];
+      if (this.mode === 'draw') this.send({ type: 'wire', from: [x, y], to: next });
+      else this.send({ type: 'erase', cell: next });
+      this.last = next;
+    }
+  }
+
+  private release(): void {
+    const { x, y } = this.pointer;
+    const d = this.down;
+    const moved = d ? Math.hypot(x - d.x, y - d.y) > DRAG : false;
+    if (d && this.mode === 'draw' && !moved && d.cell) {
+      const part = this.session.board.partAtCell(d.cell[0], d.cell[1]);
+      if (part?.spec.kind === 'switch') this.send({ type: 'toggle', id: part.spec.id });
+    }
+    // 끌어다 놓기와 눌러서 집고 눌러서 놓기를 모두 받는다.
+    if (d && (this.held || d.picked) && (moved || !d.picked)) {
+      const cell = this.board.cellAt(x, y);
+      if (cell) this.send({ type: 'put', cell });
+      else if (this.belt.overBin(x, y)) this.send({ type: 'discard' });
+    }
+    this.stop();
+  }
+
+  private stop(): void {
+    this.mode = 'idle';
+    this.last = null;
+    this.down = null;
+  }
+
+  private hovered() {
+    const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
+    return cell ? this.session.board.partAtCell(cell[0], cell[1]) : undefined;
+  }
+
+  private wheel(dir: number): void {
+    if (this.held) {
+      this.send({ type: 'rotate' });
+      return;
+    }
+    const part = this.hovered()?.spec;
+    if (part?.kind !== 'rheostat') return;
+    this.send({ type: 'rheostat', id: part.id, ohms: part.ohms - dir * RHEOSTAT_STEP });
+  }
+
+  private togglePause(): void {
+    if (this.pause) {
+      this.pause.close();
+      return;
+    }
+    if (!this.running || this.session.finished) return;
+    this.stop();
+    this.pause = new PauseMenu({
+      resume: () => (this.pause = null),
+      restart: () => this.on.restart(),
+    });
+    this.ui.append(this.pause.root);
+  }
+
+  // ── 진행과 그리기 ──────────────────────────────────────
+
+  frame(ms: number): void {
+    const dt = Math.min(0.1, ms / 1000);
+    const s = this.session;
+    const live = this.running && !this.pause;
+    if (live) {
+      const ticks = this.ticker.push(ms);
+      for (let i = 0; i < ticks; i++) {
+        s.advance();
+        for (const e of s.drainEvents()) this.handle(e);
+      }
+    }
+    const visualDt = this.pause ? 0 : dt;
+    this.board.update(visualDt);
+    this.belt.update(visualDt, live && !s.finished);
+    this.panels.update(s.rules?.gauge ?? 0, visualDt);
+    this.meters.slice(0, this.panels.gauges.length).forEach((m, i) => {
+      const v = readMeter(s, m) / m.range;
+      this.panels.gauges[i]!.update(
+        m.kind === 'galvanometer' ? 0.5 + v / 2 : Math.abs(v),
+        visualDt,
+      );
+    });
+    this.updateHand(visualDt);
+    this.updateCursor(dt);
+    this.updateTags();
+    this.hud.update();
+    this.updateFx(dt);
+    this.pipeline.setBulbs(this.board.bulbs);
+    this.pipeline.render();
+  }
+
+  private handle(e: GameEvent): void {
+    if (e.type === 'rejected') {
+      const { cmd, reason } = e;
+      if (reason === 'no_ink') this.stop();
+      if (cmd.type === 'put') this.handShake = 0.35;
+      if (cmd.type === 'remove' && reason === 'fixed') this.board.deny(cmd.id);
+      return;
+    }
+    if (e.type === 'sim') {
+      const p = this.session.board.part(e.event.id);
+      if (p) {
+        const c = this.board.center(p.spec.x, p.spec.y);
+        if (e.event.kind === 'battery') this.belt.explodeAt(c.x, c.y);
+      }
+      this.shake = 0.3;
+      if (e.event.kind === 'bulb') this.hurt('bulb', 0.25);
+      else if (e.event.kind !== 'battery') this.hurt('burnout', 0.25);
+      return;
+    }
+    const ev = e.event;
+    switch (ev.type) {
+      case 'arrive':
+        this.defs.set(ev.item.id, ev.item.def);
+        break;
+      case 'explode':
+        if (ev.reason === 'held') this.belt.explodeAt(this.pointer.x, this.pointer.y);
+        else this.belt.explode(ev.item.id);
+        this.shake = 0.35;
+        break;
+      case 'overload':
+        this.panels.bump();
+        this.counts[ev.cause]++;
+        if (ev.cause === 'fuse') this.hurt('fuse', 0.35);
+        else if (ev.cause === 'short') this.hurt('short', 0.4);
+        else if (ev.cause === 'answer') this.hurt('answer', 0.25);
+        break;
+      case 'discard': {
+        const def = this.defs.get(ev.id);
+        if (def) this.belt.drop(def);
+        break;
+      }
+      case 'clear':
+        void this.finishClear();
+        break;
+      case 'over':
+        void this.finishOver();
+        break;
+    }
+  }
+
+  private hurt(cause: FailCause, amount: number): void {
+    this.damage.set(cause, (this.damage.get(cause) ?? 0) + amount);
+  }
+
+  private updateHand(dt: number): void {
+    const h = this.held;
+    const key = h ? `${h.item.id}${h.orient}` : '';
+    if (key !== this.handKey) {
+      this.handKey = key;
+      for (const c of this.hand.removeChildren()) c.destroy({ children: true });
+      if (h) this.hand.addChild(partSprite(this.atlas, h.item.def, h.orient === 'v'));
+    }
+    this.hand.visible = this.fuse.root.visible = !!h && this.pointer.inside;
+    this.handShake = Math.max(0, this.handShake - dt);
+    if (!h) {
+      this.board.mark(null, true);
+      return;
+    }
+    const x = Math.round(this.pointer.x);
+    const y = Math.round(this.pointer.y);
+    const jolt = this.handShake > 0 ? (Math.floor(this.handShake * 30) % 2 ? 4 : -4) : 0;
+    this.hand.position.set(x + jolt, y);
+    this.hand.children[0]!.tint = this.handShake > 0 ? 0xff7a60 : 0xffffff;
+    this.fuse.root.position.set(x, y - 56);
+    this.fuse.update(h.item.fuseLeft / h.item.fuseTotal, dt);
+    const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
+    const b = this.session.board;
+    const free =
+      !!cell &&
+      !b.blocked.has(b.key(cell[0], cell[1])) &&
+      !b.partAtCell(cell[0], cell[1]) &&
+      !b.wireSides(cell[0], cell[1]);
+    this.board.mark(cell, free);
+  }
+
+  private updateCursor(dt: number): void {
+    const { x, y } = this.pointer;
+    let kind: CursorKind = 'point';
+    if (this.held || this.belt.itemAt(x, y)) kind = 'grab';
+    else if (this.mode === 'erase') kind = 'erase';
+    else if (this.board.cellAt(x, y)) {
+      kind = this.hovered()?.spec.kind === 'switch' && this.mode === 'idle' ? 'point' : 'iron';
+    }
+    const { ink } = this.session;
+    this.cursor.update(
+      this.pointer,
+      kind,
+      this.mode !== 'idle' || !!this.held,
+      { value: ink.value, max: ink.max, drawing: this.mode === 'draw' },
+      dt,
+    );
+  }
+
+  private updateTags(): void {
+    for (const { spec } of this.session.board.partList) {
+      const def = this.defs.get(spec.id);
+      if (!def) continue;
+      const c = this.board.center(spec.x, spec.y);
+      const vertical = spec.orient === 'v';
+      if (spec.kind === 'rheostat') {
+        this.hud.rheostatTag(
+          spec.id,
+          spec.ohms,
+          vertical ? c.x - 34 : c.x,
+          vertical ? c.y : c.y + 38,
+        );
+      } else if (this.meters.some((m) => m.id === spec.id)) {
+        this.hud.tag(spec.id, spec.id, c.x, c.y + 38);
+      } else if (def.type === 'unknown') {
+        this.hud.tag(spec.id, partLabel(def), c.x, c.y, 'bare');
+      } else if (!vertical) this.hud.tag(spec.id, partLabel(def), c.x, c.y + 38);
+      // 세로 소자는 옆에 단다. 유리가 오른쪽인 전구만 왼쪽
+      else this.hud.tag(spec.id, partLabel(def), c.x + (spec.kind === 'bulb' ? -36 : 36), c.y);
+    }
+    for (const [id, [cx, cy]] of this.session.board.terminals) {
+      const c = this.board.center(cx, cy);
+      this.hud.tag(`단자 ${id}`, id, c.x, c.y, 'bare');
+    }
+    for (const item of this.session.rules?.conveyor.belt ?? []) {
+      const x = this.belt.positionOf(item.id);
+      if (x !== null) this.hud.partTag(item.id, item.def, x, BELT_PART_Y + 30);
+    }
+    const h = this.held;
+    if (h && this.pointer.inside)
+      this.hud.partTag(h.item.id, h.item.def, this.pointer.x, this.pointer.y + 40);
+  }
+
+  // ── 끝 ────────────────────────────────────────────────
+
+  private updateFx(dt: number): void {
+    for (let i = this.bigFx.length - 1; i >= 0; i--) {
+      const f = this.bigFx[i]!;
+      f.t += dt;
+      const n = Math.floor(f.t * f.fps);
+      if (n >= f.strip.tex.length) {
+        f.sprite.destroy();
+        this.bigFx.splice(i, 1);
+      } else showStrip(f.sprite, f.strip, n);
+    }
+    this.shake = Math.max(0, this.shake - dt);
+    const a = this.shake > 0 ? Math.ceil(this.shake * 10) : 0;
+    const flip = Math.floor(this.shake * 30) % 2 ? 1 : -1;
+    this.world.position.set(a * flip, -a * flip * 0.5);
+    this.board.glow.position.copyFrom(this.world.position);
+  }
+
+  private async big(name: string, x: number, y: number, fps: number, scale = 1): Promise<void> {
+    const s = await this.atlas.fx(name);
+    if (this.dead) return;
+    const sprite = new Sprite();
+    showStrip(sprite, s, 0);
+    sprite.position.set(x, y);
+    sprite.scale.set(scale);
+    this.glow.addChildAt(sprite, 1);
+    this.bigFx.push({ sprite, strip: s, t: 0, fps });
+  }
+
+  private wait(ms: number): Promise<boolean> {
+    return new Promise((r) => window.setTimeout(() => r(!this.dead), ms));
+  }
+
+  private async finishClear(): Promise<void> {
+    this.stop();
+    const { rect } = this.board;
+    const group = activeGroups(this.session.circuit)[0];
+    const grade = group ? GRADE[complexity(group.elements).grade] : 1;
+    if (!(await this.wait(350))) return;
+    this.shake = grade >= 3 ? 0.4 : 0.15;
+    void this.big(`clear_grade${grade}`, rect.x + rect.w / 2, rect.y + rect.h / 2, 14);
+    if (!(await this.wait(900))) return;
+    const banner = clearBanner(this.session.stage.id);
+    this.ui.append(banner);
+    if (!(await this.wait(2200))) return;
+    banner.remove();
+    this.ui.append(clearResult(this.session, { again: () => this.on.restart() }));
+  }
+
+  private async finishOver(): Promise<void> {
+    this.stop();
+    this.shake = 1.2;
+    const { rect } = this.board;
+    void this.big('overload_blast', rect.x + rect.w / 2, rect.y + rect.h / 2, 14, 2);
+    if (!(await this.wait(900))) return;
+    this.pipeline.setLamp(0);
+    this.panels.setLamp(false);
+    if (!(await this.wait(900))) return;
+    const worst = [...this.damage].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fuse';
+    this.ui.append(
+      overResult(this.session, this.counts, worst, { again: () => this.on.restart() }),
+    );
+  }
+}

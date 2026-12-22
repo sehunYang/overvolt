@@ -1,0 +1,166 @@
+import type { GameSession, PartDef } from '../game';
+import { ko } from '../i18n/ko';
+import { GAUGE, GAUGES, GOALS } from '../render/layout';
+import { Meter } from '../sim';
+import { dom, el, playStrip, strip } from './dom';
+import { clock, objectiveIcon, objectiveText, ohms, partLabel } from './format';
+
+export interface MeterInfo {
+  id: string;
+  kind: 'ammeter' | 'voltmeter' | 'galvanometer';
+  range: number;
+}
+
+const UNIT = { ammeter: 'A', voltmeter: 'V', galvanometer: 'mA' } as const;
+
+/** 계측기의 지금 값(A 또는 V) */
+export function readMeter(s: GameSession, m: MeterInfo): number {
+  if (m.kind === 'voltmeter') return s.circuit.voltmeter(m.id).volts;
+  const e = s.circuit.get(m.id);
+  return e instanceof Meter ? e.current : 0;
+}
+
+function meterText(m: MeterInfo, v: number): string {
+  if (m.kind === 'galvanometer') return `${(v * 1000).toFixed(1).replace('-0.0', '0.0')} mA`;
+  const a = Math.abs(v);
+  return m.kind === 'ammeter' ? `${a.toFixed(2)} A` : `${a.toFixed(1)} V`;
+}
+
+const scaleText = (v: number) => String(Number(v.toFixed(2))).replace(/^0\./, '.');
+
+/** 플레이 화면의 글자 층 */
+export class Hud {
+  readonly root = el('div', { class: 'hud' });
+  private readonly time = el('span', { class: 'time' });
+  private readonly gaugeValues: HTMLElement[] = [];
+  private readonly goals: { box: HTMLElement; icon: HTMLElement; kind: string; met: boolean }[] =
+    [];
+  private readonly hold = el('i');
+  private readonly tags = new Map<string, HTMLElement>();
+
+  constructor(
+    private readonly session: GameSession,
+    private readonly meters: readonly MeterInfo[],
+  ) {
+    const { stage } = session;
+    this.root.append(
+      el('div', { class: 'stage-no metal' }, el('span', { text: stage.id })),
+      this.time,
+    );
+    meters.slice(0, GAUGES.length).forEach((m, i) => this.root.append(this.gauge(m, i)));
+    const list = el('div', {
+      class: 'goals',
+      style: { left: dom(GOALS.x + 32), top: dom(GOALS.y + 36), width: dom(GOALS.w - 56) },
+    });
+    list.append(el('h2', { class: 'metal' }, el('span', { text: ko.goal.title })));
+    for (const o of stage.objectives) {
+      const kind = objectiveIcon(o);
+      const icon = strip(`goal_idle_${kind}`, { w: 64, h: 64, n: 1, fps: 1, scale: 1.5 });
+      const box = el('div', { class: 'goal' }, icon, el('span', { text: objectiveText(o) }));
+      this.goals.push({ box, icon, kind, met: false });
+      list.append(box);
+    }
+    list.append(el('div', { class: 'hold' }, this.hold));
+    this.root.append(list);
+  }
+
+  private gauge(m: MeterInfo, i: number): HTMLElement {
+    const g = GAUGES[i]!;
+    const half = m.kind === 'galvanometer' ? 0 : m.range / 2;
+    const k = m.kind === 'galvanometer' ? 1000 : 1;
+    const low = m.kind === 'galvanometer' ? -m.range * k : 0;
+    const value = el('span', { class: 'value' });
+    this.gaugeValues.push(value);
+    return el(
+      'div',
+      {
+        class: 'gauge',
+        style: { left: dom(g.x), top: dom(g.y), width: dom(GAUGE.w), height: dom(GAUGE.h) },
+      },
+      el('span', { class: 'lo', text: scaleText(low) }),
+      el('span', { class: 'mid', text: scaleText(half) }),
+      el('span', { class: 'hi', text: scaleText(m.range * k) }),
+      el('span', { class: 'unit', text: UNIT[m.kind] }),
+      value,
+      el('span', { class: 'tag metal' }, el('span', { text: m.id })),
+    );
+  }
+
+  /** 판·벨트 위 이름표. 매 프레임 자리를 옮긴다. */
+  tag(id: string, text: string, x: number, y: number, look = ''): void {
+    if (!text) return;
+    let t = this.tags.get(id);
+    if (!t) {
+      t = el('span', { class: 'tag-plate' });
+      this.tags.set(id, t);
+      this.root.append(t);
+    }
+    if (t.textContent !== text) t.textContent = text;
+    t.className = `tag-plate ${look}`;
+    t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
+    t.dataset.seen = '1';
+  }
+
+  partTag(id: string, def: PartDef, x: number, y: number): void {
+    this.tag(id, partLabel(def), x, y);
+  }
+
+  rheostatTag(id: string, r: number, x: number, y: number): void {
+    this.tag(id, ohms(r), x, y, 'hot');
+  }
+
+  update(): void {
+    const { rules, stage, tick } = this.session;
+    if (rules) {
+      const left = stage.par.time - tick / 60;
+      this.time.textContent = clock(left);
+      this.time.classList.toggle('late', left <= 0);
+      rules.objectives.forEach((o, i) => {
+        const g = this.goals[i]!;
+        if (g.met === o.met) return;
+        g.met = o.met;
+        g.box.classList.toggle('met', o.met);
+        playStrip(g.icon, `goal_${o.met ? 'hold' : 'idle'}_${g.kind}`, {
+          w: 64,
+          h: 64,
+          n: o.met ? 8 : 1,
+          fps: 10,
+          scale: 1.5,
+          loop: o.met,
+        });
+      });
+      this.hold.style.width = `${Math.min(1, rules.holdTicks / rules.holdTarget) * 100}%`;
+    }
+    this.meters.slice(0, this.gaugeValues.length).forEach((m, i) => {
+      const text = meterText(m, readMeter(this.session, m));
+      const v = this.gaugeValues[i]!;
+      if (v.textContent !== text) v.textContent = text;
+    });
+    for (const [id, t] of this.tags) {
+      if (t.dataset.seen) delete t.dataset.seen;
+      else {
+        t.remove();
+        this.tags.delete(id);
+      }
+    }
+  }
+
+  /** 3·2·1. 끝나면 resolve */
+  async countdown(): Promise<void> {
+    const n = el('div', { class: 'count charged' }, el('span'));
+    this.root.append(n);
+    for (const t of ['3', '2', '1']) {
+      n.firstElementChild!.textContent = t;
+      await n.animate(
+        [
+          { transform: 'scale(1.7)', opacity: 0 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.2 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.8 },
+          { transform: 'scale(.9)', opacity: 0 },
+        ],
+        { duration: 650, easing: 'ease-out' },
+      ).finished;
+    }
+    n.remove();
+  }
+}

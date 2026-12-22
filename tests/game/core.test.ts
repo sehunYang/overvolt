@@ -113,7 +113,9 @@ describe('보드 상태', () => {
     expect(b.toggleSwitch('F')).toMatchObject({ reason: 'wrong_kind' });
     b.place(toPartSpec({ type: 'rheostat', R: 50 }, 'P', 2, 0));
     expect(b.setRheostat('P', 140.4)).toEqual({ ok: true, value: 100 });
-    expect(b.setRheostat('P', 12.6)).toEqual({ ok: true, value: 13 });
+    expect(b.setRheostat('P', 12.6)).toEqual({ ok: true, value: 15 }); // 5 Ω 단위(D23)
+    expect(b.setRheostat('P', 12.4)).toEqual({ ok: true, value: 10 });
+    expect(b.setRheostat('P', -3)).toEqual({ ok: true, value: 0 });
   });
 
   it('toSpec는 입력 순서와 무관하게 같다(결정성)', () => {

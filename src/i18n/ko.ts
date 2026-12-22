@@ -1,0 +1,58 @@
+/**
+ * 화면 문구. 확정 원문은 선생님이 교정한 해설 문구 문서다(말투 D30, 용어 D31).
+ * 화면을 만들면서 그 화면의 문구를 옮긴다.
+ */
+export const ko = {
+  goal: {
+    title: '목표',
+    lit: (min: number, max: number) =>
+      `전구 밝기 ${Math.round(min * 100)}~${Math.round(max * 100)}%`,
+    current: (v: string) => `전류 ${v}`,
+    voltage: (v: string) => `전압 ${v}`,
+    resistance: (a: string, b: string, v: string) => `${a}-${b} 사이 ${v}`,
+    galvanometer_zero: '검류계 0',
+    answer: '숨은 저항 맞히기',
+    waveform: '파형을 띠 안에',
+  },
+  play: { start: '시작' },
+  pause: {
+    title: '멈춤',
+    resume: '계속하기',
+    restart: '처음부터',
+    settings: '설정',
+    stages: '스테이지 선택',
+  },
+  result: {
+    stage: (id: string) => `스테이지 ${id}`,
+    clear: '클리어',
+    inTime: (t: number, par: number) => `제한 시간 안 · ${t}초 / ${par}초`,
+    gauge: '게이지 30% 이하 · 폭발 0회',
+    gaugeNow: (g: number) => `(게이지 ${g}%)`,
+    objectives: (n: number) => `목표 ${n}개`,
+    time: (s: number) => `남은 시간 ${s}초 × 20`,
+    gaugeScore: (g: number) => `게이지 ${g}%`,
+    parts: (n: number) => `부품 ${n}개 이하`,
+    special: '휘트스톤 평형',
+    discards: (n: number) => `버리기 ${n}번 × 50`,
+    total: '합계',
+    again: '다시',
+    debrief: '해설',
+    next: '다음',
+  },
+  over: {
+    fuse: '퓨즈 만료 폭발',
+    burnout: '소자 소손',
+    short: '전지 단락',
+    answer: '3지선다 오답',
+    discards: '버린 소자',
+    times: (n: number) => `${n}번`,
+    hint: {
+      fuse: '놓을 곳이 없는 소자는 터지기 전에 버리세요.',
+      burnout: '저항에 걸린 전력이 너무 컸습니다. 더 큰 저항을 쓰거나 전류를 나눠 보세요.',
+      bulb: '전구에 걸린 전압이 너무 컸습니다. 저항을 한 줄로 연결해 보세요.',
+      short: '전지의 두 극이 저항 없이 이어졌습니다. 사이에 소자가 있는지 확인하세요.',
+      answer: '바늘이 0일 때 저항의 비를 먼저 계산해 보세요.',
+    },
+  },
+  error: '게임을 불러오지 못했습니다. 새로 고침해 주세요.',
+};

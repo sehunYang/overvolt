@@ -220,7 +220,9 @@ export class BoardState {
     if (!p) return no('not_found');
     if (p.spec.kind !== 'rheostat') return no('wrong_kind');
     const max = p.spec.maxOhms ?? 100;
-    const v = Math.max(0, Math.min(max, Math.round(ohms)));
+    // 5 Ω 칸에 맞춘다. 최대값이 5의 배수가 아니면 최대값 아래 마지막 칸까지.
+    const top = Math.floor(max / RHEOSTAT_STEP) * RHEOSTAT_STEP;
+    const v = Math.max(0, Math.min(top, Math.round(ohms / RHEOSTAT_STEP) * RHEOSTAT_STEP));
     if (v !== p.spec.ohms) {
       p.spec = { ...p.spec, ohms: v };
       this.version++;
@@ -243,6 +245,9 @@ export class BoardState {
     return { width: this.width, height: this.height, wires, parts };
   }
 }
+
+/** 가변저항 조절 단위 Ω (D23) */
+export const RHEOSTAT_STEP = 5;
 
 /** 도선 잉크 게이지(spec 1.2). 시간이 지나면 다시 찬다. */
 export class Ink {

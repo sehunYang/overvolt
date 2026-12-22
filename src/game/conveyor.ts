@@ -48,6 +48,12 @@ export class Conveyor {
     return this.untilNext;
   }
 
+  /** 다음에 올 소자(공급기 연출용). 더 없으면 null */
+  get next(): PartDef | null {
+    if (this.items.length === 0 || this.exhausted) return null;
+    return this.items[this.script % this.items.length]!;
+  }
+
   tick(): ConveyorTick {
     const out: ConveyorTick = { arrived: null, pushed: null, expired: [] };
     for (const item of this.belt) item.fuseLeft--;
