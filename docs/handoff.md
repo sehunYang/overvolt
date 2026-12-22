@@ -35,9 +35,11 @@
 ## 선생님이 하실 일(아직 남음)
 | # | 할 일 | 막고 있는 것 |
 |---|---|---|
-| P1 | 저장소를 공개로 전환(또는 GitHub Pro) | GitHub Pages 배포 |
-| P2 | Settings → Pages → Source = GitHub Actions | 배포 |
-| P3 | 배포용 `main` 브랜치 생성 허락 | 배포 확인(M1 완료 기준) |
+| P1 | ✅ 저장소 공개로 전환 (2026-12-22, 선생님 결정) | — |
+| P2 | ✅ Pages Source = GitHub Actions | — |
+| P3 | 배포용 `main` 브랜치 생성 허락 | `main` 반영 때 자동 배포 |
+
+**배포**: <https://shy.ai.kr/overvolt/>. `main`이 생기기 전에는 기본 브랜치에 push한 뒤 `gh workflow run deploy.yml --ref claude/vigilant-albattani-d1lgi1`로 실행한다. 저장소가 공개이므로 개인정보와 비밀 정보를 커밋하지 않는다.
 
 ## 화면 개발 진행 (2026-12-22 시안 최종 승인 뒤 시작)
 구조는 [`docs/arch/screen.md`](arch/screen.md). `npm run dev` 뒤 `/?stage=1-5`.
