@@ -361,7 +361,7 @@ body {
 .btn {
   width: 260px;
   height: 74px;
-  padding: 0 0 4px;
+  padding: 0 0 2px;
   border: 0;
   background: url('/art/ui/btn_menu.png') 0 0 / 100% 100%;
   font:
@@ -439,7 +439,7 @@ body {
 .pause-box .name {
   position: absolute;
   left: 52px;
-  top: 64px;
+  top: 67px; /* 글자 획의 가운데를 이름판 가운데(83px)에 맞춘다 */
   width: 236px;
   text-align: center;
   font:
