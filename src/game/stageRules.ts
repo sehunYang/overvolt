@@ -6,7 +6,7 @@ import {
   type SimEvent,
   type WheatstoneMatch,
 } from '../sim';
-import type { BoardResult, BoardState } from './board';
+import type { BoardResult, BoardState, Orient } from './board';
 import type { Command } from './commands';
 import { Conveyor, type BeltItem } from './conveyor';
 import { evaluate, isLit, type ObjectiveStatus } from './objectives';
@@ -72,6 +72,8 @@ export class StageRules {
   discards = 0;
   special = 0;
   held: HeldPart | null = null;
+  /** 집는 소자의 방향. 바꿀 때까지 그대로이고, 벨트의 소자도 이 방향으로 보인다 */
+  orient: Orient = 'h';
   readonly conveyor: Conveyor;
   /** 모든 목표가 이어서 달성된 틱 수 */
   holdTicks = 0;
@@ -121,13 +123,13 @@ export class StageRules {
         if (this.held) return { ok: false, reason: 'hand_full' };
         const item = this.conveyor.take(cmd.item);
         if (!item) return { ok: false, reason: 'not_found' };
-        this.held = { item, orient: 'h' };
+        this.held = { item, orient: this.orient };
         return ok(item.id);
       }
       case 'rotate': {
-        if (!this.held) return { ok: false, reason: 'empty_hand' };
-        this.held.orient = this.held.orient === 'h' ? 'v' : 'h';
-        return ok(this.held.orient);
+        this.orient = this.orient === 'h' ? 'v' : 'h';
+        if (this.held) this.held.orient = this.orient;
+        return ok(this.orient);
       }
       case 'put': {
         if (!this.held) return { ok: false, reason: 'empty_hand' };
@@ -315,6 +317,7 @@ export class StageRules {
       this.discards,
       this.special,
       this.holdTicks,
+      this.orient,
       this.held && [this.held.item.id, this.held.item.fuseLeft, this.held.orient],
       [...this.answered],
       [...this.switchedOff],

@@ -1,13 +1,16 @@
 /** 휴대폰·태블릿 구별과 전체 화면 */
 
-const query = new URLSearchParams(location.search).get('mobile');
+/** 테스트는 브라우저 밖에서 돈다 */
+const web = typeof window !== 'undefined';
+const query = web ? new URLSearchParams(location.search).get('mobile') : null;
 
 /** 손가락이 주된 입력인 기기. 주소에 ?mobile=1이면 PC에서도 휴대폰 배치로 본다(검토용). */
 export const phone: boolean =
   query !== null
     ? query !== '0'
-    : matchMedia('(pointer: coarse)').matches ||
-      (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+    : web &&
+      (matchMedia('(pointer: coarse)').matches ||
+        (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)));
 
 /** 주소를 바꿀 때 지켜야 하는 ?mobile 값 */
 export const phoneQuery = query === null ? '' : `mobile=${query}`;

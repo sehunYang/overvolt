@@ -29,7 +29,7 @@ function solve(stage: StageDef, sol: Solution): GameSession {
     for (let i = 0; i < 60 * 60 && !fits(); i++) s.advance();
     const item = fits()!;
     send({ type: 'pick', item: item.id });
-    if (dir === 'v') send({ type: 'rotate' });
+    if ((dir ?? 'h') !== s.rules!.orient) send({ type: 'rotate' });
     send({ type: 'put', cell });
   }
   for (const w of sol.wires) send(...path(w));

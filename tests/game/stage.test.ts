@@ -128,17 +128,36 @@ describe('컨베이어와 퓨즈', () => {
     expect(s.rules!.held).toBeNull();
   });
 
-  it('하나만 들 수 있고, 들지 않고는 놓기·회전·버리기를 못 한다', () => {
+  it('하나만 들 수 있고, 들지 않고는 놓기·버리기를 못 한다', () => {
     const s = new GameSession(stage, { seed: 1 });
     s.run(271);
     play(s, [
-      { type: 'rotate' },
+      { type: 'put', cell: [1, 1] },
       { type: 'pick', item: 'C1' },
       { type: 'pick', item: 'C2' },
       { type: 'place', part: { id: 'X', kind: 'resistor', ohms: 1, x: 1, y: 1, orient: 'h' } },
     ]);
     const rej = s.drainEvents().flatMap((e) => (e.type === 'rejected' ? [e.reason] : []));
     expect(rej).toEqual(['empty_hand', 'hand_full', 'not_allowed']);
+  });
+});
+
+describe('놓을 방향(D34)', () => {
+  it('빈손으로 바꿔 두면 다음에 집는 소자도 그 방향이고, 바꿀 때까지 그대로다', () => {
+    const s = new GameSession(stage, { seed: 1 });
+    s.run(4.5 * 60 * 2 + 2);
+    const [a, b] = s.rules!.conveyor.belt.map((i) => i.id);
+    play(s, [
+      { type: 'rotate' },
+      { type: 'pick', item: a! },
+      { type: 'put', cell: [2, 1] },
+      { type: 'pick', item: b! },
+    ]);
+    expect(s.board.part(a!)!.spec.orient).toBe('v');
+    expect(s.rules!.held!.orient).toBe('v');
+    play(s, [{ type: 'rotate' }]);
+    expect(s.rules!.held!.orient).toBe('h');
+    expect(s.rules!.orient).toBe('h');
   });
 });
 
@@ -393,6 +412,17 @@ describe('배치한 소자 옮기기(D33)', () => {
     expect(s.board.part(id)!.spec).toMatchObject({ x: 4, y: 3, orient: 'h' });
     expect(s.board.partAtCell(2, 1)).toBeUndefined();
     expect(s.board.partAtCell(4, 3)!.spec.id).toBe(id);
+    expect(s.rules!.discards).toBe(0);
+    expect(rejected(s)).toEqual([]);
+  });
+
+  it('제자리에서 돌리거나 옮기면서 돌릴 수 있고, 회로도 그 방향으로 바뀐다', () => {
+    const { s, id } = ready();
+    play(s, [{ type: 'move', id, cell: [2, 1], orient: 'v' }]);
+    expect(s.board.part(id)!.spec).toMatchObject({ x: 2, y: 1, orient: 'v' });
+    expect(s.circuit.boardSpec.parts.find((p) => p.id === id)!.orient).toBe('v');
+    play(s, [{ type: 'move', id, cell: [4, 3], orient: 'h' }]);
+    expect(s.board.part(id)!.spec).toMatchObject({ x: 4, y: 3, orient: 'h' });
     expect(s.rules!.discards).toBe(0);
     expect(rejected(s)).toEqual([]);
   });

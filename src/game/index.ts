@@ -3,6 +3,7 @@ export {
   Ink,
   RHEOSTAT_STEP,
   type Cell,
+  type Orient,
   type PlacedPart,
   type Rejection,
   type BoardResult,

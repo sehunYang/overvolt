@@ -1,3 +1,4 @@
+import { settings } from '../app/settings';
 import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
 import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS, PHONE } from '../render/layout';
@@ -57,7 +58,7 @@ export class Hud {
     );
     // 계기가 없는 스테이지는 빈 왼쪽 콘솔에 조작 안내를 적는다.
     if (phone && meters.length === 0) {
-      const lines = ko.howTouch[stage.id] ?? ko.howTouchDefault;
+      const lines = ko.howTouch(settings.confirm)[stage.id] ?? ko.howTouchDefault;
       this.root.append(
         el('ul', { class: 'touch-how' }, ...lines.map((text) => el('li', { text }))),
       );

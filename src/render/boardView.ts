@@ -62,12 +62,14 @@ class PartView {
   private wasFailed = false;
   private lastCurrent = 0;
   private readonly prefix: string;
+  readonly orient: PartSpec['orient'];
 
   constructor(
     private readonly atlas: Atlas,
     spec: PartSpec,
     fixed: boolean,
   ) {
+    this.orient = spec.orient;
     this.prefix = spec.orient === 'v' ? 'v_' : '';
     this.root.addChild(this.body, this.over, this.extra);
     this.wasClosed = spec.kind === 'switch' && spec.closed;
@@ -270,6 +272,8 @@ export class BoardView {
   arrows = false;
   /** 옮기려고 들어 올린 소자(원래 자리에 흐리게 남는다) */
   lifted: string | null = null;
+  /** 들어 올린 소자가 원래 칸에서 깜빡이는 중이면 원래 그림은 숨긴다 */
+  liftedHidden = false;
 
   constructor(
     private readonly atlas: Atlas,
@@ -354,13 +358,17 @@ export class BoardView {
       seen.add(spec.id);
       let v = this.views.get(spec.id);
       const c = this.center(spec.x, spec.y);
+      if (v && v.orient !== spec.orient) {
+        v.root.destroy({ children: true });
+        v = undefined;
+      }
       if (!v) {
         v = new PartView(this.atlas, spec, p.fixed);
         this.views.set(spec.id, v);
         this.partLayer.addChild(v.root);
       }
       v.root.position.set(c.x, c.y);
-      v.root.alpha = spec.id === this.lifted ? 0.3 : 1;
+      v.root.alpha = spec.id !== this.lifted ? 1 : this.liftedHidden ? 0 : 0.3;
       v.update(spec, s, dt, this.rangeOf(spec.id));
       const el = s.circuit.get(spec.id);
       if (el instanceof Bulb && el.brightness > 0.02) {

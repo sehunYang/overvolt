@@ -5,6 +5,7 @@ import {
   type Cell,
   type Command,
   type GameEvent,
+  type Orient,
   type PartDef,
   type StageDef,
 } from '../game';
@@ -59,11 +60,15 @@ export class PlayScreen {
   private handAt = { x: 0, y: 0 };
   /** 옮기려고 들어 올린, 이미 놓인 소자 */
   private lifted: string | null = null;
+  private liftOrient: Orient = 'h';
+  /** 놓기 전에 깜빡이며 확인을 기다리는 칸(D34). 든 소자나 들어 올린 소자가 여기 있다 */
+  private spot: Cell | null = null;
   private liftTimer = 0;
   /** 판을 누르고 있는 손가락. 다른 손가락은 무시한다 */
   private finger: number | null = null;
   private handKey = '';
   private handShake = 0;
+  private blink = 0;
   private readonly abort = new AbortController();
   private readonly bigFx: { sprite: Sprite; strip: Strip; t: number; fps: number }[] = [];
   private readonly counts = { fuse: 0, burnout: 0, short: 0, answer: 0 };
@@ -71,7 +76,8 @@ export class PlayScreen {
   private pointer = { x: BOARD_CX, y: BOARD_CY, inside: false };
   private mode: Mode = 'idle';
   private last: Cell | null = null;
-  private down: { x: number; y: number; cell: Cell | null; picked: boolean } | null = null;
+  private down: { x: number; y: number; cell: Cell | null; fresh: boolean; moved: boolean } | null =
+    null;
   private running = false;
   private pause: PauseMenu | null = null;
   private shake = 0;
@@ -298,24 +304,24 @@ export class PlayScreen {
     return this.session.rules?.held ?? null;
   }
 
-  /** 든 소자를 돌린다. 휴대폰은 빈손일 때도 다음에 집을 소자의 방향을 바꿔 둔다(한 손 조작) */
+  /** 들어 올린 소자를 돌린다. 아니면 든 소자와 벨트의 소자를 함께 돌린다(빈손이어도 된다) */
   private turn(): void {
     if (!this.running || this.pause) return;
-    if (this.held || this.down?.picked) this.send({ type: 'rotate' });
-    else if (!this.pad || this.lifted) return;
-    this.pad?.turn();
+    if (this.lifted) this.liftOrient = this.liftOrient === 'h' ? 'v' : 'h';
+    else this.send({ type: 'rotate' });
   }
 
   private press(): void {
     const { x, y } = this.pointer;
     const cell = this.board.cellAt(x, y);
-    this.down = { x, y, cell, picked: false };
+    this.down = { x, y, cell, fresh: false, moved: false };
     if (this.held) return;
     const item = this.belt.itemAt(x, y);
+    if (this.lifted && !item) return;
     if (item) {
+      this.settle();
       this.send({ type: 'pick', item: item.id });
-      this.down.picked = true;
-      if (this.pad?.vertical) this.send({ type: 'rotate' });
+      this.down.fresh = true;
       return;
     }
     if (!cell) return;
@@ -343,11 +349,14 @@ export class PlayScreen {
       return;
     }
     this.lifted = id;
+    this.liftOrient = part.spec.orient;
+    d.fresh = true;
+    if (settings.confirm) this.spot = [part.spec.x, part.spec.y];
     navigator.vibrate?.(15);
   }
 
   private pressRight(): void {
-    if (this.held) {
+    if (this.held || this.lifted) {
       this.turn();
       return;
     }
@@ -368,6 +377,8 @@ export class PlayScreen {
   }
 
   private move(): void {
+    const d = this.down;
+    if (d && Math.hypot(this.pointer.x - d.x, this.pointer.y - d.y) > DRAG) d.moved = true;
     if (this.mode === 'idle' || !this.last) return;
     const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
     if (!cell) return;
@@ -386,30 +397,58 @@ export class PlayScreen {
   private release(): void {
     const { x, y } = this.pointer;
     const d = this.down;
-    if (this.lifted) {
-      const cell = this.board.cellAt(x, y);
-      if (cell) this.send({ type: 'move', id: this.lifted, cell });
-      else if (this.belt.overBin(x, y)) this.send({ type: 'remove', id: this.lifted });
-      this.stop();
-      return;
-    }
-    const moved = d ? Math.hypot(x - d.x, y - d.y) > DRAG : false;
+    const moved = d?.moved || (d ? Math.hypot(x - d.x, y - d.y) > DRAG : false);
     if (d && this.mode === 'draw' && !moved && d.cell) {
       const part = this.session.board.partAtCell(d.cell[0], d.cell[1]);
       if (part?.spec.kind === 'switch') this.send({ type: 'toggle', id: part.spec.id });
     }
     // 끌어다 놓기와 눌러서 집고 눌러서 놓기를 모두 받는다.
-    if (d && (this.held || d.picked) && (moved || !d.picked)) {
+    // 막 집은 자리에서 그냥 떼면 계속 들고 있는다. 확인을 끈 채 들어 올린 소자는 제자리에서도 놓인다(돌리기).
+    const lets = moved || !d?.fresh || (!!this.lifted && !settings.confirm);
+    if (d && (this.held || this.lifted || d.fresh) && lets) {
       const cell = this.board.cellAt(x, y);
-      if (cell) this.send({ type: 'put', cell });
-      else if (this.belt.overBin(x, y)) this.send({ type: 'discard' });
+      if (cell) this.drop(cell, moved);
+      else if (this.belt.overBin(x, y)) {
+        this.send(this.lifted ? { type: 'remove', id: this.lifted } : { type: 'discard' });
+        this.settle();
+      }
     }
     this.stop();
   }
 
+  /** 칸에 내려놓는다. 확인하는 설정이면 먼저 깜빡이고, 그 칸을 다시 누를 때 놓는다 */
+  private drop(cell: Cell, moved: boolean): void {
+    const { spot } = this;
+    const again = !!spot && spot[0] === cell[0] && spot[1] === cell[1];
+    if (settings.confirm && !(again && !moved)) {
+      if (this.free(cell)) this.spot = cell;
+      else this.handShake = 0.35;
+      return;
+    }
+    if (this.lifted) {
+      this.send({ type: 'move', id: this.lifted, cell, orient: this.liftOrient });
+    } else this.send({ type: 'put', cell });
+    this.settle();
+  }
+
+  /** 든 소자나 들어 올린 소자를 놓을 수 있는 칸인가 */
+  private free([x, y]: Cell): boolean {
+    const b = this.session.board;
+    const there = b.partAtCell(x, y);
+    return (
+      !b.blocked.has(b.key(x, y)) && (!there || there.spec.id === this.lifted) && !b.wireSides(x, y)
+    );
+  }
+
+  /** 확인을 기다리던 것을 끝낸다 */
+  private settle(): void {
+    this.spot = null;
+    this.lifted = null;
+  }
+
   private stop(): void {
     window.clearTimeout(this.liftTimer);
-    this.lifted = null;
+    if (!this.spot) this.lifted = null;
     this.finger = null;
     this.mode = 'idle';
     this.last = null;
@@ -422,7 +461,7 @@ export class PlayScreen {
   }
 
   private wheel(dir: number): void {
-    if (this.held) {
+    if (this.held || this.lifted) {
       this.turn();
       return;
     }
@@ -459,11 +498,18 @@ export class PlayScreen {
         s.advance();
         for (const e of s.drainEvents()) this.handle(e);
       }
+      // 확인을 기다리는 사이에 터지거나 타 버리면 그만둔다
+      const lost = this.lifted
+        ? !s.board.part(this.lifted) || s.rules?.isBurnt(this.lifted)
+        : ticks > 0 && !this.held;
+      if (lost || s.finished) this.settle();
     }
     const visualDt = this.pause ? 0 : dt;
     this.board.arrows = settings.arrows;
-    if (this.lifted && !s.board.part(this.lifted)) this.stop();
     this.board.lifted = this.lifted;
+    const from = this.lifted ? s.board.part(this.lifted)?.spec : undefined;
+    this.board.liftedHidden =
+      !!from && !!this.spot && from.x === this.spot[0] && from.y === this.spot[1];
     this.board.update(visualDt);
     this.belt.update(visualDt, live && !s.finished);
     this.panels.update(s.rules?.gauge ?? 0, visualDt);
@@ -476,7 +522,12 @@ export class PlayScreen {
     });
     this.updateHand(visualDt);
     if (!phone) this.updateCursor(dt);
-    this.pad?.update(s.ink, !!this.held);
+    const waiting = !!this.spot && !this.down?.moved;
+    this.pad?.update(
+      s.ink,
+      waiting ? 'confirm' : this.held ? null : this.pad.tool,
+      this.lifted ? this.liftOrient : (s.rules?.orient ?? 'h'),
+    );
     this.updateTags();
     this.hud.update();
     this.updateFx(dt);
@@ -549,7 +600,7 @@ export class PlayScreen {
     const h = this.held;
     const placed = this.lifted ? this.session.board.part(this.lifted)?.spec : undefined;
     const def = h?.item.def ?? (placed && this.defs.get(placed.id));
-    const orient = h?.orient ?? placed?.orient;
+    const orient = h?.orient ?? this.liftOrient;
     const key = def ? `${h?.item.id ?? placed?.id}${orient}` : '';
     if (key !== this.handKey) {
       this.handKey = key;
@@ -557,8 +608,9 @@ export class PlayScreen {
       if (def) this.hand.addChild(partSprite(this.atlas, def, orient === 'v'));
     }
     // 휴대폰에서 손가락을 떼고 있으면 든 소자는 회전 버튼 위 자리에 보인다
-    const parked = phone && !this.down;
-    this.hand.visible = !!def && (parked || this.pointer.inside);
+    const spot = this.down?.moved ? null : this.spot;
+    const parked = phone && !this.down && !spot;
+    this.hand.visible = !!def && (parked || !!spot || this.pointer.inside);
     this.fuse.root.visible = !!h && this.hand.visible;
     this.handShake = Math.max(0, this.handShake - dt);
     if (!def) {
@@ -566,25 +618,22 @@ export class PlayScreen {
       return;
     }
     const hand = PHONE.hand;
-    this.handAt = parked
-      ? { x: Math.round(WORLD_W + this.pipeline.side - hand.right), y: hand.y }
-      : // 손가락에 가리지 않게 위로 띄운다
-        { x: Math.round(this.pointer.x), y: Math.round(this.pointer.y) - (phone ? 56 : 0) };
+    this.blink = spot ? this.blink + dt : 0;
+    this.hand.alpha = spot && Math.floor(this.blink * 5) % 2 ? 0.35 : 1;
+    this.handAt = spot
+      ? this.board.center(spot[0], spot[1])
+      : parked
+        ? { x: Math.round(WORLD_W + this.pipeline.side - hand.right), y: hand.y }
+        : // 손가락에 가리지 않게 위로 띄운다
+          { x: Math.round(this.pointer.x), y: Math.round(this.pointer.y) - (phone ? 56 : 0) };
     const { x, y } = this.handAt;
     const jolt = this.handShake > 0 ? (Math.floor(this.handShake * 30) % 2 ? 4 : -4) : 0;
     this.hand.position.set(x + jolt, y);
     this.hand.children[0]!.tint = this.handShake > 0 ? 0xff7a60 : 0xffffff;
     this.fuse.root.position.set(x, y - 56);
     if (h) this.fuse.update(h.item.fuseLeft / h.item.fuseTotal, dt);
-    const cell = parked ? null : this.board.cellAt(this.pointer.x, this.pointer.y);
-    const b = this.session.board;
-    const there = cell && b.partAtCell(cell[0], cell[1]);
-    const free =
-      !!cell &&
-      !b.blocked.has(b.key(cell[0], cell[1])) &&
-      (!there || there.spec.id === this.lifted) &&
-      !b.wireSides(cell[0], cell[1]);
-    this.board.mark(cell, free);
+    const cell = parked ? null : (spot ?? this.board.cellAt(this.pointer.x, this.pointer.y));
+    this.board.mark(cell, !!cell && this.free(cell));
   }
 
   private updateCursor(dt: number): void {

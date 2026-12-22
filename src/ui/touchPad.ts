@@ -63,8 +63,6 @@ class TouchButton {
 export class TouchPad {
   readonly root = el('div', { class: 'touch-pad' });
   tool: Tool = 'wire';
-  /** 집는 소자를 세로로 놓을지. 회전 버튼으로 바꾸고, 바꿀 때까지 그대로다 */
-  vertical = false;
   private readonly wire: TouchButton;
   private readonly erase: TouchButton;
   private readonly rotate: TouchButton;
@@ -73,6 +71,7 @@ export class TouchPad {
   private readonly fill = el('i');
   private readonly count = el('b');
   private units = -1;
+  private orient: 'h' | 'v' = 'h';
 
   constructor(on: { rotate: () => void; pause: () => void }) {
     const t = ko.touch;
@@ -92,20 +91,23 @@ export class TouchPad {
     this.pick('wire');
   }
 
-  turn(): void {
-    this.vertical = !this.vertical;
-    this.rotate.name(ko.touch.rotate[this.vertical ? 'v' : 'h']);
-  }
-
   private pick(tool: Tool): void {
     this.tool = tool;
     this.wire.light(tool === 'wire');
     this.erase.light(tool === 'erase');
   }
 
-  /** holding: 소자를 들고 있으면 안내 대신 그 소자가 보인다 */
-  update(ink: { value: number; max: number }, holding: boolean): void {
-    const hint = holding ? '' : ko.touch.hint[this.tool];
+  /** say: 안내 문구. null이면 그 자리에 든 소자가 보인다 */
+  update(
+    ink: { value: number; max: number },
+    say: Tool | 'confirm' | null,
+    orient: 'h' | 'v',
+  ): void {
+    if (orient !== this.orient) {
+      this.orient = orient;
+      this.rotate.name(ko.touch.rotate[orient]);
+    }
+    const hint = say ? ko.touch.hint[say] : '';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     const units = Math.floor(ink.value + 1e-9);
     if (units === this.units) return;

@@ -31,7 +31,8 @@
 | `erase {cell}` | 칸의 도선 지우기. 지운 칸 수 × 50% 잉크 환급 |
 | `place {part}` | 소자 놓기(지금은 샌드박스 방식. 컨베이어 제한은 M2) |
 | `remove {id}` | 회수(고정 소자는 거절) |
-| `move {id, cell}` | 배치한 소자를 빈 칸으로 옮기기(D33). 방향·온도는 그대로, 벌점 없음. 고정·소손된 소자는 거절 |
+| `move {id, cell, orient?}` | 배치한 소자를 빈 칸으로 옮기거나 제자리에서 돌리기(D33). 온도는 그대로, 벌점 없음. 고정·소손된 소자는 거절 |
+| `rotate` | 놓을 방향(`StageRules.orient`) 바꾸기. 든 소자도 함께 돌고, 빈손이어도 된다(D34) |
 | `toggle {id}` / `rheostat {id, ohms}` | 스위치, 가변저항(0~최대, 5 Ω 단위) |
 
 거절 이유: `out_of_board`, `blocked`, `occupied`, `not_adjacent`, `no_ink`, `fixed`, `not_found`, `wrong_kind`. 화면은 이것으로 "치직" 소리·흔들림을 고른다.

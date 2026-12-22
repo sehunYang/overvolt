@@ -77,6 +77,7 @@ export class FuseView {
 
 interface ItemView {
   item: BeltItem;
+  vertical: boolean;
   root: Container;
   hot: Container;
   heat: number;
@@ -100,7 +101,7 @@ export class BeltView {
   private readonly sparks = new Graphics();
   private readonly fx: { sprite: Sprite; t: number }[] = [];
   private readonly falling: { root: Container; t: number; x: number; y: number }[] = [];
-  private preview: { def: PartDef; root: Container } | null = null;
+  private preview: { vertical: boolean; root: Container } | null = null;
   private run = 0;
   private sparkT = 9;
 
@@ -185,12 +186,24 @@ export class BeltView {
     this.falling.push({ root, t: 0, x: BIN.x + BIN.w / 2, y: BIN.y + 34 });
   }
 
+  /** 소자 그림과, 막 찍혀 나와 달궈진 덧그림 */
+  private bodies(def: PartDef, vertical: boolean): { root: Container; hot: Container } {
+    const root = partSprite(this.atlas, def, vertical);
+    root.tint = 0xcccccc;
+    const hot = partSprite(this.atlas, def, vertical);
+    hot.tint = 0xff8030;
+    hot.children.forEach((c) => (c.blendMode = 'add'));
+    this.itemLayer.addChild(root, hot);
+    return { root, hot };
+  }
+
   /** running이 false면(멈춤·끝남) 벨트는 서고 터지던 것만 마저 보인다 */
   update(dt: number, running: boolean): void {
     this.effects(dt);
     const conveyor = this.session.rules?.conveyor;
     if (!conveyor || !running) return;
     const belt = conveyor.belt;
+    const vertical = this.session.rules!.orient === 'v';
     this.run += dt;
     const live = new Set<string>();
     const moving = new Array<boolean>(SEGMENTS + 1).fill(false);
@@ -198,16 +211,13 @@ export class BeltView {
       live.add(item.id);
       let v = this.items.get(item.id);
       if (!v) {
-        const root = partSprite(this.atlas, item.def);
-        root.tint = 0xcccccc;
-        const hot = partSprite(this.atlas, item.def);
-        hot.tint = 0xff8030;
-        hot.children.forEach((c) => (c.blendMode = 'add'));
         const fuse = new FuseView(this.atlas);
-        this.itemLayer.addChild(root, hot);
         this.fuseLayer.addChild(fuse.root);
-        v = { item, root, hot, heat: 0.8, fuse, x: DIE_X };
+        v = { item, vertical, ...this.bodies(item.def, vertical), heat: 0.8, fuse, x: DIE_X };
         this.items.set(item.id, v);
+      } else if (v.vertical !== vertical) {
+        for (const c of [v.root, v.hot]) c.destroy({ children: true });
+        Object.assign(v, { vertical, ...this.bodies(item.def, vertical) });
       }
       const goal = slotX(Math.min(i, BELT_SLOTS - 1));
       if (v.x > goal) {
@@ -255,12 +265,14 @@ export class BeltView {
         const d = t - 0.5;
         die = d < 0.12 ? (d / 0.12) ** 2 * 32 : d < 0.22 ? 32 : Math.max(0, 32 - (d - 0.22) * 90);
       }
-      if (t >= 0.62 && !this.preview) {
-        this.preview = { def: conveyor.next!, root: partSprite(this.atlas, conveyor.next!) };
+      const vertical = this.session.rules!.orient === 'v';
+      if (t >= 0.62 && this.preview?.vertical !== vertical) {
+        if (this.preview) this.preview.root.destroy({ children: true });
+        else this.sparkT = 0;
+        this.preview = { vertical, root: partSprite(this.atlas, conveyor.next!, vertical) };
         this.preview.root.position.set(DIE_X, BELT_PART_Y);
         this.preview.root.tint = 0xffb070;
         this.itemLayer.addChild(this.preview.root);
-        this.sparkT = 0;
       }
     } else if (this.preview) {
       this.preview.root.destroy({ children: true });

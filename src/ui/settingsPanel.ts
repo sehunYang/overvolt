@@ -6,6 +6,8 @@ import { keyNav } from './nav';
 /** 조작반 1도트 = 2 px (시안 v3.74) */
 const K = 2;
 const ROW_Y = [99, 150, 201, 252];
+/** 오른쪽 스위치 다섯 줄 */
+const SWITCH_Y = [94, 134, 174, 214, 254];
 
 const at = (x: number, y: number, w?: number, h?: number): Partial<CSSStyleDeclaration> => ({
   left: px(x * K),
@@ -60,7 +62,7 @@ function volume(key: 'music' | 'sfx', name: string, y: number): HTMLElement[] {
 }
 
 function toggle(
-  key: 'reduceMotion' | 'arrows' | 'bands' | 'softDark',
+  key: 'confirm' | 'reduceMotion' | 'arrows' | 'bands' | 'softDark',
   text: { name: string; hint: string },
   y: number,
 ): HTMLElement {
@@ -118,10 +120,8 @@ export function settingsPanel(onClose: () => void): HTMLElement {
       put(sheen, 92, 20),
       Object.assign(metal('set-title', t.title, 'charged')),
       el('i', { class: 'set-line tall', style: at(258, 82, 1, 188) }),
-      ...[125, 176, 227].flatMap((y) => [
-        el('i', { class: 'set-line', style: at(42, y, 206, 1) }),
-        el('i', { class: 'set-line', style: at(270, y, 190, 1) }),
-      ]),
+      ...[125, 176, 227].map((y) => el('i', { class: 'set-line', style: at(42, y, 206, 1) })),
+      ...[114, 154, 194, 234].map((y) => el('i', { class: 'set-line', style: at(270, y, 190, 1) })),
       label(t.language, 44, y0),
       put(korean, 104, y0 - 17),
       el(
@@ -135,10 +135,9 @@ export function settingsPanel(onClose: () => void): HTMLElement {
       ...volume('music', t.music, y1),
       ...volume('sfx', t.sfx, y2),
       el('div', { class: 'set-back', style: at(80, y3 - 18) }, back),
-      toggle('reduceMotion', t.reduceMotion, y0),
-      toggle('arrows', t.arrows, y1),
-      toggle('bands', t.bands, y2),
-      toggle('softDark', t.softDark, y3),
+      ...(['confirm', 'reduceMotion', 'arrows', 'bands', 'softDark'] as const).map((key, i) =>
+        toggle(key, t[key], SWITCH_Y[i]!),
+      ),
     ),
   );
   keyNav(root, close, true);
