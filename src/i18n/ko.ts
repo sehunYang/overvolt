@@ -3,6 +3,42 @@
  * 화면을 만들면서 그 화면의 문구를 옮긴다.
  */
 export const ko = {
+  menu: { start: '시작', arcade: '아케이드 · 준비 중', settings: '설정' },
+  back: '뒤로',
+  soon: '준비 중',
+  select: {
+    chapter: (n: number) => `챕터 ${n}`,
+    chapterNames: ['직류 기초'],
+    keys: '← → 고르기 · Enter 시작 · Esc 뒤로',
+    locked: '잠김',
+  },
+  /** 개념 카드 아래의 조작 안내. 새 조작이 나오는 스테이지에만 둔다. */
+  how: {
+    '1-1': ['판 위를 끌면 도선이 그려집니다.', '오른쪽 버튼으로 끌면 지워집니다.'],
+    '1-2': ['벨트의 부품을 눌러 집고, 놓을 칸을 누르세요.', '놓은 스위치를 누르면 여닫습니다.'],
+    '1-3': [
+      '부품을 든 채 오른쪽 버튼이나 R을 누르면 돌아갑니다.',
+      '쓰지 않을 부품은 퓨즈가 다 타기 전에 왼쪽 통에 버리세요.',
+    ],
+  } as Record<string, string[] | undefined>,
+  settings: {
+    title: '설정',
+    language: '언어',
+    music: '배경음',
+    sfx: '효과음',
+    reduceMotion: { name: '모션 줄이기', hint: '화면 흔들림을 끔' },
+    arrows: { name: '전류 방향 화살표', hint: '도선에 전류 방향을 표시' },
+    bands: { name: '색 띠 모드', hint: '저항값 숫자를 숨김' },
+    softDark: { name: '정전 완화', hint: '정전 때 조금 밝게' },
+  },
+  debrief: {
+    title: '해설',
+    example: '예시 회로',
+    tap: '화면을 누르면 다음 단계',
+    work: '계산',
+    restart: '처음부터',
+    next: '다음 스테이지',
+  },
   goal: {
     title: '목표',
     /** who: 전구 이름표나 개수("A", "2개"). 하나뿐이면 비운다. */

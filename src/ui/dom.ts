@@ -60,6 +60,23 @@ export function playStrip(e: HTMLElement, name: string, o: StripOptions): Animat
   );
 }
 
+/** 움직이지 않는 그림 한 장 */
+export function pic(name: string, w: number, h: number, scale: number, cls = ''): HTMLDivElement {
+  return el('div', {
+    class: `pic ${cls}`,
+    style: {
+      width: px(w * scale),
+      height: px(h * scale),
+      backgroundImage: art(name),
+      backgroundSize: '100% 100%',
+    },
+  });
+}
+
+/** 금속 글자 */
+export const metal = (cls: string, text: string, tone: 'metal' | 'charged' = 'metal') =>
+  el('div', { class: `${cls} ${tone}` }, el('span', { text }));
+
 /** 쇠판 버튼. onClick이 없으면 아직 만들지 않은 화면이라 눌리지 않는다. */
 export function button(label: string, onClick: (() => void) | null, primary = false) {
   const b = el('button', { class: `btn${primary ? ' primary' : ''}` }, el('span', { text: label }));

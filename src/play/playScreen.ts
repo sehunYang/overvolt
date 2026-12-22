@@ -17,7 +17,9 @@ import { BELT_PART_Y, BOARD_CX, BOARD_CY, WORLD_H, WORLD_W } from '../render/lay
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { activeGroups, complexity, type StructureGrade } from '../sim';
-import { bulbName, niceRange, partLabel } from '../ui/format';
+import { settings } from '../app/settings';
+import { niceRange, partLabel } from '../ui/format';
+import { boardLabel, valueOf } from '../ui/labels';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
 import { clearBanner, clearResult, overResult, PauseMenu, type FailCause } from '../ui/overlays';
 
@@ -71,7 +73,14 @@ export class PlayScreen {
     private readonly atlas: Atlas,
     private readonly canvas: HTMLCanvasElement,
     private readonly ui: HTMLElement,
-    private readonly on: { restart: () => void; next: (() => void) | null },
+    private readonly on: {
+      restart: () => void;
+      next: (() => void) | null;
+      stages: () => void;
+      settings: () => void;
+      debrief: (played: GameSession) => void;
+      cleared: (stars: number, score: number) => void;
+    },
   ) {
     this.session = new GameSession(stage, { seed: 1 });
     stage.fixed.forEach((f, i) => this.defs.set(f.id ?? `F${i}`, f));
@@ -122,6 +131,10 @@ export class PlayScreen {
 
   /** 천장 조명이 두세 번 깜빡인 뒤 꺼지거나 들어온다(spec 2.3b) */
   private async flicker(on: boolean): Promise<boolean> {
+    if (settings.reduceMotion) {
+      this.setPower(on);
+      return true;
+    }
     if (!(await this.wait(on ? 100 : 700))) return false;
     for (const ms of [70, 130, 60, 260, 90]) {
       this.setPower(!this.power);
@@ -138,7 +151,7 @@ export class PlayScreen {
     const near = this.board.bulbs.some(
       (b) => Math.hypot(x - b.x, y - b.y) < 100 * Math.sqrt(b.level),
     );
-    return near ? 0.9 : 0.16;
+    return near ? 0.9 : settings.softDark ? 0.35 : 0.16;
   }
 
   /** 눈금 끝: 그 계측기를 쓰는 목표의 값에 맞춘다. */
@@ -341,6 +354,8 @@ export class PlayScreen {
     this.pause = new PauseMenu({
       resume: () => (this.pause = null),
       restart: () => this.on.restart(),
+      settings: () => this.on.settings(),
+      stages: () => this.on.stages(),
     });
     this.ui.append(this.pause.root);
   }
@@ -359,6 +374,7 @@ export class PlayScreen {
       }
     }
     const visualDt = this.pause ? 0 : dt;
+    this.board.arrows = settings.arrows;
     this.board.update(visualDt);
     this.belt.update(visualDt, live && !s.finished);
     this.panels.update(s.rules?.gauge ?? 0, visualDt);
@@ -375,7 +391,12 @@ export class PlayScreen {
     this.hud.update();
     this.updateFx(dt);
     this.pipeline.setBulbs(this.board.bulbs);
-    this.pipeline.setDark(this.power ? 0 : 1, this.pointer.x, this.pointer.y);
+    this.pipeline.setDark(
+      this.power ? 0 : 1,
+      this.pointer.x,
+      this.pointer.y,
+      settings.softDark ? 0.42 : 0.24,
+    );
     this.pipeline.render();
   }
 
@@ -421,6 +442,7 @@ export class PlayScreen {
         break;
       }
       case 'clear':
+        this.on.cleared(ev.result.stars, ev.result.score.total);
         void this.finishClear();
         break;
       case 'over':
@@ -490,8 +512,6 @@ export class PlayScreen {
       if (!def) continue;
       const c = this.board.center(spec.x, spec.y);
       const vertical = spec.orient === 'v';
-      const letter = spec.kind === 'bulb' ? bulbName(spec.id) : '';
-      const name = letter ? `${letter} · ${partLabel(def)}` : partLabel(def);
       if (spec.kind === 'rheostat') {
         this.hud.rheostatTag(
           spec.id,
@@ -503,9 +523,10 @@ export class PlayScreen {
         this.hud.tag(spec.id, spec.id, c.x, c.y + 38);
       } else if (def.type === 'unknown') {
         this.hud.tag(spec.id, partLabel(def), c.x, c.y, 'bare');
-      } else if (!vertical) this.hud.tag(spec.id, name, c.x, c.y + 38);
-      // 세로 소자는 옆에 단다. 유리가 오른쪽인 전구만 왼쪽
-      else this.hud.tag(spec.id, name, c.x + (spec.kind === 'bulb' ? -36 : 36), c.y);
+      } else {
+        const l = boardLabel(spec, def, c);
+        this.hud.tag(spec.id, l.text, l.x, l.y);
+      }
     }
     for (const [id, [cx, cy]] of this.session.board.terminals) {
       const c = this.board.center(cx, cy);
@@ -513,11 +534,11 @@ export class PlayScreen {
     }
     for (const item of this.session.rules?.conveyor.belt ?? []) {
       const x = this.belt.positionOf(item.id);
-      if (x !== null) this.hud.partTag(item.id, item.def, x, BELT_PART_Y + 30);
+      if (x !== null) this.hud.tag(item.id, valueOf(item.def), x, BELT_PART_Y + 30);
     }
     const h = this.held;
     if (h && this.pointer.inside)
-      this.hud.partTag(h.item.id, h.item.def, this.pointer.x, this.pointer.y + 40);
+      this.hud.tag(h.item.id, valueOf(h.item.def), this.pointer.x, this.pointer.y + 40);
   }
 
   // ── 끝 ────────────────────────────────────────────────
@@ -532,7 +553,7 @@ export class PlayScreen {
         this.bigFx.splice(i, 1);
       } else showStrip(f.sprite, f.strip, n);
     }
-    this.shake = Math.max(0, this.shake - dt);
+    this.shake = settings.reduceMotion ? 0 : Math.max(0, this.shake - dt);
     const a = this.shake > 0 ? Math.ceil(this.shake * 10) : 0;
     const flip = Math.floor(this.shake * 30) % 2 ? 1 : -1;
     this.world.position.set(a * flip, -a * flip * 0.5);
@@ -569,7 +590,12 @@ export class PlayScreen {
     banner.remove();
     if (!this.power) void this.flicker(true);
     this.ui.append(
-      clearResult(this.session, { again: () => this.on.restart(), next: this.on.next }),
+      clearResult(this.session, {
+        again: () => this.on.restart(),
+        debrief: () => this.on.debrief(this.session),
+        stages: () => this.on.stages(),
+        next: this.on.next,
+      }),
     );
   }
 
@@ -584,7 +610,10 @@ export class PlayScreen {
     if (!(await this.wait(900))) return;
     const worst = [...this.damage].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fuse';
     this.ui.append(
-      overResult(this.session, this.counts, worst, { again: () => this.on.restart() }),
+      overResult(this.session, this.counts, worst, {
+        again: () => this.on.restart(),
+        stages: () => this.on.stages(),
+      }),
     );
   }
 }

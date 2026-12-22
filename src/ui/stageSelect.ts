@@ -1,0 +1,141 @@
+import { isOpen, type Best } from '../app/progress';
+import { ko } from '../i18n/ko';
+import { button, el, metal, pic, playStrip, px, strip } from './dom';
+import { dimBackdrop } from './menu';
+import { keyNav } from './nav';
+
+const K = 1.5;
+const W = 176;
+const H = 115;
+const GAP = 44;
+const X0 = 112;
+const ROWS = [196, 430];
+/** 판 옆 도선 줄(이름 칸 가운데) */
+const WIRE_Y = 66;
+const COLS = 5;
+
+/** 뱀처럼 이어진 자리: 윗줄은 왼쪽부터, 아랫줄은 오른쪽부터 */
+function place(i: number): [number, number] {
+  const row = Math.floor(i / COLS);
+  const c = i % COLS;
+  return [X0 + (row % 2 ? COLS - 1 - c : c) * (W + GAP), ROWS[row]!];
+}
+
+function wire(x0: number, y0: number, x1: number, y1: number, lit: boolean): HTMLElement {
+  const flat = y0 === y1;
+  const left = Math.min(x0, x1);
+  const top = Math.min(y0, y1);
+  const back = x1 < x0;
+  return el('div', {
+    class: `link ${flat ? 'flat' : 'tall'}${lit ? ' lit' : ''}${back ? ' back' : ''}`,
+    style: {
+      left: px((flat ? left : left - 2) * K),
+      top: px((flat ? top - 2 : top) * K),
+      width: px((flat ? Math.abs(x1 - x0) : 5) * K),
+      height: px((flat ? 5 : Math.abs(y1 - y0)) * K),
+    },
+  });
+}
+
+/** 스테이지 선택. fresh = 방금 새로 열린 스테이지 */
+export function stageSelect(
+  ids: readonly string[],
+  best: ReadonlyMap<string, Best>,
+  opt: { all: boolean; focus: string | null; fresh: string | null },
+  on: { pick: (id: string) => void; back: () => void },
+): HTMLElement {
+  const t = ko.select;
+  const open = (id: string) => opt.all || isOpen(ids, id, best);
+  const root = el('div', { class: 'page select' }, dimBackdrop());
+  ids.slice(1).forEach((id, i) => {
+    const [ax, ay] = place(i);
+    const [bx, by] = place(i + 1);
+    const lit = open(id);
+    if (ay === by) {
+      const fwd = bx > ax;
+      root.append(
+        wire(fwd ? ax + W - 4 : ax + 4, ay + WIRE_Y, fwd ? bx + 4 : bx + W - 4, ay + WIRE_Y, lit),
+      );
+    } else {
+      const x = ax + W + 22;
+      root.append(
+        wire(ax + W - 4, ay + WIRE_Y, x + 3, ay + WIRE_Y, lit),
+        wire(x, ay + WIRE_Y - 2, x, by + WIRE_Y + 3, lit),
+        wire(x + 3, by + WIRE_Y, bx + W - 4, by + WIRE_Y, lit),
+      );
+    }
+  });
+  const plates = ids.map((id, i) => {
+    const [x, y] = place(i);
+    const boss = id.endsWith('B');
+    const can = open(id);
+    const stars = best.get(id)?.stars ?? 0;
+    const face = pic('plate_states', W, H, K, 'face');
+    face.style.backgroundSize = `${W * 6 * K}px ${H * K}px`;
+    const frame = boss && stars === 0 ? 5 : can ? 1 + stars : 0;
+    face.style.backgroundPosition = `${-frame * W * K}px 0`;
+    const glow = strip('plate_select', { w: W, h: H, n: 8, fps: 6.7, scale: K, loop: true });
+    glow.classList.add('glow');
+    // 고름 움직임은 빈 판 그림이라, 별(아직 못 깬 보스는 경고 띠)을 그 위에 다시 얹는다.
+    const keep = face.cloneNode() as HTMLElement;
+    const [top, bottom] = stars > 0 ? [82, 8] : boss ? [31, 34] : [H, 0];
+    keep.style.clipPath = `inset(${top * K}px ${8 * K}px ${bottom * K}px)`;
+    const b = el('button', { class: 'plate' }, face, glow, keep);
+    b.type = 'button';
+    b.setAttribute('aria-label', can ? id : `${id} ${t.locked}`);
+    Object.assign(b.style, {
+      left: px(x * K),
+      top: px(y * K),
+      width: px(W * K),
+      height: px(H * K),
+    });
+    if (can) {
+      b.append(metal('no', id));
+      b.addEventListener('click', () => on.pick(id));
+      b.addEventListener('pointerenter', () => b.focus());
+    } else {
+      b.disabled = true;
+      if (boss) {
+        face.classList.add('dim');
+        b.append(pic('padlock', 49, 64, K, 'lock'));
+      }
+    }
+    if (id === opt.fresh) {
+      const o = { w: W, h: 129, n: 14, fps: 10, scale: K, delay: 350 };
+      const fx = strip('plate_unlock', o);
+      fx.classList.add('unlock');
+      b.classList.add('opening');
+      b.append(fx);
+      void playStrip(fx, 'plate_unlock', o)
+        .finished.then(() => {
+          fx.remove();
+          b.classList.remove('opening');
+        })
+        .catch(() => undefined);
+    }
+    return b;
+  });
+  const total = ids.reduce((n, id) => n + (best.get(id)?.stars ?? 0), 0);
+  root.append(
+    ...plates,
+    el(
+      'header',
+      { class: 'select-head' },
+      metal('chapter', t.chapter(1)),
+      el('p', { text: t.chapterNames[0]! }),
+    ),
+    el(
+      'div',
+      { class: 'select-stars' },
+      pic('star_on', 148, 145, 0.38),
+      metal('', `${total} / ${ids.length * 3}`, 'charged'),
+    ),
+    el('p', { class: 'select-keys', text: t.keys }),
+    el('div', { class: 'select-back' }, button(ko.back, on.back)),
+  );
+  keyNav(root, on.back);
+  const last = [...ids].reverse().find((id) => open(id));
+  const want = opt.fresh ?? opt.focus ?? last ?? ids[0]!;
+  queueMicrotask(() => plates[ids.indexOf(want)]?.focus());
+  return root;
+}

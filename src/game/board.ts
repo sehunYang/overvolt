@@ -56,6 +56,18 @@ export class BoardState {
     readonly height: number,
   ) {}
 
+  /** 같은 판을 하나 더. 해설에서 플레이어의 회로를 건드려 보일 때 쓴다. */
+  clone(): BoardState {
+    const b = new BoardState(this.width, this.height);
+    for (const k of this.blocked) b.blocked.add(k);
+    for (const [k, s] of this.wires) b.wires.set(k, new Set(s));
+    for (const [id, p] of this.parts) b.parts.set(id, { spec: { ...p.spec }, fixed: p.fixed });
+    for (const [k, id] of this.partAt) b.partAt.set(k, id);
+    for (const k of this.fixedWires) b.fixedWires.add(k);
+    for (const [id, c] of this.terminals) b.terminals.set(id, c);
+    return b;
+  }
+
   key(x: number, y: number): number {
     return y * this.width + x;
   }

@@ -20,8 +20,17 @@
 | `render/beltView.ts` | 벨트 5구간, 퓨즈, 찍는 기계, 버리기 통 |
 | `render/panels.ts` | 왼쪽 계기 바늘, 과부하 게이지, 전등, 커서와 잉크 통 |
 | `ui/` | DOM 도우미, 플레이 글자, 결과·실패·멈춤 |
-| `i18n/ko.ts` | 화면 문구(확정 문구 문서에서 옮김) |
+| `app/app.ts` | 화면 오가기: 메뉴 → 선택 → 개념 카드 → 플레이 → 결과 → 해설 → 다음 |
+| `app/settings.ts`, `app/progress.ts` | 설정·별·최고점(localStorage). 설정은 화면이 매 프레임 읽어 바로 적용 |
+| `ui/menu.ts`, `stageSelect.ts`, `conceptCard.ts`, `settingsPanel.ts` | 앞 화면들(DOM, `ui/screens.css`) |
+| `ui/nav.ts` | 화살표·Esc로 버튼 옮겨 다니기 |
+| `i18n/ko.ts`, `i18n/stages.ts` | 화면 문구, 스테이지별 개념 카드·해설(확정 문구 문서에서 옮김) |
 | `play/playScreen.ts` | 한 판: 틱 진행, 입력 → 명령, 이벤트 → 연출 |
+| `play/debriefScreen.ts`, `lab.ts` | 해설: 끝난 회로를 베껴 규칙 없이 돌리며 단계별로 끊고 여닫아 보인다 |
+| `play/examples.ts` | 스테이지별 모범 회로(해설 예시, 자동 테스트) |
+
+## 해설이 보여 주는 회로
+해설 문구의 숫자는 예시 회로의 값이다. 플레이어의 회로가 예시와 같으면(소자와 전류가 같으면) 플레이어의 회로를, 다르게 풀었으면 예시 회로를 "예시 회로"라고 적고 보인다. 측정 단자만 있는 1-7 ~ 1-9는 화면 밖에 6 V 전지를 이어 A → B로 구슬을 흘린다.
 
 ## 그림 묶음
 `python3 tools/art/pack_game.py`가 `assets/px`와 `.art-work/anim`(저장소에 없음, `tools/art/events*.py`로 만듦)에서 `public/art`를 만든다. 그림을 고치면 다시 돌리고 `public/art`를 함께 커밋한다. 소자의 기준점(단자 줄)은 그림에서 자동으로 잰다.

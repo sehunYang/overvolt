@@ -32,7 +32,7 @@ uniform sampler2D uTexture;
 uniform vec4 uBoard;                 // x, y, w, h (판 테두리까지)
 uniform vec2 uLamp;                  // 천장 조명 x, 세기 0..1
 uniform vec4 uBulbs[${MAX_BULBS}];   // x, y, 밝기
-uniform vec3 uDark;                  // 손전등 x, y, 정전 0..1
+uniform vec4 uDark;                  // 손전등 x, y, 정전 0..1, 기본 어둠의 밝기
 const vec2 SIZE = vec2(${WORLD_W}.0, ${WORLD_H}.0);
 
 float bayer(vec2 p) {
@@ -67,7 +67,7 @@ void main() {
     bool warm = c.r > 0.784 && c.g > 0.667 && c.b < 0.784;
     bool white = c.r > 0.902 && c.g > 0.902;
     if ((warm || white) && uDark.z < 0.5) k = max(k, 1.0);
-    k = max(k, seen);
+    k = max(max(k, uDark.w * uDark.z), seen);
     rgb = c.rgb * k + vec3(1.0, 0.84, 0.47) * glow * 0.55 * (c.rgb + vec3(0.15, 0.15, 0.1));
     float bottom = uBoard.y + uBoard.w - 20.0;
     if (p.y >= ${LAMP_Y}.0 && p.y < bottom) {
@@ -83,7 +83,7 @@ void main() {
     // 과부하 게이지는 스스로 빛나는 계기라 정전에도 읽힌다
     bool meter = p.y < 92.0 && p.x > 200.0 && p.x < 545.0;
     // 화면 바탕색보다 어두워지지는 않는다(빈 곳에 손전등 테두리가 비치지 않게)
-    rgb = max(rgb * max(mix(1.0, meter ? 0.7 : 0.24, uDark.z), seen), min(rgb, vec3(0.055)));
+    rgb = max(rgb * max(mix(1.0, meter ? 0.7 : uDark.w, uDark.z), seen), min(rgb, vec3(0.055)));
   }
   finalColor = vec4(min(rgb, vec3(1.0)), 1.0);
 }`;
@@ -155,7 +155,7 @@ export class Pipeline {
       uSize: { value: full(), type: 'vec2<f32>' },
       uBoard: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLamp: { value: new Float32Array([WORLD_W / 2, 1]), type: 'vec2<f32>' },
-      uDark: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uDark: { value: new Float32Array(4), type: 'vec4<f32>' },
       uBulbs: { value: new Float32Array(MAX_BULBS * 4), type: 'vec4<f32>', size: MAX_BULBS },
     });
     this.screenMesh = quad(upscaleFragment, this.lit, {
@@ -198,8 +198,8 @@ export class Pipeline {
   }
 
   /** 정전 0..1과 손전등 자리 */
-  setDark(level: number, x: number, y: number): void {
-    this.light.uDark.set([x, y, level]);
+  setDark(level: number, x = 0, y = 0, floor = 0.24): void {
+    this.light.uDark.set([x, y, level, floor]);
   }
 
   setBulbs(bulbs: readonly BulbLight[]): void {

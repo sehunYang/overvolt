@@ -56,7 +56,7 @@ add('gauge', [small(PX + 'c/gauge_meter.png')], 0, 0); add('overvolt', [small(PX
 add('panel', [small(PX + 'c/ui_panel.png')], 0, 0); add('screen', [small(PX + 'c/ui_screen.png')], 0, 0)
 add('ink_draw', anim('ink_draw', 35)); add('ink_empty', anim('ink_empty', 35))
 for n, (x, y) in dict(point=(6, 2), iron=(4, 25), erase=(2, 21), grab=(13, 25), lamp=(9, 8)).items(): add('cur_' + n, [small(PX + f'c/cur_{n}.png')], x, y)
-add('cur_iron_hot', anim('cur_iron_hot', 28), 4, 25); add('cur_erase_rub', anim('cur_erase_rub', 28), 2, 21)
+add('charge_bead', anim('charge_bead', 13)); add('cur_iron_hot', anim('cur_iron_hot', 28), 4, 25); add('cur_erase_rub', anim('cur_erase_rub', 28), 2, 21)
 add('cur_grab_close', anim('cur_grab_close', 28), 13, 25)
 
 # colour bands: the ceramic skirt under the resistor body, painted per value (real 4-band code)
@@ -102,4 +102,14 @@ for n in ('ui_panel', 'btn_menu', 'btn_menu_on', 'btn_menu_down', 'star_off', 's
 for n in ('star_earn', 'banner_drop', 'banner_hot', 'pause_in', 'pause_idle', 'pause_out', 'goal_done_current') + tuple(
         f'goal_{s}_{k}' for s in ('idle', 'hold') for k in ('lit', 'current', 'voltage', 'resistance', 'galvo', 'answer', 'waveform')):
     small(AN + n + '.png').save(OUT + f'ui/{n}.png', optimize=True)
+# front screens: menu, stage select, concept cards, explanation tags, settings
+def ui(n, im, colors=0):
+    if colors: im = im.quantize(colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(OUT + f'ui/{n}.png', optimize=True)
+ui('menu_loop', Image.open(AN + 'menu_loop.png').convert('RGBA'), 96)
+for n in ('logo_idle', 'btn_select', 'plate_states', 'plate_select', 'plate_unlock', 'note_pop', 'note_idle', 'set_panel_idle', 'set_key_glow',
+          'set_fader_lit', 'set_fader_cap_hold', 'set_toggle_turn_on', 'set_toggle_turn_off', 'set_toggle_glow'): ui(n, small(AN + n + '.png'), 128 if n == 'logo_idle' else 0)
+for n in ('bg_menu', 'padlock', 'set_panel', 'set_key', 'set_fader', 'set_fader_cap', 'set_toggle'): ui(n, small(PX + f'c/{n}.png'))
+for n in sorted(os.listdir(PX + 'b')):
+    if n.startswith('concept_'): ui(n[:-4], small(PX + 'b/' + n))
 print('atlas', atlas.size, 'sprites', len(S), 'anchors', {n: (a, b) for n, (_, a, b) in S.items() if n in ('res', 'res_l1', 'v_res_l1', 'bulb_dark', 'bulb_l1', 'v_batt_down', 'batt_short', 'switch_arc_1', 'switch_open', 'meter')})

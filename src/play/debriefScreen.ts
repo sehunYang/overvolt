@@ -1,0 +1,316 @@
+import type { GameSession, PartDef, StageDef } from '../game';
+import { Container } from 'pixi.js';
+import { settings } from '../app/settings';
+import { ko } from '../i18n/ko';
+import { stageText } from '../i18n/stages';
+import type { Atlas } from '../render/atlas';
+import { BoardView } from '../render/boardView';
+import { DEBRIEF_CX } from '../render/layout';
+import type { Pipeline } from '../render/pipeline';
+import { Bulb, type PartSpec } from '../sim';
+import { button, dom, el, metal, playStrip, px, strip } from '../ui/dom';
+import { ohms } from '../ui/format';
+import { boardLabel } from '../ui/labels';
+import { keyNav } from '../ui/nav';
+import { exampleBoard } from './examples';
+import { Lab } from './lab';
+
+type Kind = PartSpec['kind'];
+/** I 전류, V 전압, P 밝기, R 저항, T 두 단자 사이 합성저항 */
+type Show = 'I' | 'V' | 'P' | 'R' | 'T';
+interface Step {
+  show: [Show, ...Kind[]][];
+  /** 회로를 건드려 보이기: 도선 끊기, 스위치 열기, 스위치를 되풀이해 여닫기 */
+  act?: 'cut' | 'open' | 'blink';
+}
+
+const STEPS: Record<string, [Step, Step, Step]> = {
+  '1-1': [
+    { show: [['I', 'bulb']] },
+    { show: [['I', 'bulb', 'battery']] },
+    { show: [['I', 'bulb']], act: 'cut' },
+  ],
+  '1-2': [
+    { show: [['I', 'bulb']] },
+    { show: [['I', 'bulb']], act: 'open' },
+    { show: [], act: 'blink' },
+  ],
+  '1-3': [{ show: [['I', 'bulb']] }, { show: [['V', 'bulb']] }, { show: [['P', 'bulb']] }],
+  '1-4': [
+    { show: [['V', 'bulb']] },
+    { show: [['I', 'bulb', 'battery']] },
+    { show: [['P', 'bulb']] },
+  ],
+  '1-5': [
+    { show: [['R', 'resistor']] },
+    { show: [['I', 'ammeter']] },
+    { show: [['R', 'resistor']] },
+  ],
+  '1-6': [
+    { show: [['V', 'battery']] },
+    { show: [['R', 'resistor']] },
+    { show: [['V', 'resistor', 'bulb']] },
+  ],
+  '1-7': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
+  '1-8': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
+  '1-9': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
+  '1-B': [
+    { show: [['R', 'bulb']] },
+    { show: [['P', 'bulb']] },
+    { show: [['I', 'bulb', 'battery']] },
+  ],
+};
+
+/** 스위치를 되풀이해 여닫는 간격 s */
+const BLINK = 1.3;
+const NOTE = { w: 72, h: 68, scale: 1.5 };
+
+/** **굵은 값**을 노란 숫자로 */
+function rich(text: string): Node[] {
+  return text
+    .split('**')
+    .map((t, i) => (i % 2 ? el('b', { text: t }) : document.createTextNode(t)));
+}
+
+/** 클리어 뒤 해설(spec 3.7). 플레이어의 회로에 계산값을 단계별로 겹친다. */
+export class DebriefScreen {
+  private readonly lab: Lab;
+  private readonly world = new Container();
+  private readonly glow = new Container();
+  private readonly board: BoardView;
+  private readonly defs = new Map<string, PartDef>();
+  private readonly root: HTMLElement;
+  private readonly stepNo = el('p', { class: 'step-no' });
+  private readonly text = el('p', { class: 'step-text' });
+  private readonly lamps: HTMLElement[];
+  private readonly eqs: HTMLElement[];
+  private readonly notes = el('div');
+  private readonly plates = el('div');
+  private step = 0;
+  private t = 0;
+  private liveNotes: { box: HTMLElement; value: () => string }[] = [];
+
+  constructor(
+    private readonly stage: StageDef,
+    played: GameSession | null,
+    pipeline: Pipeline,
+    atlas: Atlas,
+    ui: HTMLElement,
+    on: { next: (() => void) | null; stages: () => void },
+  ) {
+    const t = ko.debrief;
+    const copy = stageText[stage.id]!;
+    // 문구는 예시 회로의 값으로 쓰여 있다. 플레이어가 다르게 풀었으면 예시 회로로 설명한다.
+    const example = new Lab(exampleBoard(stage));
+    const mine = played ? new Lab(played.board) : null;
+    const same = !!mine && mine.signature() === example.signature();
+    this.lab = same ? mine : example;
+    stage.fixed.forEach((f, i) => this.defs.set(f.id ?? `F${i}`, f));
+
+    this.board = new BoardView(atlas, this.lab, () => 1, { centerX: DEBRIEF_CX, charge: true });
+    this.world.addChild(this.board.root);
+    this.glow.addChild(this.board.glow);
+    pipeline.world.addChild(this.world);
+    pipeline.glow.addChild(this.glow);
+    pipeline.setBoard(this.board.rect, 20);
+    pipeline.setLamp(1);
+    pipeline.setDark(0);
+
+    this.lamps = copy.steps.map((s, i) => {
+      const b = el(
+        'button',
+        { class: 'step-lamp' },
+        el('i', { text: String(i + 1) }),
+        el('span', { text: s.lamp }),
+      );
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.go(i);
+      });
+      return b;
+    });
+    this.eqs = copy.steps.map((s) => el('p', { class: 'eq', text: s.eq }));
+    const next = button(on.next ? t.next : ko.pause.stages, on.next ?? on.stages, true);
+    const again = button(t.restart, () => this.go(0));
+    const { rect } = this.board;
+    const buttons = el('div', { class: 'debrief-buttons' }, again, next);
+    buttons.addEventListener('click', (e) => e.stopPropagation());
+    this.root = el(
+      'div',
+      { class: 'page debrief' },
+      this.plates,
+      this.notes,
+      el(
+        'header',
+        { class: 'debrief-head' },
+        metal('debrief-title', t.title),
+        el('span', { text: ko.result.stage(stage.id) }),
+      ),
+      metal('debrief-formula', copy.formula, 'charged'),
+      same
+        ? null
+        : el('p', {
+            class: 'debrief-example',
+            text: t.example,
+            style: { left: dom(rect.x + rect.w), top: dom(rect.y - 42) },
+          }),
+      el(
+        'section',
+        { class: 'panel debrief-note' },
+        this.stepNo,
+        this.text,
+        el('p', { class: 'debrief-tap next', text: t.tap }),
+      ),
+      el(
+        'section',
+        { class: 'panel debrief-work' },
+        el('p', { class: 'debrief-tap', text: t.work }),
+        ...this.eqs,
+      ),
+      el('div', { class: 'step-lamps' }, ...this.lamps),
+      buttons,
+    );
+    this.root.addEventListener('click', () => this.go(Math.min(2, this.step + 1)));
+    ui.append(this.root);
+    keyNav(this.root, on.stages);
+    queueMicrotask(() => next.focus());
+    this.labels();
+    this.go(0);
+  }
+
+  destroy(): void {
+    this.root.remove();
+    this.world.destroy({ children: true });
+    this.glow.destroy({ children: true });
+  }
+
+  frame(ms: number): void {
+    const dt = Math.min(0.1, ms / 1000);
+    this.t += dt;
+    if (STEPS[this.stage.id]![this.step]!.act === 'blink' && this.t > BLINK) {
+      this.t -= BLINK;
+      this.lab.toggleSwitches();
+    }
+    this.lab.advance(dt);
+    this.board.arrows = settings.arrows;
+    this.board.update(dt);
+    for (const n of this.liveNotes) {
+      const v = n.value();
+      if (n.box.textContent !== v) n.box.textContent = v;
+    }
+  }
+
+  get bulbs() {
+    return this.board.bulbs;
+  }
+
+  private go(i: number): void {
+    this.step = i;
+    this.t = 0;
+    const copy = stageText[this.stage.id]!.steps[i]!;
+    const step = STEPS[this.stage.id]![i]!;
+    this.lab.reset();
+    this.lab.advance(0.01);
+    if (step.act === 'cut') this.lab.cut();
+    else if (step.act === 'open') this.lab.toggleSwitches();
+    this.stepNo.textContent = `${i + 1} / 3`;
+    this.text.replaceChildren(...rich(copy.text));
+    this.lamps.forEach((l, k) => l.classList.toggle('on', k === i));
+    this.eqs.forEach((e, k) => {
+      e.classList.toggle('on', k === i);
+      e.classList.toggle('past', k < i);
+    });
+    this.root.classList.toggle('last', i === 2);
+    this.tag(step);
+  }
+
+  /** 소자 위에 값 이름표를 차례로 꽂는다 */
+  private tag(step: Step): void {
+    this.liveNotes = [];
+    this.notes.replaceChildren();
+    let n = 0;
+    const pin = (x: number, y: number, value: () => string) => {
+      const o = { ...NOTE, n: 8, fps: 12, delay: 200 + n * 220 };
+      const art = strip('note_pop', o);
+      const box = el('span', { class: 'note-value', text: value() });
+      box.style.animationDelay = `${o.delay + 300}ms`;
+      const note = el(
+        'div',
+        { class: 'note', style: { left: px(x * 1.5 - 54), top: px(y * 1.5 - 99) } },
+        art,
+        box,
+      );
+      void playStrip(art, 'note_pop', o)
+        .finished.then(() => playStrip(art, 'note_idle', { ...NOTE, n: 12, fps: 10, loop: true }))
+        .catch(() => undefined);
+      this.notes.append(note);
+      this.liveNotes.push({ box, value });
+      n++;
+    };
+    for (const [show, ...kinds] of step.show) {
+      if (show === 'T') {
+        const [, b] = [...this.lab.board.terminals.values()];
+        const c = this.board.center(b![0], b![1]);
+        const total = this.lab.total;
+        pin(c.x, c.y - 14, () => ohmText(total));
+        continue;
+      }
+      const parts = this.lab.board.partList
+        .map((p) => p.spec)
+        .filter((s) => kinds.includes(s.kind))
+        .filter((s) => Math.abs(this.lab.circuit.get(s.id)?.current ?? 0) > 1e-3)
+        .sort((p, q) => p.x - q.x || p.y - q.y);
+      for (const spec of parts) {
+        const c = this.board.center(spec.x, spec.y);
+        pin(c.x, c.y - (spec.orient === 'v' ? 26 : 10), () => this.read(spec, show));
+      }
+    }
+  }
+
+  private read(spec: PartSpec, show: Show): string {
+    const e = this.lab.circuit.get(spec.id);
+    switch (show) {
+      case 'I':
+        return `${Math.abs(e?.current ?? 0).toFixed(2)} A`;
+      case 'V':
+        return spec.kind === 'battery'
+          ? `${spec.emf.toFixed(1)} V`
+          : `${Math.abs(e?.voltage ?? 0).toFixed(1)} V`;
+      case 'P':
+        return e instanceof Bulb ? `${Math.round(e.brightness * 100)}%` : '';
+      default:
+        return 'ohms' in spec ? ohmText(spec.ohms) : '';
+    }
+  }
+
+  private labels(): void {
+    for (const { spec } of this.lab.board.partList) {
+      const def = this.defs.get(spec.id) ?? defOf(spec);
+      if (!def) continue;
+      const l = boardLabel(spec, def, this.board.center(spec.x, spec.y));
+      if (spec.kind === 'ammeter') l.text = spec.id;
+      if (l.text) this.plates.append(plate(l.text, l.x, l.y));
+    }
+    for (const [id, [cx, cy]] of this.lab.board.terminals) {
+      const c = this.board.center(cx, cy);
+      this.plates.append(plate(id, c.x, c.y, 'bare'));
+    }
+  }
+}
+
+const ohmText = (r: number) => ohms(r).replace('Ω', ' Ω');
+
+const plate = (text: string, x: number, y: number, look = '') =>
+  el('span', {
+    class: `tag-plate still ${look}`,
+    text,
+    style: { left: dom(x), top: dom(y) },
+  });
+
+/** 놓은 소자의 값 표시표에 필요한 만큼만 되돌린다 */
+function defOf(spec: PartSpec): PartDef | null {
+  if (spec.kind === 'resistor') return { type: 'resistor', R: spec.ohms };
+  if (spec.kind === 'bulb') return { type: 'bulb', R: spec.ohms, P: spec.ratedPower };
+  return null;
+}

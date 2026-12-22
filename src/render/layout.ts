@@ -38,6 +38,9 @@ export const PRESS = { x: 1101, y: 600, dieX: 55, dieY: 31 };
 /** 새 소자가 찍히는 자리 */
 export const DIE_X = PRESS.x + PRESS.dieX + 42;
 
+/** 해설 화면의 판 가운데 x (시안 v3.70) */
+export const DEBRIEF_CX = 420;
+
 export interface BoardRect {
   x: number;
   y: number;
@@ -46,8 +49,8 @@ export interface BoardRect {
 }
 
 /** 칸 수에 맞춘 판 영역(칸만, 테두리 제외) */
-export function boardRect(cols: number, rows: number): BoardRect {
+export function boardRect(cols: number, rows: number, centerX = BOARD_CX): BoardRect {
   const w = cols * CELL;
   const h = rows * CELL;
-  return { x: BOARD_CX - w / 2, y: BOARD_CY - h / 2, w, h };
+  return { x: centerX - w / 2, y: BOARD_CY - h / 2, w, h };
 }

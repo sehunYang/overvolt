@@ -1,9 +1,9 @@
-import type { GameSession, PartDef } from '../game';
+import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
 import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS } from '../render/layout';
 import { Meter } from '../sim';
 import { dom, el, playStrip, strip } from './dom';
-import { clock, objectiveIcon, ohmsNow, objectiveText, ohms, partLabel } from './format';
+import { clock, objectiveIcon, ohmsNow, objectiveText, ohms } from './format';
 
 export interface MeterInfo {
   id: string;
@@ -119,10 +119,6 @@ export class Hud {
     t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
     t.style.opacity = String(this.lightAt(x, y));
     t.dataset.seen = '1';
-  }
-
-  partTag(id: string, def: PartDef, x: number, y: number): void {
-    this.tag(id, partLabel(def), x, y);
   }
 
   rheostatTag(id: string, r: number, x: number, y: number): void {

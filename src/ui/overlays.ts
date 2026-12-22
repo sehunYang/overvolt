@@ -1,11 +1,9 @@
 import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
-import { button, el, playStrip, px, strip } from './dom';
+import { button, el, metal, playStrip, px, strip } from './dom';
+import { keyNav } from './nav';
 
 export type FailCause = keyof typeof ko.over.hint;
-
-const metal = (cls: string, text: string, tone: 'metal' | 'charged' = 'metal') =>
-  el('div', { class: `${cls} ${tone}` }, el('span', { text }));
 
 const row = (label: string, value: string, dim = false) =>
   el(
@@ -37,7 +35,7 @@ export function clearBanner(stageId: string): HTMLElement {
 /** 스테이지 클리어 결과 */
 export function clearResult(
   s: GameSession,
-  on: { again: () => void; next: (() => void) | null },
+  on: { again: () => void; debrief: () => void; stages: () => void; next: (() => void) | null },
 ): HTMLElement {
   const t = ko.result;
   const { score, stars, clearTime } = s.rules!.result!;
@@ -53,7 +51,7 @@ export function clearResult(
     t.inTime(Math.ceil(clearTime), par.time),
     gauge > 30 ? `${t.gauge} ${t.gaugeNow(gauge)}` : t.gauge,
   ];
-  return el(
+  const root = el(
     'div',
     { class: 'overlay' },
     el(
@@ -92,25 +90,27 @@ export function clearResult(
       el(
         'div',
         { class: 'buttons' },
-        button(t.again, on.again, !on.next),
-        button(t.debrief, null),
-        button(t.next, on.next, !!on.next),
+        button(t.again, on.again),
+        button(t.debrief, on.debrief),
+        on.next ? button(t.next, on.next, true) : button(ko.pause.stages, on.stages, true),
       ),
     ),
   );
+  keyNav(root, on.stages);
+  return root;
 }
 
 export function overResult(
   s: GameSession,
   counts: Record<'fuse' | 'burnout' | 'short' | 'answer', number>,
   cause: FailCause,
-  on: { again: () => void },
+  on: { again: () => void; stages: () => void },
 ): HTMLElement {
   const t = ko.over;
   const lines = (['fuse', 'burnout', 'short', 'answer'] as const)
     .filter((k) => counts[k] > 0)
     .map((k) => row(t[k], t.times(counts[k])));
-  return el(
+  const root = el(
     'div',
     { class: 'overlay dark' },
     el(
@@ -125,10 +125,12 @@ export function overResult(
         'div',
         { class: 'buttons' },
         button(ko.result.again, on.again, true),
-        button(ko.pause.stages, null),
+        button(ko.pause.stages, on.stages),
       ),
     ),
   );
+  keyNav(root, on.stages);
+  return root;
 }
 
 const PAUSE = { w: 240, h: 304, scale: 2 };
@@ -140,7 +142,14 @@ export class PauseMenu {
   private readonly box: HTMLElement;
   private closing = false;
 
-  constructor(private readonly on: { resume: () => void; restart: () => void }) {
+  constructor(
+    private readonly on: {
+      resume: () => void;
+      restart: () => void;
+      settings: () => void;
+      stages: () => void;
+    },
+  ) {
     const t = ko.pause;
     this.box = el(
       'div',
@@ -152,11 +161,12 @@ export class PauseMenu {
         { class: 'menu' },
         button(t.resume, () => this.close(), true),
         button(t.restart, on.restart),
-        button(t.settings, null),
-        button(t.stages, null),
+        button(t.settings, on.settings),
+        button(t.stages, on.stages),
       ),
     );
     this.root.append(this.box);
+    keyNav(this.root);
     const pull = playStrip(this.art, 'pause_in', { ...PAUSE, n: 12, fps: 14, delay: 260 });
     this.box.animate([{ transform: 'translateY(-900px)' }, { transform: 'none' }], {
       duration: 260,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameSession, parseStage, type Cell, type Command, type StageDef } from '../../src/game';
+import { EXAMPLES, segments, wanted, type Example } from '../../src/play/examples';
 
 const files = import.meta.glob<unknown>('../../content/stages/1-*.json', {
   import: 'default',
@@ -7,29 +8,11 @@ const files = import.meta.glob<unknown>('../../content/stages/1-*.json', {
 });
 const load = (id: string): StageDef => parseStage(files[`../../content/stages/${id}.json`]);
 
-type Want = 'bulb' | 'switch' | number;
-interface Solution {
-  /** 꺾이는 칸만 적는다. 사이는 곧게 채운다. */
-  wires: Cell[][];
-  /** 벨트에서 이 소자를 기다렸다가 놓는다 */
-  parts: [Want, Cell, ('v' | 'h')?][];
-  /** 놓은 스위치를 누르는 횟수 */
-  toggles?: number;
-}
+/** 놓은 스위치를 누르는 횟수 */
+type Solution = Example & { toggles?: number };
 
-function path(corners: Cell[]): Command[] {
-  const out: Command[] = [];
-  for (let i = 1; i < corners.length; i++) {
-    let [x, y] = corners[i - 1]!;
-    const [tx, ty] = corners[i]!;
-    while (x !== tx || y !== ty) {
-      const next: Cell = [x + Math.sign(tx - x), y + Math.sign(ty - y)];
-      out.push({ type: 'wire', from: [x, y], to: next });
-      [x, y] = next;
-    }
-  }
-  return out;
-}
+const path = (corners: Cell[]): Command[] =>
+  segments(corners).map(([from, to]) => ({ type: 'wire', from, to }));
 
 /** 소자를 하나씩 집어 놓고 도선을 그린다. 쓰지 않는 소자는 버린다. */
 function solve(stage: StageDef, sol: Solution): GameSession {
@@ -42,10 +25,7 @@ function solve(stage: StageDef, sol: Solution): GameSession {
     expect(bad).toEqual([]);
   };
   for (const [want, cell, dir] of sol.parts) {
-    const fits = () =>
-      s.rules!.conveyor.belt.find(({ def }) =>
-        typeof want === 'number' ? def.type === 'resistor' && def.R === want : def.type === want,
-      );
+    const fits = () => s.rules!.conveyor.belt.find(({ def }) => wanted(want, def));
     for (let i = 0; i < 60 * 60 && !fits(); i++) s.advance();
     const item = fits()!;
     send({ type: 'pick', item: item.id });
@@ -59,111 +39,11 @@ function solve(stage: StageDef, sol: Solution): GameSession {
   return s;
 }
 
-const RING = (right: number): Cell[] => [
-  [0, 2],
-  [0, 1],
-  [right, 1],
-  [right, 3],
-  [0, 3],
-  [0, 2],
-];
-
 const SOLUTIONS: Record<string, Solution> = {
-  '1-1': { parts: [], wires: [RING(5)] },
-  '1-2': { parts: [['switch', [2, 1]]], wires: [RING(5)], toggles: 3 },
-  '1-3': { parts: [['bulb', [2, 1]]], wires: [RING(5)] },
-  '1-4': {
-    parts: [['bulb', [5, 2], 'v']],
-    wires: [
-      RING(5),
-      [
-        [3, 1],
-        [3, 3],
-      ],
-    ],
-  },
-  '1-5': { parts: [[12, [3, 1]]], wires: [RING(6)] },
-  '1-6': {
-    parts: [
-      ['bulb', [2, 2], 'v'],
-      [6, [1, 3]],
-    ],
-    wires: [RING(2)],
-  },
-  '1-7': {
-    parts: [
-      [10, [1, 2]],
-      [20, [5, 2]],
-    ],
-    wires: [
-      [
-        [0, 2],
-        [2, 2],
-        [2, 1],
-        [4, 1],
-        [4, 2],
-        [6, 2],
-      ],
-    ],
-  },
-  '1-8': {
-    parts: [
-      [10, [3, 2]],
-      [10, [3, 1]],
-    ],
-    wires: [
-      [
-        [0, 2],
-        [6, 2],
-      ],
-      [
-        [2, 2],
-        [2, 1],
-        [4, 1],
-        [4, 2],
-      ],
-    ],
-  },
-  '1-9': {
-    parts: [
-      [10, [1, 2]],
-      [10, [4, 2]],
-      [10, [4, 1]],
-    ],
-    wires: [
-      [
-        [0, 2],
-        [7, 2],
-      ],
-      [
-        [3, 2],
-        [3, 1],
-        [5, 1],
-        [5, 2],
-      ],
-    ],
-  },
-  '1-B': {
-    parts: [
-      ['bulb', [4, 2], 'v'],
-      ['bulb', [4, 3], 'v'],
-    ],
-    wires: [
-      [
-        [0, 2],
-        [0, 1],
-        [4, 1],
-        [4, 4],
-        [0, 4],
-        [0, 2],
-      ],
-      [
-        [3, 1],
-        [3, 4],
-      ],
-    ],
-  },
+  ...EXAMPLES,
+  '1-2': { ...EXAMPLES['1-2']!, toggles: 3 },
 };
+const RING = (right: number) => EXAMPLES[right === 5 ? '1-1' : '1-6']!.wires[0]!;
 
 const ids = Object.keys(SOLUTIONS);
 

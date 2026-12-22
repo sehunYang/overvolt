@@ -1,18 +1,29 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
-import type { GameSession } from '../game';
+import type { BoardState } from '../game';
 import {
   Battery,
   Bulb,
   Capacitor,
   Meter,
   Resistor,
+  type Circuit,
   sidePort,
   type PartSpec,
   type Side,
+  type WireFlowResult,
 } from '../sim';
 import type { Atlas } from './atlas';
 import { boardRect, CELL, type BoardRect } from './layout';
 import type { BulbLight } from './pipeline';
+
+/** 판 그림이 읽는 것. 플레이의 GameSession과 해설의 Lab이 맞춘다. */
+export interface BoardSource {
+  readonly board: BoardState;
+  readonly circuit: Circuit;
+  wireFlow(): WireFlowResult;
+  /** 화면 칸 → 회로 엔진 칸(없으면 같다) */
+  engineCell?(cx: number, cy: number): { x: number; y: number; w: number; h: number };
+}
 
 /** 이보다 작은 전류는 흐르지 않는 것으로 보인다 A */
 const SHOW_CURRENT = 5e-4;
@@ -25,6 +36,7 @@ const LIT_WIRE = [
   [0x131212, 0xb08230, 0xfff6d6, 0xb08230, 0x121111],
 ];
 const BEAD_GAP = 24;
+const CHARGE_GAP = 48;
 
 const DELTA: Record<Side, [number, number]> = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] };
 
@@ -81,7 +93,7 @@ class PartView {
     this.deny = 0.6;
   }
 
-  update(spec: PartSpec, s: GameSession, dt: number, meterRange: number): void {
+  update(spec: PartSpec, s: BoardSource, dt: number, meterRange: number): void {
     this.t += dt;
     const el = s.circuit.get(spec.id);
     let amps = el?.current ?? 0;
@@ -253,15 +265,20 @@ export class BoardView {
   private readonly phase = new Map<string, number>();
   private wireKey = '';
   private maxEmf = 1;
+  private readonly charges = new Container();
+  /** 도선에 전류 방향 화살표를 그린다(설정) */
+  arrows = false;
 
   constructor(
     private readonly atlas: Atlas,
-    private readonly session: GameSession,
+    private readonly session: BoardSource,
     /** 계측기 id → 눈금 끝 값 */
     private readonly rangeOf: (id: string) => number,
+    /** charge: true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
+    private readonly look: { centerX?: number; charge?: boolean } = {},
   ) {
     const b = session.board;
-    this.rect = boardRect(b.width, b.height);
+    this.rect = boardRect(b.width, b.height, look.centerX);
     const { x, y, w, h } = this.rect;
     const frame = new Sprite(atlas.nine('panel', 16, (w + 40) / 2, (h + 40) / 2));
     frame.scale.set(2);
@@ -280,7 +297,8 @@ export class BoardView {
       this.root.addChild(atlas.sprite('blocked', c.x, c.y));
     }
     this.root.addChild(this.marks, this.wires, this.partLayer, this.fxLayer);
-    this.glow.addChild(this.beads);
+    this.glow.addChild(this.charges, this.beads);
+    if (b.terminals.size) this.maxEmf = 6;
     for (const [, [cx, cy]] of b.terminals) {
       const c = this.center(cx, cy);
       this.fxLayer.addChild(atlas.sprite('probe_idle', c.x, c.y));
@@ -372,6 +390,8 @@ export class BoardView {
     const segs: { cx: number; cy: number; side: Side; level: number }[] = [];
     const alive = new Set<string>();
     this.beads.clear();
+    this.chargeCount = 0;
+    this.time += dt;
     for (let cy = 0; cy < b.height; cy++) {
       for (let cx = 0; cx < b.width; cx++) {
         const sides = b.wireSides(cx, cy);
@@ -381,18 +401,23 @@ export class BoardView {
           const amps = f?.[side] ?? 0;
           let level = -1;
           if (Math.abs(amps) > SHOW_CURRENT) {
-            const v = s.circuit.portVoltage(sidePort(b.width, b.height, cx, cy, side)) ?? 0;
+            const e = s.engineCell?.(cx, cy) ?? { x: cx, y: cy, w: b.width, h: b.height };
+            const v = s.circuit.portVoltage(sidePort(e.w, e.h, e.x, e.y, side)) ?? 0;
             level = Math.max(0, Math.min(3, Math.floor((v / this.maxEmf) * 3.999)));
             const key = `${cx},${cy},${side}`;
             alive.add(key);
-            const ph = (this.phase.get(key) ?? 0) + electronSpeed(amps) * dt;
-            this.phase.set(key, ph % BEAD_GAP);
-            this.drawBeads(cx, cy, side, ph % BEAD_GAP, amps > 0);
+            const gap = this.look.charge ? CHARGE_GAP : BEAD_GAP;
+            const ph = ((this.phase.get(key) ?? 0) + electronSpeed(amps) * dt) % gap;
+            this.phase.set(key, ph);
+            if (this.look.charge) this.drawCharges(cx, cy, side, ph, amps > 0);
+            else this.drawBeads(cx, cy, side, ph, amps > 0);
+            if (this.arrows && amps > 0) this.drawArrow(cx, cy, side);
           }
           segs.push({ cx, cy, side, level });
         }
       }
     }
+    this.charges.children.forEach((c, i) => (c.visible = i < this.chargeCount));
     for (const k of this.phase.keys()) if (!alive.has(k)) this.phase.delete(k);
     const key = segs.map((g) => `${g.cx},${g.cy}${g.side}${g.level}`).join();
     if (key === this.wireKey) return;
@@ -435,6 +460,32 @@ export class BoardView {
       .rect(x - 1, y, 3, 1)
       .rect(x, y - 1, 1, 3)
       .fill(core!);
+  }
+
+  private chargeCount = 0;
+  private time = 0;
+
+  /** 노란 구슬: 전류 방향으로 돈다(D28) */
+  private drawCharges(cx: number, cy: number, side: Side, ph: number, outward: boolean): void {
+    const c = this.center(cx, cy);
+    const [dx, dy] = DELTA[side];
+    const d = outward ? ph : CELL / 2 - ph;
+    let s = this.charges.children[this.chargeCount++] as Sprite | undefined;
+    if (!s) this.charges.addChild((s = new Sprite()));
+    this.atlas.show(s, 'charge_bead', Math.floor(this.time * 10));
+    s.position.set(Math.round(c.x + dx * d), Math.round(c.y + dy * d));
+  }
+
+  /** 칸 가운데와 변 사이의 화살촉. 전류가 나가는 쪽을 가리킨다. */
+  private drawArrow(cx: number, cy: number, side: Side): void {
+    const c = this.center(cx, cy);
+    const [dx, dy] = DELTA[side];
+    for (let i = 0; i < 6; i++) {
+      const x = c.x + dx * (30 - i);
+      const y = c.y + dy * (30 - i);
+      this.beads.rect(x - (dy ? i : 0), y - (dx ? i : 0), dy ? 2 * i + 1 : 1, dx ? 2 * i + 1 : 1);
+    }
+    this.beads.fill(0xf2c14e);
   }
 
   /** 전자: 전류의 반대로 흐른다(spec 2.4). outward = 전류가 칸 가운데에서 변으로 나감 */

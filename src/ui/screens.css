@@ -1,0 +1,568 @@
+/* 메뉴, 스테이지 선택, 개념 카드, 해설, 설정 (승인 시안 v3.45 · v3.5x · v3.70 · v3.74) */
+.pic {
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+}
+.page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  filter: brightness(0.24);
+}
+button {
+  color: inherit;
+}
+
+/* 메인 메뉴 */
+.menu-logo {
+  position: absolute;
+  left: 704px;
+  top: 16px;
+}
+.menu-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 500px;
+  text-align: center;
+  font:
+    900 136px/1 Tektur,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+}
+.menu-items {
+  position: absolute;
+  left: 736px;
+  top: 660px;
+  display: grid;
+  gap: 8px;
+}
+.menu-item {
+  position: relative;
+  width: 448px;
+  height: 128px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: url('/art/ui/btn_menu.png') 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.menu-item .glow,
+.plate .glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.menu-item:focus .glow,
+.plate:focus .glow {
+  opacity: 1;
+}
+.menu-item .label {
+  position: absolute;
+  left: 76px;
+  width: 316px;
+  top: 42px; /* 글자 획의 가운데 = 이름판 가운데(58px) */
+  text-align: center;
+  font:
+    400 40px/1 'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fbfaf6 0 34%, #d9d6d0 34% 62%, #aeaaa4 62% 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px #050505);
+}
+.menu-item:focus .label {
+  background-image: linear-gradient(180deg, #fffbe9 0 34%, #f6e3a6 34% 58%, #f2c14e 58% 100%);
+}
+.menu-item:disabled {
+  cursor: default;
+  filter: brightness(0.5);
+}
+.menu-item:disabled .label {
+  font-size: 32px;
+  top: 45px;
+}
+
+/* 스테이지 선택 */
+.link {
+  position: absolute;
+}
+.link.flat {
+  background: linear-gradient(
+    180deg,
+    #131212 0 20%,
+    #706e6c 20% 40%,
+    #4f4e4f 40% 60%,
+    #353435 60% 80%,
+    #121111 80%
+  );
+}
+.link.tall {
+  background: linear-gradient(
+    90deg,
+    #131212 0 20%,
+    #706e6c 20% 40%,
+    #4f4e4f 40% 60%,
+    #353435 60% 80%,
+    #121111 80%
+  );
+}
+.link.lit.flat {
+  background: linear-gradient(
+    180deg,
+    #131212 0 20%,
+    #b08230 20% 40%,
+    #fff6d6 40% 60%,
+    #b08230 60% 80%,
+    #121111 80%
+  );
+}
+.link.lit.tall {
+  background: linear-gradient(
+    90deg,
+    #131212 0 20%,
+    #b08230 20% 40%,
+    #fff6d6 40% 60%,
+    #b08230 60% 80%,
+    #121111 80%
+  );
+}
+.plate {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  cursor: pointer;
+}
+.plate:disabled {
+  cursor: default;
+}
+.plate .face {
+  position: absolute;
+  inset: 0;
+}
+.plate .face.dim {
+  filter: brightness(0.55);
+}
+.plate .lock {
+  position: absolute;
+  left: 95px;
+  top: 33px;
+}
+.plate .unlock {
+  position: absolute;
+  left: 0;
+  top: -21px; /* 고리가 튀어 오를 자리 14도트가 위에 더 있다 */
+}
+.plate.opening .face,
+.plate.opening .glow,
+.plate.opening .no {
+  opacity: 0;
+}
+.plate .no {
+  position: absolute;
+  left: 20px;
+  width: 222px;
+  top: 62px;
+  text-align: center;
+  font:
+    900 40px/1 Tektur,
+    sans-serif;
+}
+.plate:focus .no > span {
+  background-image: var(--charge);
+}
+.select-head {
+  position: absolute;
+  left: 168px;
+  top: 96px;
+}
+.select-head .chapter {
+  font:
+    400 48px/1 'Black Han Sans',
+    sans-serif;
+}
+.select-head p {
+  margin: 12px 0 0;
+  font-size: 20px;
+  color: #a4a19c;
+}
+.select-stars {
+  position: absolute;
+  right: 168px;
+  top: 104px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    900 40px/1 Tektur,
+    sans-serif;
+}
+.select-keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1010px;
+  margin: 0;
+  text-align: center;
+  font-size: 20px;
+  color: var(--dim);
+}
+.select-back {
+  position: absolute;
+  left: 168px;
+  top: 968px;
+}
+
+/* 개념 카드 */
+.concept {
+  position: absolute;
+  left: 150px;
+  top: 172px;
+  width: 1620px;
+  height: 736px;
+  box-sizing: border-box;
+  display: flex;
+  gap: 56px;
+  align-items: center;
+  padding: 0 40px 0 24px;
+}
+.concept-art {
+  flex: none;
+}
+.concept-text {
+  flex: 1;
+  min-width: 0;
+}
+.concept-name {
+  margin: 0 0 26px;
+  font-size: 26px;
+  color: #a4a19c;
+}
+.concept-formula {
+  font:
+    900 84px/1.1 Tektur,
+    'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.concept-formula.long {
+  font-size: 46px;
+}
+.concept-hint {
+  margin: 34px 0 0;
+  font-size: 30px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.concept-how {
+  margin: 28px 0 0;
+  padding: 18px 0 0 24px;
+  border-top: 2px solid #3a3836;
+  font-size: 23px;
+  line-height: 1.6;
+  word-break: keep-all;
+  color: #f6e3a6;
+}
+.concept-buttons {
+  display: flex;
+  gap: 16px;
+  margin-top: 40px;
+}
+
+/* 해설 */
+.debrief {
+  cursor: pointer;
+}
+.debrief-head {
+  position: absolute;
+  left: 36px;
+  top: 52px;
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  font:
+    400 30px/1 'Black Han Sans',
+    sans-serif;
+  color: #8a8580;
+}
+.debrief-title {
+  font-size: 56px;
+}
+.debrief-formula {
+  position: absolute;
+  right: 24px;
+  top: 58px;
+  font:
+    900 44px/1 Tektur,
+    'Black Han Sans',
+    sans-serif;
+  white-space: nowrap;
+}
+.debrief-example {
+  position: absolute;
+  transform: translateX(-100%);
+  margin: 0;
+  font-size: 20px;
+  color: #a4a19c;
+}
+.debrief-note,
+.debrief-work {
+  position: absolute;
+  left: 1260px;
+  width: 636px;
+}
+.debrief-note {
+  top: 141px;
+  height: 390px;
+}
+.debrief-work {
+  top: 549px;
+  height: 372px;
+}
+.debrief .panel p {
+  margin: 0;
+}
+.step-no {
+  font:
+    700 22px/1 Tektur,
+    sans-serif;
+  color: #8a8580;
+}
+.debrief .panel .step-text {
+  margin-top: 18px;
+  font-size: 27px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.step-text b {
+  white-space: nowrap;
+  font-weight: 700;
+  font-family: Tektur, Orbit, sans-serif;
+  color: var(--yellow);
+}
+.debrief-tap {
+  font-size: 18px;
+  color: #6e6a64;
+}
+.debrief-note .debrief-tap {
+  position: absolute;
+  bottom: 0;
+}
+.debrief .panel .eq {
+  margin-top: 30px;
+  text-align: center;
+  font:
+    700 34px/1.2 Tektur,
+    Orbit,
+    sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #4a4744;
+}
+.eq.past {
+  color: #8d7d55;
+}
+.debrief .panel .eq.on {
+  color: var(--yellow);
+  text-shadow: 0 0 14px rgb(242 193 78 / 45%);
+}
+.debrief .panel .eq.past {
+  color: #8d7d55;
+}
+.step-lamps {
+  position: absolute;
+  left: 40px;
+  top: 964px;
+  display: flex;
+  gap: 40px;
+}
+.step-lamp {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font:
+    22px/30px Orbit,
+    sans-serif;
+  color: #a4a19c;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.step-lamp i {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #4a4744;
+  border-radius: 50%;
+  background: #2a2826;
+  font:
+    900 20px/34px Tektur,
+    sans-serif;
+  text-align: center;
+  color: #8a8580;
+}
+.step-lamp.on {
+  color: var(--text);
+}
+.step-lamp.on i {
+  border-color: #8a5f22;
+  background: radial-gradient(circle at 40% 38%, #fffbe9 0 18%, #f2c14e 40%, #8a5f22 100%);
+  box-shadow: 0 0 18px rgb(242 193 78 / 55%);
+  color: #141210;
+}
+.step-lamp:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 6px;
+}
+.debrief-buttons {
+  position: absolute;
+  right: 24px;
+  top: 950px;
+  display: flex;
+  gap: 16px;
+}
+.tag-plate.still {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.note {
+  position: absolute;
+}
+.note-value {
+  position: absolute;
+  left: 15px;
+  top: 33px;
+  width: 78px;
+  text-align: center;
+  font:
+    700 16px/20px Tektur,
+    sans-serif;
+  white-space: nowrap;
+  color: var(--yellow);
+  animation: fade 0.1s both;
+}
+
+/* 설정 */
+.set-panel {
+  position: relative;
+}
+.set-panel > * {
+  position: absolute;
+}
+.set-panel [hidden] {
+  display: none;
+}
+.set-title {
+  left: 200px;
+  width: 600px;
+  top: 68px;
+  text-align: center;
+  font:
+    400 40px/1 'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+.set-line {
+  background: #121212;
+  box-shadow: 0 2px #3a3938;
+}
+.set-line.tall {
+  box-shadow: 2px 0 #3a3938;
+}
+.set-label,
+.set-name {
+  font:
+    400 26px/1 'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: #e7e3dc;
+  white-space: nowrap;
+}
+.set-label {
+  transform: translateY(-50%);
+}
+.set-key {
+  text-align: center;
+  transform: translateY(-50%);
+  font:
+    400 21px/1 'Black Han Sans',
+    sans-serif;
+}
+.set-key.en {
+  font:
+    700 18px/1 Tektur,
+    sans-serif;
+  color: #77736e;
+}
+.set-key.soon {
+  font:
+    14px/1 Orbit,
+    sans-serif;
+  color: #8a8580;
+}
+.set-panel .off {
+  filter: brightness(0.6);
+}
+.set-clip {
+  overflow: hidden;
+}
+.set-num {
+  text-align: center;
+  transform: translateY(-50%);
+  font:
+    700 21px/1 Tektur,
+    sans-serif;
+  color: var(--yellow);
+}
+.set-range {
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.set-range:focus-visible {
+  opacity: 0.25;
+}
+.set-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.set-toggle .set-name {
+  position: absolute;
+  left: 8px;
+  top: 14px;
+}
+.set-toggle .set-hint {
+  position: absolute;
+  left: 8px;
+  top: 48px;
+  font:
+    15px/1.2 Orbit,
+    sans-serif;
+  color: #a4a19c;
+  white-space: nowrap;
+}
+.set-toggle:focus-visible {
+  outline: 2px solid var(--yellow);
+}
+
+.debrief.last .debrief-tap.next {
+  visibility: hidden;
+}
