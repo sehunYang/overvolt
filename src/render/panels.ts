@@ -119,7 +119,7 @@ export class PanelsView {
   }
 }
 
-export type CursorKind = 'point' | 'iron' | 'erase' | 'grab';
+export type CursorKind = 'point' | 'iron' | 'erase' | 'grab' | 'lamp';
 
 /** 게임 커서와 그 옆의 도선 잉크 통 */
 export class CursorView {

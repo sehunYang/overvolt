@@ -15,6 +15,8 @@ export interface ObjectiveContext {
   board: BoardState;
   /** 정답을 맞힌 answer 목표 번호 */
   answered: ReadonlySet<number>;
+  /** 스위치로 껐던 적이 있는 switch 목표 번호 */
+  switchedOff: ReadonlySet<number>;
 }
 
 /** 목표의 현재 값(화면 표시용)과 달성 여부 */
@@ -26,15 +28,32 @@ export interface ObjectiveStatus {
 
 const within = (v: number, min: number, max: number) => v >= min && v <= max;
 
+export const isLit = (c: Circuit, id: string, min: number): boolean => {
+  const b = c.get(id);
+  return b instanceof Bulb && !b.failed && b.brightness >= min;
+};
+
 /** 목표 판정 (spec 3.2). 이 순간 기준이다. hold 유지는 스테이지 규칙이 센다. */
 export function evaluate(obj: ObjectiveDef, index: number, ctx: ObjectiveContext): ObjectiveStatus {
   const c = ctx.circuit;
   switch (obj.kind) {
     case 'lit': {
+      if ('count' in obj) {
+        // 가장 밝은 것이 아니라 범위에 든 전구 수를 센다.
+        const n = c.elements.filter(
+          (b) => b instanceof Bulb && !b.failed && within(b.brightness, obj.min, obj.max),
+        ).length;
+        return { met: n >= obj.count, value: n };
+      }
       const b = c.get(obj.target);
       if (!(b instanceof Bulb)) return { met: false, value: null };
       const v = b.brightness;
       return { met: !b.failed && within(v, obj.min, obj.max), value: v };
+    }
+    case 'switch': {
+      const lit = isLit(c, obj.target, obj.min);
+      const closed = ctx.board.partList.some((p) => p.spec.kind === 'switch' && p.spec.closed);
+      return { met: ctx.switchedOff.has(index) && lit && closed, value: null };
     }
     case 'current': {
       const m = c.get(obj.target);

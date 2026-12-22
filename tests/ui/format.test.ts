@@ -18,6 +18,12 @@ describe('화면 글자', () => {
     expect(objectiveText({ kind: 'lit', target: 'B1', min: 0.8, max: 1.2 })).toBe(
       '전구 밝기 80~120%',
     );
+    expect(objectiveText({ kind: 'lit', target: 'A', min: 0.9, max: 1.1 })).toBe(
+      '전구 A 밝기 90~110%',
+    );
+    expect(objectiveText({ kind: 'lit', count: 2, min: 0.2, max: 0.3 })).toBe(
+      '전구 2개 밝기 20~30%',
+    );
   });
 
   it('계기 눈금은 목표 값이 가운데쯤 오는 읽기 쉬운 값', () => {

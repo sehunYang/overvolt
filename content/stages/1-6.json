@@ -1,0 +1,66 @@
+{
+  "id": "1-6",
+  "chapter": 1,
+  "title": "stage.1-6.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": [[3, 2]]
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 9
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "bulb",
+        "R": 12,
+        "P": 3
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 6,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 2,
+        "P": 5
+      }
+    ],
+    "interval": 8,
+    "fuse": 32,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "lit",
+      "count": 1,
+      "min": 0.9,
+      "max": 1.1
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 24,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 70,
+    "parts": 2,
+    "wires": 8
+  },
+  "concept": "concept.rating",
+  "debrief": "debrief.1-6"
+}

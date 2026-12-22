@@ -46,7 +46,11 @@ export interface FixedPartDef extends PartDef {
 }
 
 export type ObjectiveDef =
+  /** 정한 전구(target) 하나, 또는 판 위 아무 전구나 count개 이상 */
   | { kind: 'lit'; target: string; min: number; max: number }
+  | { kind: 'lit'; count: number; min: number; max: number }
+  /** 스위치로 전구를 껐다가 다시 켜기. min = 켜진 것으로 보는 밝기 */
+  | { kind: 'switch'; target: string; min: number }
   | { kind: 'current'; target: string; min: number; max: number }
   | { kind: 'voltage'; target: string; min: number; max: number }
   | { kind: 'resistance'; a: string; b: string; min: number; max: number }
@@ -59,6 +63,8 @@ export interface StageDef {
   chapter: number;
   title: string;
   board: { w: number; h: number; blocked: [number, number][] };
+  /** 정전 스테이지(spec 2.3b): 천장 조명이 꺼진 채 진행한다. 규칙에는 영향이 없다. */
+  blackout?: boolean;
   fixed: FixedPartDef[];
   conveyor: { items: PartDef[]; interval: number; fuse: number; loop: boolean };
   objectives: ObjectiveDef[];
@@ -316,7 +322,18 @@ export function parseStage(raw: Json): StageDef {
     };
     switch (o.kind) {
       case 'lit':
-        objectives.push({ kind: 'lit', target: ref('target', ['bulb']), ...range() });
+        if (o.count !== undefined) {
+          if (o.target !== undefined) c.fail(path, 'target과 count는 함께 쓸 수 없습니다');
+          const count = c.num(o, 'count', path, { int: true, positive: true }) ?? 1;
+          objectives.push({ kind: 'lit', count, ...range() });
+        } else objectives.push({ kind: 'lit', target: ref('target', ['bulb']), ...range() });
+        break;
+      case 'switch':
+        objectives.push({
+          kind: 'switch',
+          target: ref('target', ['bulb']),
+          min: c.num(o, 'min', path, { positive: true }) ?? 0,
+        });
         break;
       case 'current':
         objectives.push({
@@ -366,11 +383,12 @@ export function parseStage(raw: Json): StageDef {
       default:
         c.fail(
           `${path}.kind`,
-          'lit, current, voltage, resistance, galvanometer_zero, answer, waveform 중 하나여야 합니다',
+          'lit, switch, current, voltage, resistance, galvanometer_zero, answer, waveform 중 하나여야 합니다',
         );
     }
   });
 
+  const blackout = c.bool(root, 'blackout', 'stage', false);
   if (c.problems.length) throw new StageError(c.problems);
   const stage: StageDef = {
     id,
@@ -386,6 +404,7 @@ export function parseStage(raw: Json): StageDef {
   };
   const concept = c.str(root, 'concept', 'stage', true);
   const debrief = c.str(root, 'debrief', 'stage', true);
+  if (blackout) stage.blackout = true;
   if (concept) stage.concept = concept;
   if (debrief) stage.debrief = debrief;
   return stage;

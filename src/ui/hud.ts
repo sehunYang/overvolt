@@ -3,7 +3,7 @@ import { ko } from '../i18n/ko';
 import { GAUGE, GAUGES, GOALS } from '../render/layout';
 import { Meter } from '../sim';
 import { dom, el, playStrip, strip } from './dom';
-import { clock, objectiveIcon, objectiveText, ohms, partLabel } from './format';
+import { clock, objectiveIcon, ohmsNow, objectiveText, ohms, partLabel } from './format';
 
 export interface MeterInfo {
   id: string;
@@ -33,8 +33,15 @@ export class Hud {
   readonly root = el('div', { class: 'hud' });
   private readonly time = el('span', { class: 'time' });
   private readonly gaugeValues: HTMLElement[] = [];
-  private readonly goals: { box: HTMLElement; icon: HTMLElement; kind: string; met: boolean }[] =
-    [];
+  private readonly goals: {
+    box: HTMLElement;
+    icon: HTMLElement;
+    kind: string;
+    met: boolean;
+    now: HTMLElement | null;
+  }[] = [];
+  /** 도트 좌표의 밝기 0..1. 정전에는 어두운 곳의 이름표를 흐린다 */
+  lightAt: (x: number, y: number) => number = () => 1;
   private readonly hold = el('i');
   private readonly tags = new Map<string, HTMLElement>();
 
@@ -56,8 +63,10 @@ export class Hud {
     for (const o of stage.objectives) {
       const kind = objectiveIcon(o);
       const icon = strip(`goal_idle_${kind}`, { w: 64, h: 64, n: 1, fps: 1, scale: 1.5 });
-      const box = el('div', { class: 'goal' }, icon, el('span', { text: objectiveText(o) }));
-      this.goals.push({ box, icon, kind, met: false });
+      // 합성저항은 잴 계측기가 판에 없으므로 목표 칸에서 지금 값을 보여 준다.
+      const now = o.kind === 'resistance' ? el('span', { class: 'now' }) : null;
+      const box = el('div', { class: 'goal' }, icon, el('span', { text: objectiveText(o) }), now);
+      this.goals.push({ box, icon, kind, met: false, now });
       list.append(box);
     }
     list.append(el('div', { class: 'hold' }, this.hold));
@@ -98,6 +107,7 @@ export class Hud {
     if (t.textContent !== text) t.textContent = text;
     t.className = `tag-plate ${look}`;
     t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
+    t.style.opacity = String(this.lightAt(x, y));
     t.dataset.seen = '1';
   }
 
@@ -117,6 +127,10 @@ export class Hud {
       this.time.classList.toggle('late', left <= 0);
       rules.objectives.forEach((o, i) => {
         const g = this.goals[i]!;
+        if (g.now) {
+          const text = ohmsNow(o.value);
+          if (g.now.textContent !== text) g.now.textContent = text;
+        }
         if (g.met === o.met) return;
         g.met = o.met;
         g.box.classList.toggle('met', o.met);

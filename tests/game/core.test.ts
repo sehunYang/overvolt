@@ -134,7 +134,7 @@ describe('스테이지 JSON', () => {
     const s = parseStage(stage15);
     expect(s.id).toBe('1-5');
     expect(s.fixed).toHaveLength(2);
-    expect(s.ink).toEqual({ max: 18, regen: 0.5 });
+    expect(s.ink).toEqual({ max: 26, regen: 0.5 });
     expect(s.objectives[0]).toEqual({ kind: 'current', target: 'A1', min: 0.48, max: 0.52 });
   });
 
@@ -149,6 +149,7 @@ describe('스테이지 JSON', () => {
   it('잉크를 안 적으면 par.wires × 1.5, 0.5칸/초', () => {
     const raw = structuredClone(stage15) as Record<string, unknown>;
     delete raw.ink;
+    raw.par = { time: 35, parts: 1, wires: 12 };
     expect(parseStage(raw).ink).toEqual({ max: 18, regen: 0.5 });
   });
 
@@ -212,8 +213,8 @@ describe('게임 세션', () => {
     // 전류계 내부저항 0.1 mΩ만큼의 차이 → 소수 넷째 자리
     expect((s.circuit.get('A1') as Meter).current).toBeCloseTo(6 / 12.01, 4);
     expect(s.drainEvents()).toEqual([]);
-    // 도선 칸 17개 → 잉크 18 − 17 + 1초 충전 0.5
-    expect(s.ink.value).toBeCloseTo(1.5, 9);
+    // 도선 칸 17개 → 잉크 26 − 17 + 1초 충전 0.5
+    expect(s.ink.value).toBeCloseTo(9.5, 9);
     // 도선 전류도 보인다
     const flow = s.wireFlow();
     expect(flow.cells.get('6,0')!.B!).toBeCloseTo(6 / 12.01, 4);

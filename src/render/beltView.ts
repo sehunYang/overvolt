@@ -144,6 +144,11 @@ export class BeltView {
     this.glow.addChild(this.fuseLayer, this.sparks, this.fxLayer);
   }
 
+  /** 정전에는 퓨즈 불꽃도 아주 약하게만 보인다 */
+  setDark(level: number): void {
+    this.fuseLayer.alpha = 1 - 0.55 * level;
+  }
+
   /** 도트 좌표에 있는 벨트 소자 */
   itemAt(x: number, y: number): BeltItem | null {
     if (y < FUSE_Y - 12) return null;

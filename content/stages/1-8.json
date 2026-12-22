@@ -1,0 +1,72 @@
+{
+  "id": "1-8",
+  "chapter": 1,
+  "title": "stage.1-8.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "terminal",
+      "id": "A",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "type": "terminal",
+      "id": "B",
+      "x": 6,
+      "y": 2
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      }
+    ],
+    "interval": 8,
+    "fuse": 32,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "resistance",
+      "a": "A",
+      "b": "B",
+      "min": 4.9,
+      "max": 5.1
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 20,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 70,
+    "parts": 2,
+    "wires": 6
+  },
+  "concept": "concept.parallel_resistance",
+  "debrief": "debrief.1-8"
+}

@@ -1,0 +1,76 @@
+{
+  "id": "1-9",
+  "chapter": 1,
+  "title": "stage.1-9.title",
+  "board": {
+    "w": 8,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "terminal",
+      "id": "A",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "type": "terminal",
+      "id": "B",
+      "x": 7,
+      "y": 2
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      }
+    ],
+    "interval": 7.5,
+    "fuse": 30,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "resistance",
+      "a": "A",
+      "b": "B",
+      "min": 14.8,
+      "max": 15.2
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 20,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 80,
+    "parts": 3,
+    "wires": 6
+  },
+  "debrief": "debrief.1-9"
+}

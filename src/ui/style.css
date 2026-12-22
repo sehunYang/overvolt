@@ -196,6 +196,9 @@ body {
 .goal.met {
   color: var(--yellow);
 }
+.goal .now {
+  color: #f6e3a6;
+}
 .hold {
   height: 14px;
   padding: 2px;

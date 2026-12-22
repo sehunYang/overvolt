@@ -5,8 +5,12 @@
 export const ko = {
   goal: {
     title: '목표',
-    lit: (min: number, max: number) =>
-      `전구 밝기 ${Math.round(min * 100)}~${Math.round(max * 100)}%`,
+    /** who: 전구 이름표나 개수("A", "2개"). 하나뿐이면 비운다. */
+    lit: (who: string, min: number, max: number) =>
+      `전구 ${who ? `${who} ` : ''}밝기 ${Math.round(min * 100)}~${Math.round(max * 100)}%`,
+    switch: '스위치로 전구를 껐다 켜기',
+    now: (v: string) => `지금 ${v}`,
+    open: '끊김',
     current: (v: string) => `전류 ${v}`,
     voltage: (v: string) => `전압 ${v}`,
     resistance: (a: string, b: string, v: string) => `${a}-${b} 사이 ${v}`,

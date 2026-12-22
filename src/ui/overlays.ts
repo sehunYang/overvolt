@@ -35,7 +35,10 @@ export function clearBanner(stageId: string): HTMLElement {
 }
 
 /** 스테이지 클리어 결과 */
-export function clearResult(s: GameSession, on: { again: () => void }): HTMLElement {
+export function clearResult(
+  s: GameSession,
+  on: { again: () => void; next: (() => void) | null },
+): HTMLElement {
   const t = ko.result;
   const { score, stars, clearTime } = s.rules!.result!;
   const { par, objectives, id } = s.stage;
@@ -89,9 +92,9 @@ export function clearResult(s: GameSession, on: { again: () => void }): HTMLElem
       el(
         'div',
         { class: 'buttons' },
-        button(t.again, on.again, true),
+        button(t.again, on.again, !on.next),
         button(t.debrief, null),
-        button(t.next, null),
+        button(t.next, on.next, !!on.next),
       ),
     ),
   );

@@ -1,0 +1,70 @@
+{
+  "id": "1-7",
+  "chapter": 1,
+  "title": "stage.1-7.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": [[3, 2]]
+  },
+  "fixed": [
+    {
+      "type": "terminal",
+      "id": "A",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "type": "terminal",
+      "id": "B",
+      "x": 6,
+      "y": 2
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "switch"
+      }
+    ],
+    "interval": 8,
+    "fuse": 32,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "resistance",
+      "a": "A",
+      "b": "B",
+      "min": 29.5,
+      "max": 30.5
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 20,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 60,
+    "parts": 2,
+    "wires": 5
+  },
+  "concept": "concept.series_resistance",
+  "debrief": "debrief.1-7"
+}

@@ -55,7 +55,7 @@ add('lamp', [small(PX + 'c/lamp_ceiling.png')], 88, 0); add('lamp_off', [small(P
 add('gauge', [small(PX + 'c/gauge_meter.png')], 0, 0); add('overvolt', [small(PX + 'c/overvolt_meter.png')], 0, 0)
 add('panel', [small(PX + 'c/ui_panel.png')], 0, 0); add('screen', [small(PX + 'c/ui_screen.png')], 0, 0)
 add('ink_draw', anim('ink_draw', 35)); add('ink_empty', anim('ink_empty', 35))
-for n, (x, y) in dict(point=(6, 2), iron=(4, 25), erase=(2, 21), grab=(13, 25)).items(): add('cur_' + n, [small(PX + f'c/cur_{n}.png')], x, y)
+for n, (x, y) in dict(point=(6, 2), iron=(4, 25), erase=(2, 21), grab=(13, 25), lamp=(9, 8)).items(): add('cur_' + n, [small(PX + f'c/cur_{n}.png')], x, y)
 add('cur_iron_hot', anim('cur_iron_hot', 28), 4, 25); add('cur_erase_rub', anim('cur_erase_rub', 28), 2, 21)
 add('cur_grab_close', anim('cur_grab_close', 28), 13, 25)
 

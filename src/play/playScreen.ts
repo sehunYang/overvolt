@@ -13,11 +13,11 @@ import type { Atlas, Strip } from '../render/atlas';
 import { showStrip } from '../render/atlas';
 import { BeltView, FuseView, partSprite } from '../render/beltView';
 import { BoardView } from '../render/boardView';
-import { BELT_PART_Y, WORLD_H, WORLD_W } from '../render/layout';
+import { BELT_PART_Y, BOARD_CX, BOARD_CY, WORLD_H, WORLD_W } from '../render/layout';
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { activeGroups, complexity, type StructureGrade } from '../sim';
-import { niceRange, partLabel } from '../ui/format';
+import { bulbName, niceRange, partLabel } from '../ui/format';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
 import { clearBanner, clearResult, overResult, PauseMenu, type FailCause } from '../ui/overlays';
 
@@ -54,7 +54,7 @@ export class PlayScreen {
   private readonly bigFx: { sprite: Sprite; strip: Strip; t: number; fps: number }[] = [];
   private readonly counts = { fuse: 0, burnout: 0, short: 0, answer: 0 };
   private readonly damage = new Map<FailCause, number>();
-  private pointer = { x: 0, y: 0, inside: false };
+  private pointer = { x: BOARD_CX, y: BOARD_CY, inside: false };
   private mode: Mode = 'idle';
   private last: Cell | null = null;
   private down: { x: number; y: number; cell: Cell | null; picked: boolean } | null = null;
@@ -62,6 +62,8 @@ export class PlayScreen {
   private pause: PauseMenu | null = null;
   private shake = 0;
   private dead = false;
+  /** 천장 조명이 들어와 있는가(정전 스테이지에서 꺼진다) */
+  private power = true;
 
   constructor(
     stage: StageDef,
@@ -69,7 +71,7 @@ export class PlayScreen {
     private readonly atlas: Atlas,
     private readonly canvas: HTMLCanvasElement,
     private readonly ui: HTMLElement,
-    private readonly on: { restart: () => void },
+    private readonly on: { restart: () => void; next: (() => void) | null },
   ) {
     this.session = new GameSession(stage, { seed: 1 });
     stage.fixed.forEach((f, i) => this.defs.set(f.id ?? `F${i}`, f));
@@ -98,7 +100,45 @@ export class PlayScreen {
     this.hud = new Hud(this.session, this.meters);
     ui.append(this.hud.root);
     this.listen();
-    void this.hud.countdown().then(() => (this.running = !this.dead));
+    this.hud.lightAt = (x, y) => this.lightAt(x, y);
+    this.setPower(true);
+    void this.begin();
+  }
+
+  private async begin(): Promise<void> {
+    if (this.session.stage.blackout && !(await this.flicker(false))) return;
+    if (this.dead) return;
+    await this.hud.countdown();
+    this.running = !this.dead;
+  }
+
+  private setPower(on: boolean): void {
+    this.power = on;
+    this.pipeline.setLamp(on ? 1 : 0);
+    this.panels.setLamp(on);
+    this.board.glow.alpha = on ? 1 : 0.3;
+    this.belt.setDark(on ? 0 : 1);
+  }
+
+  /** 천장 조명이 두세 번 깜빡인 뒤 꺼지거나 들어온다(spec 2.3b) */
+  private async flicker(on: boolean): Promise<boolean> {
+    if (!(await this.wait(on ? 100 : 700))) return false;
+    for (const ms of [70, 130, 60, 260, 90]) {
+      this.setPower(!this.power);
+      if (!(await this.wait(ms))) return false;
+    }
+    this.setPower(on);
+    return this.wait(on ? 0 : 500);
+  }
+
+  /** 도트 좌표가 얼마나 보이는가. 셰이더의 손전등·전구 반경과 맞춘다. */
+  private lightAt(x: number, y: number): number {
+    if (this.power) return 1;
+    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) < 112) return 1;
+    const near = this.board.bulbs.some(
+      (b) => Math.hypot(x - b.x, y - b.y) < 100 * Math.sqrt(b.level),
+    );
+    return near ? 0.9 : 0.16;
   }
 
   /** 눈금 끝: 그 계측기를 쓰는 목표의 값에 맞춘다. */
@@ -335,6 +375,7 @@ export class PlayScreen {
     this.hud.update();
     this.updateFx(dt);
     this.pipeline.setBulbs(this.board.bulbs);
+    this.pipeline.setDark(this.power ? 0 : 1, this.pointer.x, this.pointer.y);
     this.pipeline.render();
   }
 
@@ -431,6 +472,8 @@ export class PlayScreen {
     else if (this.board.cellAt(x, y)) {
       kind = this.hovered()?.spec.kind === 'switch' && this.mode === 'idle' ? 'point' : 'iron';
     }
+    // 정전에는 빈손 커서가 손전등이다
+    if (!this.power && this.mode === 'idle' && kind !== 'grab') kind = 'lamp';
     const { ink } = this.session;
     this.cursor.update(
       this.pointer,
@@ -447,6 +490,8 @@ export class PlayScreen {
       if (!def) continue;
       const c = this.board.center(spec.x, spec.y);
       const vertical = spec.orient === 'v';
+      const letter = spec.kind === 'bulb' ? bulbName(spec.id) : '';
+      const name = letter ? `${letter} · ${partLabel(def)}` : partLabel(def);
       if (spec.kind === 'rheostat') {
         this.hud.rheostatTag(
           spec.id,
@@ -458,9 +503,9 @@ export class PlayScreen {
         this.hud.tag(spec.id, spec.id, c.x, c.y + 38);
       } else if (def.type === 'unknown') {
         this.hud.tag(spec.id, partLabel(def), c.x, c.y, 'bare');
-      } else if (!vertical) this.hud.tag(spec.id, partLabel(def), c.x, c.y + 38);
+      } else if (!vertical) this.hud.tag(spec.id, name, c.x, c.y + 38);
       // 세로 소자는 옆에 단다. 유리가 오른쪽인 전구만 왼쪽
-      else this.hud.tag(spec.id, partLabel(def), c.x + (spec.kind === 'bulb' ? -36 : 36), c.y);
+      else this.hud.tag(spec.id, name, c.x + (spec.kind === 'bulb' ? -36 : 36), c.y);
     }
     for (const [id, [cx, cy]] of this.session.board.terminals) {
       const c = this.board.center(cx, cy);
@@ -522,7 +567,10 @@ export class PlayScreen {
     this.ui.append(banner);
     if (!(await this.wait(2200))) return;
     banner.remove();
-    this.ui.append(clearResult(this.session, { again: () => this.on.restart() }));
+    if (!this.power) void this.flicker(true);
+    this.ui.append(
+      clearResult(this.session, { again: () => this.on.restart(), next: this.on.next }),
+    );
   }
 
   private async finishOver(): Promise<void> {

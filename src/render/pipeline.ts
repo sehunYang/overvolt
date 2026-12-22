@@ -32,6 +32,7 @@ uniform sampler2D uTexture;
 uniform vec4 uBoard;                 // x, y, w, h (판 테두리까지)
 uniform vec2 uLamp;                  // 천장 조명 x, 세기 0..1
 uniform vec4 uBulbs[${MAX_BULBS}];   // x, y, 밝기
+uniform vec3 uDark;                  // 손전등 x, y, 정전 0..1
 const vec2 SIZE = vec2(${WORLD_W}.0, ${WORLD_H}.0);
 
 float bayer(vec2 p) {
@@ -46,22 +47,27 @@ void main() {
   vec2 p = floor(vUV * SIZE);
   float b = bayer(p);
   vec3 rgb = c.rgb;
+  float glow = 0.0;
+  for (int i = 0; i < ${MAX_BULBS}; i++) {
+    float s = uBulbs[i].z;
+    if (s <= 0.0) continue;
+    float r = (distance(p, uBulbs[i].xy) + (b - 7.5) * 1.2) / sqrt(s);
+    glow += (r < 48.0 ? 0.55 : r < 80.0 ? 0.35 : r < 112.0 ? 0.15 : 0.0) * min(1.0, 0.4 + s * 0.6);
+  }
+  // 정전(spec 2.3b): 손전등 둘레 약 1.2칸과 켜진 전구 둘레만 보인다
+  float t0 = distance(p, uDark.xy) + (b - 7.5) * 1.2;
+  float torch = t0 < 84.0 ? 1.0 : t0 < 102.0 ? 0.68 : t0 < 118.0 ? 0.42 : 0.0;
+  float seen = max(torch, min(1.0, glow * 1.9)) * uDark.z;
   if (p.x >= uBoard.x && p.y >= uBoard.y && p.x < uBoard.x + uBoard.z && p.y < uBoard.y + uBoard.w) {
     vec2 q = vec2((p.x - uLamp.x) / 470.0, (p.y - 330.0) / 330.0);
     float d = dot(q, q) + (b - 7.5) / 16.0 * 0.12;
     float pool = d < 0.30 ? 1.0 : d < 0.55 ? 0.74 : d < 0.85 ? 0.52 : d < 1.2 ? 0.36 : 0.24;
     float k = mix(0.24, pool, uLamp.y);
-    float glow = 0.0;
-    for (int i = 0; i < ${MAX_BULBS}; i++) {
-      float s = uBulbs[i].z;
-      if (s <= 0.0) continue;
-      float r = (distance(p, uBulbs[i].xy) + (b - 7.5) * 1.2) / sqrt(s);
-      glow += (r < 48.0 ? 0.55 : r < 80.0 ? 0.35 : r < 112.0 ? 0.15 : 0.0) * min(1.0, 0.4 + s * 0.6);
-    }
     // 스스로 빛나는 것(전류 흐르는 도선, 켜진 전구)은 어두운 곳에서도 제 밝기
     bool warm = c.r > 0.784 && c.g > 0.667 && c.b < 0.784;
     bool white = c.r > 0.902 && c.g > 0.902;
-    if (warm || white) k = max(k, 1.0);
+    if ((warm || white) && uDark.z < 0.5) k = max(k, 1.0);
+    k = max(k, seen);
     rgb = c.rgb * k + vec3(1.0, 0.84, 0.47) * glow * 0.55 * (c.rgb + vec3(0.15, 0.15, 0.1));
     float bottom = uBoard.y + uBoard.w - 20.0;
     if (p.y >= ${LAMP_Y}.0 && p.y < bottom) {
@@ -73,6 +79,11 @@ void main() {
         if (b / 16.0 <= a / 0.16 * 0.9 + 0.1) rgb += vec3(1.0, 0.93, 0.78) * a * uLamp.y;
       }
     }
+  } else {
+    // 과부하 게이지는 스스로 빛나는 계기라 정전에도 읽힌다
+    bool meter = p.y < 92.0 && p.x > 200.0 && p.x < 545.0;
+    // 화면 바탕색보다 어두워지지는 않는다(빈 곳에 손전등 테두리가 비치지 않게)
+    rgb = max(rgb * max(mix(1.0, meter ? 0.7 : 0.24, uDark.z), seen), min(rgb, vec3(0.055)));
   }
   finalColor = vec4(min(rgb, vec3(1.0)), 1.0);
 }`;
@@ -128,7 +139,12 @@ export class Pipeline {
   private readonly lightMesh: Mesh<Geometry, Shader>;
   private readonly screenMesh: Mesh<Geometry, Shader>;
   private readonly screen = new Container();
-  private readonly light: { uBoard: Float32Array; uLamp: Float32Array; uBulbs: Float32Array };
+  private readonly light: {
+    uBoard: Float32Array;
+    uLamp: Float32Array;
+    uBulbs: Float32Array;
+    uDark: Float32Array;
+  };
   private readonly out: { uSize: Float32Array; uScale: number };
 
   private constructor(readonly renderer: Renderer) {
@@ -139,6 +155,7 @@ export class Pipeline {
       uSize: { value: full(), type: 'vec2<f32>' },
       uBoard: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLamp: { value: new Float32Array([WORLD_W / 2, 1]), type: 'vec2<f32>' },
+      uDark: { value: new Float32Array(3), type: 'vec3<f32>' },
       uBulbs: { value: new Float32Array(MAX_BULBS * 4), type: 'vec4<f32>', size: MAX_BULBS },
     });
     this.screenMesh = quad(upscaleFragment, this.lit, {
@@ -178,6 +195,11 @@ export class Pipeline {
   /** 천장 조명 세기 0..1 (정전은 0) */
   setLamp(level: number): void {
     this.light.uLamp[1] = level;
+  }
+
+  /** 정전 0..1과 손전등 자리 */
+  setDark(level: number, x: number, y: number): void {
+    this.light.uDark.set([x, y, level]);
   }
 
   setBulbs(bulbs: readonly BulbLight[]): void {

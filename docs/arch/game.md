@@ -41,6 +41,9 @@
 - `rot`: 0 = 가로(+극·기준 단자가 왼쪽), 90 = 세로(위), 180 = 가로(오른쪽), 270 = 세로(아래).
 - 고정 소자 `id`를 안 적으면 `F0`, `F1`… 목표의 `target`은 고정 소자 id를 가리키고 종류도 검사한다(lit → bulb 등).
 - 기본값: `hold` 1.5초, `ink.max` = round(par.wires × 1.5), `ink.regen` 0.5칸/초.
+- `lit`은 `target`(고정 전구) 또는 `count`(판 위 아무 전구 개수) 중 하나를 쓴다. `switch`는 전구를 스위치로 껐다 켠 것을 센다(`StageRules.switchedOff`).
+- `blackout: true`는 화면만 어둡게 한다(규칙·리플레이에는 영향 없음).
+- 스테이지마다 모범 풀이로 별 셋이 되는지 `tests/game/chapter1.test.ts`가 확인한다. 데이터를 고치면 함께 돌린다.
 - 잘못된 곳은 **전부 모아서** 경로와 함께 알려준다. 예: `stage.fixed[0].V: 숫자여야 합니다`.
 
 ## 도선 전류 (`src/sim/wires.ts`)

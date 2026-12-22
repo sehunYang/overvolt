@@ -11,7 +11,13 @@ import {
 } from '../../src/game';
 import type { Meter, Resistor } from '../../src/sim';
 
-const stage = parseStage(stage15);
+/** 규칙 검사는 스테이지 밸런스 조정에 흔들리지 않게 빠른 템포로 고정한다. */
+const stage = parseStage({
+  ...stage15,
+  conveyor: { ...stage15.conveyor, interval: 4.5, fuse: 12 },
+  ink: { max: 18, regen: 0.5 },
+  par: { time: 35, parts: 1, wires: 12 },
+});
 
 /** 칸 경로 → 도선 명령 */
 const wires = (...path: Cell[]): Command[] =>

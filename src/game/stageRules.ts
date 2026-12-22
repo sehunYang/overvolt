@@ -9,7 +9,7 @@ import {
 import type { BoardResult, BoardState } from './board';
 import type { Command } from './commands';
 import { Conveyor, type BeltItem } from './conveyor';
-import { evaluate, type ObjectiveStatus } from './objectives';
+import { evaluate, isLit, type ObjectiveStatus } from './objectives';
 import { toPartSpec, type StageDef } from './stage';
 import { TICK_HZ } from './ticker';
 
@@ -78,6 +78,11 @@ export class StageRules {
   objectives: ObjectiveStatus[];
   result: StageResult | null = null;
   readonly answered = new Set<number>();
+  /** switch 목표: 전구가 켜져 있을 때 스위치를 열어 끈 적이 있는가 */
+  readonly switchedOff = new Set<number>();
+  /** 지난 틱의 닫힌 스위치와 켜져 있던 switch 목표 */
+  private closedBefore = new Set<string>();
+  private readonly litBefore = new Set<number>();
   private readonly batteryDown = new Map<string, number>();
   private readonly tracker = new WheatstoneTracker();
   private readonly bonusGiven = new Set<string>();
@@ -235,10 +240,36 @@ export class StageRules {
       return;
     }
 
-    const ctx = { circuit, board, answered: this.answered };
+    this.watchSwitches(circuit, board);
+    const ctx = {
+      circuit,
+      board,
+      answered: this.answered,
+      switchedOff: this.switchedOff,
+    };
     this.objectives = this.stage.objectives.map((o, i) => evaluate(o, i, ctx));
     this.holdTicks = this.objectives.every((o) => o.met) ? this.holdTicks + 1 : 0;
     if (this.holdTicks >= this.holdTarget) this.clear(board, tick);
+  }
+
+  /** 켜져 있던 전구가 스위치를 여는 순간 꺼졌는지 본다. */
+  private watchSwitches(circuit: Circuit, board: BoardState): void {
+    if (!this.stage.objectives.some((o) => o.kind === 'switch')) return;
+    const closed = new Set<string>();
+    let opened = false;
+    for (const { spec } of board.partList) {
+      if (spec.kind !== 'switch') continue;
+      if (spec.closed) closed.add(spec.id);
+      else if (this.closedBefore.has(spec.id)) opened = true;
+    }
+    this.closedBefore = closed;
+    this.stage.objectives.forEach((o, i) => {
+      if (o.kind !== 'switch') return;
+      const lit = isLit(circuit, o.target, o.min);
+      if (opened && !lit && this.litBefore.has(i)) this.switchedOff.add(i);
+      if (lit) this.litBefore.add(i);
+      else this.litBefore.delete(i);
+    });
   }
 
   private explode(item: BeltItem, reason: ExplodeReason): void {
@@ -278,6 +309,7 @@ export class StageRules {
       this.holdTicks,
       this.held && [this.held.item.id, this.held.item.fuseLeft, this.held.orient],
       [...this.answered],
+      [...this.switchedOff],
       [...this.batteryDown],
       this.conveyor.snapshot(),
     ];

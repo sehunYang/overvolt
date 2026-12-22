@@ -1,0 +1,84 @@
+{
+  "id": "1-B",
+  "chapter": 1,
+  "title": "stage.1-B.title",
+  "board": {
+    "w": 8,
+    "h": 5,
+    "blocked": [[5, 2]]
+  },
+  "blackout": true,
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "bulb",
+      "id": "A",
+      "x": 3,
+      "y": 2,
+      "rot": 90,
+      "R": 12,
+      "P": 3
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "bulb",
+        "R": 12,
+        "P": 3
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "bulb",
+        "R": 12,
+        "P": 3
+      },
+      {
+        "type": "switch"
+      },
+      {
+        "type": "resistor",
+        "R": 5,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 26,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "lit",
+      "target": "A",
+      "min": 0.9,
+      "max": 1.1
+    },
+    {
+      "kind": "lit",
+      "count": 2,
+      "min": 0.2,
+      "max": 0.3
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 28,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 90,
+    "parts": 2,
+    "wires": 13
+  },
+  "debrief": "debrief.1-B"
+}

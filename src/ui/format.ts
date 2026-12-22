@@ -31,11 +31,15 @@ export function partLabel(d: PartDef): string {
   }
 }
 
+/** 이름표를 달 전구인가: id가 대문자 한 글자(A, B…)일 때만 이름을 보인다. */
+export const bulbName = (id: string) => (/^[A-Z]$/.test(id) ? id : '');
+
 export function objectiveText(o: ObjectiveDef): string {
   const g = ko.goal;
   switch (o.kind) {
     case 'lit':
-      return g.lit(o.min, o.max);
+      if ('count' in o) return g.lit(o.count > 1 ? `${o.count}개` : '', o.min, o.max);
+      return g.lit(bulbName(o.target), o.min, o.max);
     case 'current':
       return g.current(`${((o.min + o.max) / 2).toFixed(2)} A`);
     case 'voltage':
@@ -47,8 +51,13 @@ export function objectiveText(o: ObjectiveDef): string {
   }
 }
 
+/** 두 단자 사이의 지금 합성저항. 이어지지 않았으면 끊김 */
+export const ohmsNow = (v: number | null) =>
+  v === null || !Number.isFinite(v) || v > 1e6 ? ko.goal.open : ko.goal.now(`${trim(v, 1)} Ω`);
+
 const GOAL_ICON: Record<ObjectiveDef['kind'], string> = {
   lit: 'lit',
+  switch: 'lit',
   current: 'current',
   voltage: 'voltage',
   resistance: 'resistance',

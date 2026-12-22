@@ -12,6 +12,11 @@ const stageFiles = import.meta.glob<unknown>('../content/stages/*.json', {
   eager: true,
 });
 
+/** 1-1 … 1-9, 1-B, 2-1 … 순서 */
+const stageIds = Object.keys(stageFiles)
+  .map((p) => p.slice(p.lastIndexOf('/') + 1, -'.json'.length))
+  .sort();
+
 function loadStage(id: string): StageDef {
   const raw = stageFiles[`../content/stages/${id}.json`];
   if (!raw) throw new Error(`스테이지가 없습니다: ${id}`);
@@ -42,15 +47,23 @@ async function start(app: HTMLElement): Promise<void> {
   fit();
   window.addEventListener('resize', fit);
 
-  const stage = loadStage(new URLSearchParams(location.search).get('stage') ?? '1-5');
+  let id = new URLSearchParams(location.search).get('stage') ?? stageIds[0]!;
   let screen: PlayScreen;
   const open = () => {
-    pipeline.setLamp(1);
-    screen = new PlayScreen(stage, pipeline, atlas, canvas, ui, {
+    const next = stageIds[stageIds.indexOf(id) + 1];
+    screen = new PlayScreen(loadStage(id), pipeline, atlas, canvas, ui, {
       restart: () => {
         screen.destroy();
         open();
       },
+      next: next
+        ? () => {
+            id = next;
+            history.replaceState(null, '', `?stage=${id}`);
+            screen.destroy();
+            open();
+          }
+        : null,
     });
     // 개발용: 브라우저 콘솔과 자동 확인에서 상태를 본다.
     if (import.meta.env.DEV) (window as unknown as { overvolt: PlayScreen }).overvolt = screen;
