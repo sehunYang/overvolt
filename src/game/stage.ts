@@ -391,6 +391,12 @@ export function parseStage(raw: Json): StageDef {
   return stage;
 }
 
+/**
+ * 스테이지 전지의 내부저항 기본값 Ω (D27). 엔진 기본값 0.1 Ω보다 작게 두어 6 V·12 Ω이 0.50 A로 읽히게 한다.
+ * 단락 전류는 여전히 정격을 크게 넘으므로 폭발 규칙은 그대로다. 스테이지 JSON의 `r`이 있으면 그 값을 쓴다.
+ */
+export const STAGE_BATTERY_R = 0.01;
+
 /** PartDef + 위치·방향 → 회로 엔진 소자 */
 export function toPartSpec(
   def: PartDef,
@@ -409,7 +415,7 @@ export function toPartSpec(
         ...pos,
         kind: 'battery',
         emf: def.V!,
-        ...opt('r', def.r),
+        r: def.r ?? STAGE_BATTERY_R,
         ...opt('capacity', def.capacity),
         ...opt('ratedCurrent', def.Imax),
       };

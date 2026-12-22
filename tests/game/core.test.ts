@@ -202,19 +202,19 @@ function solve15(): Command[] {
 describe('게임 세션', () => {
   const stage = parseStage(stage15);
 
-  it('스테이지 1-5를 풀면 전류계가 6/12.1 A를 읽는다', () => {
+  it('스테이지 1-5를 풀면 전류계가 6/12.01 A를 읽는다', () => {
     const s = new GameSession(stage, { seed: 1, mode: 'sandbox' });
     for (const c of solve15()) s.input(c);
     s.run(60); // 1초
     expect(s.circuit.time).toBeCloseTo(1, 9);
     // 전류계 내부저항 0.1 mΩ만큼의 차이 → 소수 넷째 자리
-    expect((s.circuit.get('A1') as Meter).current).toBeCloseTo(6 / 12.1, 4);
+    expect((s.circuit.get('A1') as Meter).current).toBeCloseTo(6 / 12.01, 4);
     expect(s.drainEvents()).toEqual([]);
     // 도선 칸 17개 → 잉크 18 − 17 + 1초 충전 0.5
     expect(s.ink.value).toBeCloseTo(1.5, 9);
     // 도선 전류도 보인다
     const flow = s.wireFlow();
-    expect(flow.cells.get('6,0')!.B!).toBeCloseTo(6 / 12.1, 4);
+    expect(flow.cells.get('6,0')!.B!).toBeCloseTo(6 / 12.01, 4);
   });
 
   it('잉크가 모자라면 그 구간은 거절되고 이벤트가 남는다', () => {

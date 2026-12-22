@@ -9,7 +9,7 @@ import {
   type GameEvent,
   type StageEvent,
 } from '../../src/game';
-import type { Resistor } from '../../src/sim';
+import type { Meter, Resistor } from '../../src/sim';
 
 const stage = parseStage(stage15);
 
@@ -184,11 +184,21 @@ describe('스테이지 1-5 클리어', () => {
     expect(r.heat).toBeLessThan(0.55); // 3 W / (1.2 × 5 W) ≈ 0.5
   });
 
+  it('전지 내부저항은 0.01 Ω: 교과서 값 0.50 A로 읽힌다, JSON의 r이 우선 (D27)', () => {
+    const s = new GameSession(stage, { seed: 1, mode: 'sandbox' });
+    const part = toPartSpec(stage.conveyor.items[0]!, 'P1', 3, 0);
+    play(s, [{ type: 'place', part }, ...LOOP_15]);
+    s.run(1);
+    expect((s.circuit.get('A1') as Meter).current.toFixed(2)).toBe('0.50');
+    expect(toPartSpec({ type: 'battery', V: 6 }, 'E', 0, 0)).toMatchObject({ r: 0.01 });
+    expect(toPartSpec({ type: 'battery', V: 6, r: 1 }, 'E', 0, 0)).toMatchObject({ r: 1 });
+  });
+
   it('잘못된 저항(5 Ω)은 과전력으로 소손 → 게이지 +25%, 치워도 버리기 벌점 없음', () => {
     const s = new GameSession(stage, { seed: 1 });
     s.run(271); // C2(5 Ω) 도착
     play(s, [{ type: 'pick', item: 'C2' }, { type: 'put', cell: [3, 0] }, ...LOOP_15]);
-    expect(s.rules!.objectives[0]!.met).toBe(false); // 6/5.1 A
+    expect(s.rules!.objectives[0]!.met).toBe(false); // 6/5.01 A
     s.run(180);
     expect(stageEvents(s.drainEvents()).some((e) => e.type === 'overload')).toBe(false); // 5 W(D26): 3초는 버틴다
     s.run(220); // 약 6초에 소손
