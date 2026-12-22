@@ -34,7 +34,7 @@ export const ko = {
       '놓은 부품을 꾹 눌러 끌면 다른 칸으로 옮길 수 있습니다.',
     ],
     '1-3': [
-      '부품을 든 채 회전 버튼을 누르면 돌아갑니다.',
+      '회전 버튼으로 방향을 먼저 정하고, 부품을 끌어다 놓으세요.',
       '쓰지 않을 부품은 퓨즈가 다 타기 전에 왼쪽 통에 버리세요.',
     ],
   } as Record<string, string[] | undefined>,
@@ -46,7 +46,7 @@ export const ko = {
   touch: {
     wire: '도선',
     erase: '지우개',
-    rotate: '회전',
+    rotate: { h: '회전: 가로', v: '회전: 세로' },
     pause: '멈춤',
     ink: '잉크',
     hint: {
@@ -55,8 +55,8 @@ export const ko = {
     },
   },
   phone: {
-    turn: '휴대폰을 가로로 돌려 주세요',
-    landscape: '가로로 보기',
+    immerse: '몰입감 있는 플레이를 위해\n전체 화면으로 즐겨 주세요.',
+    turn: '휴대폰을 가로로 돌리면 이어집니다.',
     fullscreen: '전체 화면',
     leaveFullscreen: '전체 화면 끄기',
   },

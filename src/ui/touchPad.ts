@@ -10,6 +10,7 @@ const ART = { w: 52, h: 52 };
 class TouchButton {
   readonly root: HTMLButtonElement;
   private readonly art: HTMLElement;
+  private readonly label = el('span');
   private on = false;
 
   constructor(
@@ -20,10 +21,10 @@ class TouchButton {
   ) {
     this.art = strip(`touch_idle_${kind}`, { ...ART, n: 1, fps: 1, scale });
     this.root = el('button', { class: `touch touch-${kind}` }, this.art);
-    if (kind !== 'pause') this.root.append(el('span', { text: label }));
+    if (kind !== 'pause') this.root.append(this.label);
+    this.name(label);
     this.root.type = 'button';
     this.root.tabIndex = -1;
-    this.root.setAttribute('aria-label', label);
     // 다른 손가락이 판을 누르고 있어도 바로 듣게 click 대신 pointerdown을 쓴다.
     this.root.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -32,6 +33,11 @@ class TouchButton {
         .catch(() => undefined);
       onPress();
     });
+  }
+
+  name(label: string): void {
+    this.label.textContent = label;
+    this.root.setAttribute('aria-label', label);
   }
 
   light(on: boolean): void {
@@ -57,6 +63,8 @@ class TouchButton {
 export class TouchPad {
   readonly root = el('div', { class: 'touch-pad' });
   tool: Tool = 'wire';
+  /** 집는 소자를 세로로 놓을지. 회전 버튼으로 바꾸고, 바꿀 때까지 그대로다 */
+  vertical = false;
   private readonly wire: TouchButton;
   private readonly erase: TouchButton;
   private readonly rotate: TouchButton;
@@ -70,7 +78,7 @@ export class TouchPad {
     const t = ko.touch;
     this.wire = new TouchButton('wire', t.wire, 3, () => this.pick('wire'));
     this.erase = new TouchButton('erase', t.erase, 3, () => this.pick('erase'));
-    this.rotate = new TouchButton('rotate', t.rotate, 3.9, on.rotate);
+    this.rotate = new TouchButton('rotate', t.rotate.h, 3.9, on.rotate);
     const pause = new TouchButton('pause', t.pause, 2.75, on.pause);
     this.tube.append(this.fill);
     this.root.append(
@@ -84,6 +92,11 @@ export class TouchPad {
     this.pick('wire');
   }
 
+  turn(): void {
+    this.vertical = !this.vertical;
+    this.rotate.name(ko.touch.rotate[this.vertical ? 'v' : 'h']);
+  }
+
   private pick(tool: Tool): void {
     this.tool = tool;
     this.wire.light(tool === 'wire');
@@ -94,7 +107,6 @@ export class TouchPad {
   update(ink: { value: number; max: number }, holding: boolean): void {
     const hint = holding ? '' : ko.touch.hint[this.tool];
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
-    this.rotate.root.classList.toggle('dim', !holding);
     const units = Math.floor(ink.value + 1e-9);
     if (units === this.units) return;
     const empty = units < 1;

@@ -126,7 +126,7 @@ export class PlayScreen {
     this.hud = new Hud(this.session, this.meters, phone);
     this.pad = phone
       ? new TouchPad({
-          rotate: () => this.held && this.send({ type: 'rotate' }),
+          rotate: () => this.turn(),
           pause: () => this.togglePause(),
         })
       : null;
@@ -284,7 +284,7 @@ export class PlayScreen {
       'keydown',
       (e) => {
         if (e.code === 'Escape' && !e.repeat) this.togglePause();
-        else if (e.code === 'KeyR' && !e.repeat && this.held) this.send({ type: 'rotate' });
+        else if (e.code === 'KeyR' && !e.repeat) this.turn();
       },
       { signal },
     );
@@ -298,6 +298,14 @@ export class PlayScreen {
     return this.session.rules?.held ?? null;
   }
 
+  /** 든 소자를 돌린다. 휴대폰은 빈손일 때도 다음에 집을 소자의 방향을 바꿔 둔다(한 손 조작) */
+  private turn(): void {
+    if (!this.running || this.pause) return;
+    if (this.held || this.down?.picked) this.send({ type: 'rotate' });
+    else if (!this.pad || this.lifted) return;
+    this.pad?.turn();
+  }
+
   private press(): void {
     const { x, y } = this.pointer;
     const cell = this.board.cellAt(x, y);
@@ -307,6 +315,7 @@ export class PlayScreen {
     if (item) {
       this.send({ type: 'pick', item: item.id });
       this.down.picked = true;
+      if (this.pad?.vertical) this.send({ type: 'rotate' });
       return;
     }
     if (!cell) return;
@@ -339,7 +348,7 @@ export class PlayScreen {
 
   private pressRight(): void {
     if (this.held) {
-      this.send({ type: 'rotate' });
+      this.turn();
       return;
     }
     const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
@@ -414,7 +423,7 @@ export class PlayScreen {
 
   private wheel(dir: number): void {
     if (this.held) {
-      this.send({ type: 'rotate' });
+      this.turn();
       return;
     }
     const part = this.hovered()?.spec;

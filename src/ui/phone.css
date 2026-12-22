@@ -43,6 +43,8 @@
 }
 .turn p {
   margin: 0;
+  white-space: pre-line;
+  line-height: 1.5;
 }
 .phone .turn .btn {
   width: 280px;
@@ -197,9 +199,6 @@
 .touch-rotate {
   right: calc(158px - var(--side));
   top: 610px;
-}
-.touch-rotate.dim {
-  filter: brightness(0.6);
 }
 .touch-pause {
   right: calc(26px - var(--side));
