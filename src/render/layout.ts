@@ -2,6 +2,7 @@
  * 화면 배치(승인 시안 v3.65). 단위는 도트, 전체 1280×720. 1920×1080에서 1도트 = 1.5 px이다.
  * DOM 화면(글자·메뉴)은 같은 비율의 1920×1080 좌표를 쓴다(도트 × DOM_K).
  */
+/** 가운데 부분의 폭. 휴대폰에서는 양옆으로 더 넓어진다(Pipeline.side) */
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
 export const DOM_K = 1.5;
@@ -49,8 +50,34 @@ export interface BoardRect {
 }
 
 /** 칸 수에 맞춘 판 영역(칸만, 테두리 제외) */
-export function boardRect(cols: number, rows: number, centerX = BOARD_CX): BoardRect {
+export function boardRect(
+  cols: number,
+  rows: number,
+  centerX = BOARD_CX,
+  centerY = BOARD_CY,
+): BoardRect {
   const w = cols * CELL;
   const h = rows * CELL;
-  return { x: centerX - w / 2, y: BOARD_CY - h / 2, w, h };
+  return { x: centerX - w / 2, y: centerY - h / 2, w, h };
 }
+
+/**
+ * 휴대폰 가로 배치(승인 시안 v3.65). 세로는 늘 720도트이고, 가로는 화면 비율만큼 양옆으로 넓어진다.
+ * 가운데(판·벨트)는 PC와 같은 좌표를 쓰고, 콘솔과 위 띠는 화면 양끝에서 잰다.
+ */
+export const PHONE = {
+  minW: 1560,
+  maxW: 2100,
+  boardX: 640,
+  boardY: 362,
+  strip: 100,
+  /** 양옆 콘솔: 화면 끝에서 떨어진 거리, 위, 폭, 높이 */
+  console: { edge: 9, y: 109, w: 333, h: 504 },
+  /** 계기 왼쪽 끝(왼쪽 끝에서)과 위 */
+  gaugeX: 30,
+  gaugeY: [140, 336],
+  /** 과부하 게이지(오른쪽 끝에서) */
+  overvolt: { right: 440, y: 18 },
+  /** 들고 있는 소자를 보여 주는 자리(오른쪽 끝에서) */
+  hand: { right: 175, y: 186 },
+} as const;

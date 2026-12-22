@@ -157,6 +157,9 @@ export class StageRules {
         this.burnt.delete(cmd.id);
         return r;
       }
+      case 'move':
+        // 소손된 소자는 옮길 수 없고 치우기만 된다. 나머지는 보드가 처리한다.
+        return this.isBurnt(cmd.id) ? { ok: false, reason: 'not_allowed' } : null;
       case 'answer': {
         // D14: 미지 저항이 팔에 들어간 휘트스톤 다리가 평형일 때만 답할 수 있다. 오답은 게이지 +25%.
         const obj = this.stage.objectives[cmd.objective];
@@ -175,6 +178,11 @@ export class StageRules {
       default:
         return null;
     }
+  }
+
+  /** 소손된 소자인가 */
+  isBurnt(id: string): boolean {
+    return this.burnt.has(id);
   }
 
   private discard(id: string): void {

@@ -1,3 +1,4 @@
+import { phone } from '../app/device';
 import type { ConceptText } from '../i18n/stages';
 import { ko } from '../i18n/ko';
 import { button, el, metal, pic } from './dom';
@@ -15,7 +16,7 @@ export function conceptCard(
   on: { start: () => void; back: () => void },
 ): HTMLElement {
   const start = button(ko.play.start, on.start, true);
-  const how = ko.how[id];
+  const how = (phone ? ko.howTouch : ko.how)[id];
   const root = el(
     'div',
     { class: 'page' },

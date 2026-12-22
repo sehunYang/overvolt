@@ -218,6 +218,23 @@ export class BoardState {
     return ok(p.spec);
   }
 
+  /** 배치한 소자를 빈 칸으로 옮긴다. 도선은 그대로 둔다. */
+  move(id: string, x: number, y: number): BoardResult {
+    const p = this.parts.get(id);
+    if (!p) return no('not_found');
+    if (p.fixed) return no('fixed');
+    const bad = this.usable(x, y);
+    if (bad) return no(bad);
+    const k = this.key(x, y);
+    if (this.partAt.get(k) === id) return ok(undefined);
+    if (this.partAt.has(k) || this.wires.has(k)) return no('occupied');
+    this.partAt.delete(this.key(p.spec.x, p.spec.y));
+    this.partAt.set(k, id);
+    p.spec = { ...p.spec, x, y };
+    this.version++;
+    return ok(undefined);
+  }
+
   toggleSwitch(id: string): BoardResult<boolean> {
     const p = this.parts.get(id);
     if (!p) return no('not_found');

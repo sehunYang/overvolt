@@ -1,0 +1,381 @@
+/* 휴대폰 가로 배치 (승인 시안 v3.65, spec 7).
+   좌표는 PC와 같은 1920×1080이고, 양옆으로 --side만큼 더 보인다. 글자는 손바닥 화면에서 읽히게 키운다. */
+.phone body {
+  overscroll-behavior: none;
+}
+.phone #ui {
+  overflow: visible;
+}
+.phone .page {
+  overflow: visible;
+}
+.phone .backdrop,
+.phone .menu-page > .strip:first-child {
+  transform: scale(var(--cover));
+}
+.phone .overlay {
+  inset: 0 calc(-1 * var(--side));
+}
+.phone .btn {
+  width: 330px;
+  height: 96px;
+  font-size: 38px;
+}
+
+/* 세로로 들었을 때 */
+.turn {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 24px;
+  background: #0e0e0f;
+  text-align: center;
+  font-size: 20px;
+  word-break: keep-all;
+}
+.turn[hidden] {
+  display: none;
+}
+.turn p {
+  margin: 0;
+}
+.phone .turn .btn {
+  width: 280px;
+  height: 80px;
+  font-size: 21px;
+}
+.turn-phone {
+  width: 62px;
+  height: 108px;
+  border: 4px solid var(--yellow);
+  border-radius: 10px;
+  animation: turn 2.4s ease-in-out infinite;
+}
+@keyframes turn {
+  0%,
+  25% {
+    transform: none;
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+/* 위 띠 */
+.phone .stage-no {
+  left: calc(52px - var(--side));
+  top: 48px;
+  font-size: 52px;
+}
+.phone .time {
+  left: calc(200px - var(--side));
+  top: 48px;
+  width: 170px;
+  font-size: 52px;
+}
+.phone .goals {
+  left: calc(420px - var(--side));
+  right: calc(690px - var(--side));
+  top: 22px;
+  display: flex;
+  gap: 24px;
+}
+.phone .goals h2 {
+  display: none;
+}
+.phone .goal {
+  flex: 1;
+  flex-direction: row;
+  gap: 12px;
+  margin: 0;
+  height: 96px;
+  font-size: 32px;
+  line-height: 1.2;
+  text-align: left;
+}
+.phone .goal > .strip {
+  flex: none;
+}
+.phone .goal .now {
+  display: block;
+}
+.phone .hold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 98px;
+}
+
+/* 왼쪽 콘솔: 계기와 잉크 */
+.phone .gauge .value {
+  font-size: 30px;
+  top: 177px;
+}
+.phone .gauge .tag {
+  font-size: 28px;
+  top: -20px;
+}
+.touch-pad {
+  inset: 0;
+}
+.touch-how {
+  left: calc(56px - var(--side));
+  top: 216px;
+  width: 300px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 30px;
+  line-height: 1.45;
+  word-break: keep-all;
+  color: #a4a19c;
+}
+.touch-how li + li {
+  margin-top: 30px;
+}
+.touch-ink {
+  position: absolute;
+  left: calc(368px - var(--side));
+  top: 206px;
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 30px;
+}
+.touch-ink > .strip {
+  position: relative;
+}
+.touch-ink i {
+  position: absolute;
+  left: 60px;
+  bottom: 80px;
+  width: 20px;
+  background: repeating-linear-gradient(0deg, #f2c14e 0 32px, #8a5f22 32px 36px, #f2c14e 36px 40px);
+}
+.touch-ink i.low {
+  background: #d2432f;
+}
+.touch-ink b {
+  font:
+    700 32px/1 Tektur,
+    sans-serif;
+  color: var(--yellow);
+}
+
+/* 오른쪽 콘솔: 오른손 엄지가 닿는 버튼 */
+.touch {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  font:
+    28px/1 Orbit,
+    sans-serif;
+  color: #c9c5be;
+}
+.touch span {
+  display: block;
+  margin-top: -8px;
+}
+.touch-wire {
+  right: calc(294px - var(--side));
+  top: 384px;
+}
+.touch-erase {
+  right: calc(74px - var(--side));
+  top: 384px;
+}
+.touch-rotate {
+  right: calc(158px - var(--side));
+  top: 610px;
+}
+.touch-rotate.dim {
+  filter: brightness(0.6);
+}
+.touch-pause {
+  right: calc(26px - var(--side));
+  top: 4px;
+}
+.touch-hint {
+  position: absolute;
+  right: calc(50px - var(--side));
+  top: 216px;
+  width: 430px;
+  margin: 0;
+  text-align: center;
+  font-size: 32px;
+  line-height: 1.4;
+  word-break: keep-all;
+  color: #a4a19c;
+}
+
+/* 판과 벨트 */
+.phone .tag-plate {
+  padding: 2px 8px 4px;
+  font-size: 28px;
+}
+.phone .tag-plate.bare {
+  font-size: 34px;
+}
+.phone .belt-note {
+  font-size: 34px;
+}
+.phone .count {
+  left: 780px;
+}
+.phone .banner {
+  left: 576px;
+}
+
+/* 결과와 실패 */
+.phone .result {
+  width: 1760px;
+  padding: 0 70px;
+}
+.phone .result .title {
+  font-size: 60px;
+}
+.phone .result .sub {
+  margin-top: 6px;
+  font-size: 32px;
+}
+.phone .stars {
+  margin: -14px 0 0;
+}
+.phone .star p {
+  width: 480px;
+  margin-top: -22px;
+  font-size: 30px;
+}
+.phone .row {
+  font-size: 32px;
+  line-height: 42px;
+}
+.phone .row b {
+  font-size: 32px;
+  line-height: 42px;
+}
+.phone .total .label {
+  font-size: 36px;
+}
+.phone .total .sum {
+  font-size: 52px;
+}
+.phone .buttons {
+  margin-top: 12px;
+}
+.phone .over .hint {
+  margin: 26px 0;
+  font-size: 38px;
+}
+
+/* 멈춤과 설정: 1도트 = 3 px */
+.phone .pause {
+  padding-top: 60px;
+}
+.phone .pause-box {
+  zoom: 1.5;
+}
+.phone .pause-box .btn {
+  width: 286px;
+  height: 82px;
+  font-size: 30px;
+}
+.phone .set-panel {
+  zoom: 1.5;
+}
+.phone .set-panel .btn {
+  width: 260px;
+  height: 74px;
+  font-size: 28px;
+}
+.phone .set-toggle .set-hint {
+  display: none;
+}
+.phone .set-toggle .set-name {
+  top: 26px;
+}
+
+/* 앞 화면 */
+.menu-full {
+  position: absolute;
+  right: calc(40px - var(--side));
+  top: 40px;
+}
+.phone .select-keys {
+  display: none;
+}
+.phone .select-head p {
+  font-size: 34px;
+}
+.phone .plate .no {
+  font-size: 50px;
+  top: 58px;
+}
+.phone .concept {
+  left: calc(60px - var(--side));
+  right: calc(60px - var(--side));
+  top: 40px;
+  width: auto;
+  height: 1000px;
+}
+.phone .concept-name {
+  font-size: 44px;
+}
+.phone .concept-hint {
+  font-size: 50px;
+  line-height: 1.45;
+}
+.phone .concept-how {
+  font-size: 44px;
+  line-height: 1.45;
+  padding-left: 40px;
+}
+
+/* 해설: 판은 왼쪽 끝에, 글은 남는 오른쪽 전부에 */
+.phone .debrief {
+  inset: 0 calc(-1 * var(--side));
+}
+.phone .debrief-note,
+.phone .debrief-work {
+  width: auto;
+  right: 24px;
+}
+.phone .debrief-note {
+  height: 424px;
+}
+.phone .debrief-work {
+  top: 580px;
+  height: 340px;
+}
+.phone .step-no {
+  font-size: 32px;
+}
+.phone .debrief .panel .step-text {
+  margin-top: 10px;
+  font-size: 40px;
+  line-height: 1.4;
+}
+.phone .debrief .panel .eq {
+  margin-top: 14px;
+  font-size: 46px;
+}
+.phone .debrief-tap,
+.phone .debrief-example {
+  font-size: 28px;
+}
+.phone .step-lamp {
+  font-size: 32px;
+}
+.phone .note-value {
+  font-size: 20px;
+}

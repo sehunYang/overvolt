@@ -14,6 +14,8 @@ export type Command =
   | { type: 'place'; part: PartSpec }
   /** 배치한 소자 회수(스테이지: 버리기 벌점, 소손된 소자는 벌점 없음) */
   | { type: 'remove'; id: string }
+  /** 배치한 소자를 빈 칸으로 옮기기(방향·상태 유지, 벌점 없음) */
+  | { type: 'move'; id: string; cell: Cell }
   | { type: 'toggle'; id: string }
   | { type: 'rheostat'; id: string; ohms: number }
   // ── 스테이지·아케이드 ──

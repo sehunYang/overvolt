@@ -112,6 +112,7 @@ export class DebriefScreen {
     this.glow.addChild(this.board.glow);
     pipeline.world.addChild(this.world);
     pipeline.glow.addChild(this.glow);
+    pipeline.setAnchor(true);
     pipeline.setBoard(this.board.rect, 20);
     pipeline.setLamp(1);
     pipeline.setDark(0);

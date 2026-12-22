@@ -1,6 +1,6 @@
 import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
-import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS } from '../render/layout';
+import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS, PHONE } from '../render/layout';
 import { Meter } from '../sim';
 import { dom, el, playStrip, strip } from './dom';
 import { clock, objectiveIcon, ohmsNow, objectiveText, ohms } from './format';
@@ -48,16 +48,26 @@ export class Hud {
   constructor(
     private readonly session: GameSession,
     private readonly meters: readonly MeterInfo[],
+    private readonly phone = false,
   ) {
     const { stage } = session;
     this.root.append(
       el('div', { class: 'stage-no metal' }, el('span', { text: stage.id })),
       this.time,
     );
+    // 계기가 없는 스테이지는 빈 왼쪽 콘솔에 조작 안내를 적는다.
+    if (phone && meters.length === 0) {
+      const lines = ko.howTouch[stage.id] ?? ko.howTouchDefault;
+      this.root.append(
+        el('ul', { class: 'touch-how' }, ...lines.map((text) => el('li', { text }))),
+      );
+    }
     meters.slice(0, GAUGES.length).forEach((m, i) => this.root.append(this.gauge(m, i)));
     const list = el('div', {
       class: 'goals',
-      style: { left: dom(GOALS.x + 32), top: dom(GOALS.y + 36), width: dom(GOALS.w - 56) },
+      style: phone
+        ? {}
+        : { left: dom(GOALS.x + 32), top: dom(GOALS.y + 36), width: dom(GOALS.w - 56) },
     });
     list.append(el('h2', { class: 'metal' }, el('span', { text: ko.goal.title })));
     for (const o of stage.objectives) {
@@ -65,7 +75,10 @@ export class Hud {
       const icon = strip(`goal_idle_${kind}`, { w: 64, h: 64, n: 1, fps: 1, scale: 1.5 });
       // 합성저항은 잴 계측기가 판에 없으므로 목표 칸에서 지금 값을 보여 준다.
       const now = o.kind === 'resistance' ? el('span', { class: 'now' }) : null;
-      const box = el('div', { class: 'goal' }, icon, el('span', { text: objectiveText(o) }), now);
+      const text = el('span', { text: objectiveText(o) });
+      const box = phone
+        ? el('div', { class: 'goal' }, icon, el('div', {}, text, now))
+        : el('div', { class: 'goal' }, icon, text, now);
       this.goals.push({ box, icon, kind, met: false, now });
       list.append(box);
     }
@@ -77,7 +90,7 @@ export class Hud {
         el('p', {
           class: 'belt-note',
           text: ko.play.wiresOnly,
-          style: { left: dom(BOARD_CX), top: dom(BELT_PART_Y) },
+          style: { left: dom(phone ? PHONE.boardX : BOARD_CX), top: dom(BELT_PART_Y) },
         }),
       );
     }
@@ -94,7 +107,12 @@ export class Hud {
       'div',
       {
         class: 'gauge',
-        style: { left: dom(g.x), top: dom(g.y), width: dom(GAUGE.w), height: dom(GAUGE.h) },
+        style: {
+          left: this.phone ? `calc(${dom(PHONE.gaugeX)} - var(--side))` : dom(g.x),
+          top: dom(this.phone ? PHONE.gaugeY[i]! : g.y),
+          width: dom(GAUGE.w),
+          height: dom(GAUGE.h),
+        },
       },
       el('span', { class: 'lo', text: scaleText(low) }),
       el('span', { class: 'mid', text: scaleText(half) }),

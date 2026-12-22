@@ -268,6 +268,8 @@ export class BoardView {
   private readonly charges = new Container();
   /** 도선에 전류 방향 화살표를 그린다(설정) */
   arrows = false;
+  /** 옮기려고 들어 올린 소자(원래 자리에 흐리게 남는다) */
+  lifted: string | null = null;
 
   constructor(
     private readonly atlas: Atlas,
@@ -275,10 +277,10 @@ export class BoardView {
     /** 계측기 id → 눈금 끝 값 */
     private readonly rangeOf: (id: string) => number,
     /** charge: true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
-    private readonly look: { centerX?: number; charge?: boolean } = {},
+    private readonly look: { centerX?: number; centerY?: number; charge?: boolean } = {},
   ) {
     const b = session.board;
-    this.rect = boardRect(b.width, b.height, look.centerX);
+    this.rect = boardRect(b.width, b.height, look.centerX, look.centerY);
     const { x, y, w, h } = this.rect;
     const frame = new Sprite(atlas.nine('panel', 16, (w + 40) / 2, (h + 40) / 2));
     frame.scale.set(2);
@@ -354,10 +356,11 @@ export class BoardView {
       const c = this.center(spec.x, spec.y);
       if (!v) {
         v = new PartView(this.atlas, spec, p.fixed);
-        v.root.position.set(c.x, c.y);
         this.views.set(spec.id, v);
         this.partLayer.addChild(v.root);
       }
+      v.root.position.set(c.x, c.y);
+      v.root.alpha = spec.id === this.lifted ? 0.3 : 1;
       v.update(spec, s, dt, this.rangeOf(spec.id));
       const el = s.circuit.get(spec.id);
       if (el instanceof Bulb && el.brightness > 0.02) {

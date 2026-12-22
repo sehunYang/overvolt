@@ -371,3 +371,50 @@ describe('스테이지 리플레이', () => {
     expect(again.rules!.gauge).toBe(s.rules!.gauge);
   });
 });
+
+describe('배치한 소자 옮기기(D33)', () => {
+  const ready = () => {
+    const s = new GameSession(stage, { seed: 1 });
+    s.run(4.5 * 60 * 2 + 2);
+    const item = s.rules!.conveyor.belt[0]!;
+    play(s, [
+      { type: 'pick', item: item.id },
+      { type: 'put', cell: [2, 1] },
+    ]);
+    s.drainEvents();
+    return { s, id: item.id };
+  };
+  const rejected = (s: GameSession) =>
+    s.drainEvents().flatMap((e) => (e.type === 'rejected' ? [e.reason] : []));
+
+  it('빈 칸으로 옮기면 방향은 그대로이고 벌점이 없다', () => {
+    const { s, id } = ready();
+    play(s, [{ type: 'move', id, cell: [4, 3] }]);
+    expect(s.board.part(id)!.spec).toMatchObject({ x: 4, y: 3, orient: 'h' });
+    expect(s.board.partAtCell(2, 1)).toBeUndefined();
+    expect(s.board.partAtCell(4, 3)!.spec.id).toBe(id);
+    expect(s.rules!.discards).toBe(0);
+    expect(rejected(s)).toEqual([]);
+  });
+
+  it('소자·도선·막힌 칸·판 밖으로는 못 옮기고, 고정 소자는 옮길 수 없다', () => {
+    const { s, id } = ready();
+    play(s, [
+      ...wires([1, 4], [2, 4]),
+      { type: 'move', id, cell: [0, 2] },
+      { type: 'move', id, cell: [1, 4] },
+      { type: 'move', id, cell: [3, 2] },
+      { type: 'move', id, cell: [9, 9] },
+      { type: 'move', id: 'F0', cell: [1, 1] },
+    ]);
+    expect(rejected(s)).toEqual(['occupied', 'occupied', 'blocked', 'out_of_board', 'fixed']);
+    expect(s.board.part(id)!.spec).toMatchObject({ x: 2, y: 1 });
+  });
+
+  it('소손된 소자는 옮길 수 없다', () => {
+    const { s, id } = ready();
+    s.rules!.onSimEvent({ kind: 'resistor', id } as never, s.tick);
+    play(s, [{ type: 'move', id, cell: [4, 3] }]);
+    expect(rejected(s)).toEqual(['not_allowed']);
+  });
+});

@@ -1,5 +1,6 @@
+import { canFullscreen, isFullscreen, phone, toggleFullscreen } from '../app/device';
 import { ko } from '../i18n/ko';
-import { el, metal, pic, strip } from './dom';
+import { button, el, metal, pic, strip } from './dom';
 import { keyNav } from './nav';
 
 function item(label: string, onClick: (() => void) | null): HTMLButtonElement {
@@ -11,6 +12,20 @@ function item(label: string, onClick: (() => void) | null): HTMLButtonElement {
   else b.disabled = true;
   // 마우스를 올린 버튼이 곧 고른 버튼이다.
   b.addEventListener('pointerenter', () => b.focus());
+  return b;
+}
+
+/** 전체 화면 켜고 끄기(휴대폰) */
+function fullscreenButton(): HTMLButtonElement {
+  const t = ko.phone;
+  const label = () => (isFullscreen() ? t.leaveFullscreen : t.fullscreen);
+  const b = button(label(), toggleFullscreen);
+  b.classList.add('menu-full');
+  const update = () => {
+    if (b.isConnected) b.firstElementChild!.textContent = label();
+    else document.removeEventListener('fullscreenchange', update);
+  };
+  document.addEventListener('fullscreenchange', update);
   return b;
 }
 
@@ -30,6 +45,7 @@ export function mainMenu(on: { start: () => void; settings: () => void }): HTMLE
       item(ko.menu.arcade, null),
       item(ko.menu.settings, on.settings),
     ),
+    phone && canFullscreen() ? fullscreenButton() : null,
   );
   root.children[1]!.classList.add('menu-logo');
   keyNav(root);

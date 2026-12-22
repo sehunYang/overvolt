@@ -8,6 +8,7 @@ import { conceptCard } from '../ui/conceptCard';
 import { mainMenu } from '../ui/menu';
 import { settingsPanel } from '../ui/settingsPanel';
 import { stageSelect } from '../ui/stageSelect';
+import { phoneQuery, startFullscreen } from './device';
 import { isOpen, progress, record } from './progress';
 
 const stageFiles = import.meta.glob<unknown>('../../content/stages/*.json', {
@@ -54,21 +55,38 @@ export class App {
     }
   }
 
+  /** 화면이 가려지거나 세로로 돌아갔을 때 */
+  pause(): void {
+    this.play?.pauseNow();
+  }
+
+  /** 화면 폭이 바뀌었다 */
+  resized(): void {
+    this.play?.spread();
+  }
+
   private clear(query: string): void {
     this.play?.destroy();
     this.debrief?.destroy();
     this.play = this.debrief = null;
     this.ui.replaceChildren();
+    this.pipeline.setAnchor(false);
     this.canvas.style.visibility = 'hidden';
     const all = this.all ? 'open=all' : '';
-    const s = [query, all].filter(Boolean).join('&');
+    const s = [query, all, phoneQuery].filter(Boolean).join('&');
     history.replaceState(null, '', s ? `?${s}` : location.pathname);
   }
 
   private showMenu(): void {
     this.clear('');
     this.ui.append(
-      mainMenu({ start: () => this.showSelect(), settings: () => this.showSettings() }),
+      mainMenu({
+        start: () => {
+          startFullscreen();
+          this.showSelect();
+        },
+        settings: () => this.showSettings(),
+      }),
     );
   }
 
@@ -86,7 +104,13 @@ export class App {
         stageIds,
         progress,
         { all, focus: last, fresh },
-        { pick: (id) => this.showStage(id), back: () => this.showMenu() },
+        {
+          pick: (id) => {
+            startFullscreen();
+            this.showStage(id);
+          },
+          back: () => this.showMenu(),
+        },
       ),
     );
   }
@@ -103,7 +127,10 @@ export class App {
     }
     this.ui.append(
       conceptCard(id, concept, !progress.has(id), {
-        start: () => this.showPlay(id),
+        start: () => {
+          startFullscreen();
+          this.showPlay(id);
+        },
         back: () => this.showSelect(),
       }),
     );

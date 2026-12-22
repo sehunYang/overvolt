@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Atlas } from './atlas';
-import { GAUGE, GAUGE_ANGLE, GAUGES, GOALS, OVERVOLT, LAMP_Y } from './layout';
+import { GAUGE, GAUGE_ANGLE, GAUGES, GOALS, OVERVOLT, LAMP_Y, PHONE, WORLD_W } from './layout';
 
 const RAD = Math.PI / 180;
 
@@ -47,6 +47,9 @@ export class PanelsView {
   private readonly cells = new Graphics();
   private readonly meter: Sprite;
   private readonly lamp: Sprite;
+  private readonly frames = new Container();
+  /** 과부하 게이지 자리 */
+  meterAt: { x: number; y: number } = OVERVOLT;
   private shown = 0;
   private flash = 0;
   private t = 0;
@@ -55,10 +58,12 @@ export class PanelsView {
     private readonly atlas: Atlas,
     boardX: number,
     gaugeCount: number,
+    private readonly phone: boolean,
   ) {
     const lamp = (this.lamp = atlas.sprite('lamp', boardX, 0));
     lamp.y = LAMP_Y + 2 - lamp.height;
-    this.root.addChild(lamp);
+    lamp.visible = !phone; // 휴대폰은 위 띠가 가린다
+    this.root.addChild(lamp, this.frames);
     for (const g of GAUGES.slice(0, gaugeCount)) {
       const v = new GaugeView(atlas, g.x, g.y);
       this.gauges.push(v);
@@ -68,10 +73,34 @@ export class PanelsView {
     goals.scale.set(2);
     goals.position.set(GOALS.x, GOALS.y);
     goals.tint = 0x6b6b6b;
+    goals.visible = !phone;
     this.meter = atlas.sprite('overvolt', OVERVOLT.x, OVERVOLT.y);
     this.meter.tint = 0xb0b0b0;
-    this.cells.position.set(OVERVOLT.x, OVERVOLT.y);
     this.root.addChild(goals, this.meter, this.cells);
+  }
+
+  /** 휴대폰: 화면 폭이 바뀔 때마다 위 띠와 콘솔을 양끝에 다시 놓는다. side = 가운데 양옆에 더 보이는 폭 */
+  spread(side: number): void {
+    if (!this.phone) return;
+    for (const c of this.frames.removeChildren()) {
+      (c as Sprite).texture.destroy(true);
+      c.destroy();
+    }
+    const left = -side;
+    const right = WORLD_W + side;
+    const plate = (x: number, y: number, w: number, h: number) => {
+      const s = new Sprite(this.atlas.nine('panel', 16, Math.round(w / 2), Math.round(h / 2)));
+      s.scale.set(2);
+      s.position.set(x, y);
+      s.tint = 0x6b6b6b;
+      this.frames.addChild(s);
+    };
+    const c = PHONE.console;
+    plate(left, 0, right - left, PHONE.strip);
+    plate(left + c.edge, c.y, c.w, c.h);
+    plate(right - c.edge - c.w, c.y, c.w, c.h);
+    this.gauges.forEach((g, i) => g.root.position.set(left + PHONE.gaugeX, PHONE.gaugeY[i]!));
+    this.meterAt = { x: right - PHONE.overvolt.right, y: PHONE.overvolt.y };
   }
 
   setLamp(on: boolean): void {
@@ -87,7 +116,8 @@ export class PanelsView {
     this.flash = Math.max(0, this.flash - dt);
     this.shown += Math.max(-dt, Math.min(dt * 0.7, overload - this.shown));
     const shake = this.flash > 0 ? (Math.floor(this.flash * 24) % 2 ? 2 : -2) : 0;
-    this.meter.x = this.cells.x = OVERVOLT.x + shake;
+    this.meter.position.set(this.meterAt.x + shake, this.meterAt.y);
+    this.cells.position.copyFrom(this.meter.position);
     // 창: 도트 59~297 × 14~47, 기울어진 10칸(위가 12도트 오른쪽)
     const g = this.cells.clear();
     const [x0, x1, y0, y1, slant] = [59, 297, 14, 47, 12];

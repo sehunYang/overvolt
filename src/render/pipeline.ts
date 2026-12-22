@@ -32,8 +32,9 @@ uniform sampler2D uTexture;
 uniform vec4 uBoard;                 // x, y, w, h (판 테두리까지)
 uniform vec2 uLamp;                  // 천장 조명 x, 세기 0..1
 uniform vec4 uBulbs[${MAX_BULBS}];   // x, y, 밝기
+uniform vec4 uMeter;                 // 과부하 게이지 x, y, w, h
 uniform vec4 uDark;                  // 손전등 x, y, 정전 0..1, 기본 어둠의 밝기
-const vec2 SIZE = vec2(${WORLD_W}.0, ${WORLD_H}.0);
+uniform vec2 uWorld;                 // 도트 크기
 
 float bayer(vec2 p) {
   int x = int(mod(p.x, 4.0));
@@ -44,7 +45,7 @@ float bayer(vec2 p) {
 
 void main() {
   vec4 c = texture(uTexture, vUV);
-  vec2 p = floor(vUV * SIZE);
+  vec2 p = floor(vUV * uWorld);
   float b = bayer(p);
   vec3 rgb = c.rgb;
   float glow = 0.0;
@@ -81,7 +82,7 @@ void main() {
     }
   } else {
     // 과부하 게이지는 스스로 빛나는 계기라 정전에도 읽힌다
-    bool meter = p.y < 92.0 && p.x > 200.0 && p.x < 545.0;
+    bool meter = p.x >= uMeter.x && p.y >= uMeter.y && p.x < uMeter.x + uMeter.z && p.y < uMeter.y + uMeter.w;
     // 화면 바탕색보다 어두워지지는 않는다(빈 곳에 손전등 테두리가 비치지 않게)
     rgb = max(rgb * max(mix(1.0, meter ? 0.7 : uDark.w, uDark.z), seen), min(rgb, vec3(0.055)));
   }
@@ -94,11 +95,11 @@ in vec2 vUV;
 out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform float uScale;
-const vec2 SIZE = vec2(${WORLD_W}.0, ${WORLD_H}.0);
+uniform vec2 uWorld;                 // 도트 크기
 void main() {
-  vec2 px = vUV * SIZE;
+  vec2 px = vUV * uWorld;
   vec2 seam = floor(px + 0.5);
-  vec2 uv = (seam + clamp((px - seam) * uScale, -0.5, 0.5)) / SIZE;
+  vec2 uv = (seam + clamp((px - seam) * uScale, -0.5, 0.5)) / uWorld;
   finalColor = vec4(texture(uTexture, uv).rgb, 1.0);
 }`;
 
@@ -140,12 +141,23 @@ export class Pipeline {
   private readonly screenMesh: Mesh<Geometry, Shader>;
   private readonly screen = new Container();
   private readonly light: {
+    uSize: Float32Array;
+    uWorld: Float32Array;
+    uMeter: Float32Array;
     uBoard: Float32Array;
     uLamp: Float32Array;
     uBulbs: Float32Array;
     uDark: Float32Array;
   };
-  private readonly out: { uSize: Float32Array; uScale: number };
+  private readonly out: { uSize: Float32Array; uWorld: Float32Array; uScale: number };
+  /** 화면 전체의 폭(도트). PC는 1280 */
+  width = WORLD_W;
+  /** 가운데 1280도트 양옆에 더 보이는 폭(도트). PC는 0 */
+  side = 0;
+  /** 세계 좌표 0이 놓이는 화면 도트 x. 해설은 왼쪽 끝에 맞춘다 */
+  offset = 0;
+  private left = false;
+  private board: { r: BoardRect; frame: number } | null = null;
 
   private constructor(readonly renderer: Renderer) {
     this.raw.source.scaleMode = 'nearest';
@@ -153,6 +165,8 @@ export class Pipeline {
     const full = () => new Float32Array([WORLD_W, WORLD_H]);
     this.lightMesh = quad(lightFragment, this.raw, {
       uSize: { value: full(), type: 'vec2<f32>' },
+      uWorld: { value: full(), type: 'vec2<f32>' },
+      uMeter: { value: new Float32Array(4), type: 'vec4<f32>' },
       uBoard: { value: new Float32Array(4), type: 'vec4<f32>' },
       uLamp: { value: new Float32Array([WORLD_W / 2, 1]), type: 'vec2<f32>' },
       uDark: { value: new Float32Array(4), type: 'vec4<f32>' },
@@ -160,6 +174,7 @@ export class Pipeline {
     });
     this.screenMesh = quad(upscaleFragment, this.lit, {
       uSize: { value: full(), type: 'vec2<f32>' },
+      uWorld: { value: full(), type: 'vec2<f32>' },
       uScale: { value: 1, type: 'f32' },
     });
     this.light = this.lightMesh.shader!.resources.params.uniforms;
@@ -180,16 +195,41 @@ export class Pipeline {
     return new Pipeline(renderer);
   }
 
-  resize(pxW: number, pxH: number): void {
+  /** width: 세계의 폭(도트). 세로는 늘 720 */
+  resize(pxW: number, pxH: number, width: number): void {
     this.renderer.resize(pxW, pxH);
-    this.out.uSize[0] = pxW;
-    this.out.uSize[1] = pxH;
-    this.out.uScale = Math.max(1, pxW / WORLD_W);
+    this.width = width;
+    this.side = (width - WORLD_W) / 2;
+    this.raw.resize(width, WORLD_H);
+    this.lit.resize(width, WORLD_H);
+    this.out.uSize.set([pxW, pxH]);
+    this.out.uWorld[0] = this.light.uWorld[0] = this.light.uSize[0] = width;
+    this.out.uScale = Math.max(1, pxW / width);
+    this.place();
+  }
+
+  /** 가운데에 맞출지(플레이) 왼쪽 끝에 맞출지(해설) */
+  setAnchor(left: boolean): void {
+    this.left = left;
+    this.place();
+  }
+
+  private place(): void {
+    this.offset = this.left ? 0 : this.side;
+    this.world.x = this.glow.x = this.offset;
+    if (this.board) this.setBoard(this.board.r, this.board.frame);
   }
 
   setBoard(r: BoardRect, frame: number): void {
-    this.light.uBoard.set([r.x - frame, r.y - frame, r.w + 2 * frame, r.h + 2 * frame]);
-    this.light.uLamp[0] = r.x + r.w / 2;
+    this.board = { r, frame };
+    const x = r.x + this.offset;
+    this.light.uBoard.set([x - frame, r.y - frame, r.w + 2 * frame, r.h + 2 * frame]);
+    this.light.uLamp[0] = x + r.w / 2;
+  }
+
+  /** 정전에도 읽히는 과부하 게이지 자리 */
+  setMeter(x: number, y: number, w: number, h: number): void {
+    this.light.uMeter.set([x + this.offset, y, w, h]);
   }
 
   /** 천장 조명 세기 0..1 (정전은 0) */
@@ -199,13 +239,13 @@ export class Pipeline {
 
   /** 정전 0..1과 손전등 자리 */
   setDark(level: number, x = 0, y = 0, floor = 0.24): void {
-    this.light.uDark.set([x, y, level, floor]);
+    this.light.uDark.set([x + this.offset, y, level, floor]);
   }
 
   setBulbs(bulbs: readonly BulbLight[]): void {
     this.light.uBulbs.fill(0);
     bulbs.slice(0, MAX_BULBS).forEach((b, i) => {
-      this.light.uBulbs.set([b.x, b.y, Math.min(b.level, 1.5), 0], i * 4);
+      this.light.uBulbs.set([b.x + this.offset, b.y, Math.min(b.level, 1.5), 0], i * 4);
     });
   }
 

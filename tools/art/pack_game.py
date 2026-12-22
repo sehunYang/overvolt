@@ -110,6 +110,10 @@ ui('menu_loop', Image.open(AN + 'menu_loop.png').convert('RGBA'), 96)
 for n in ('logo_idle', 'btn_select', 'plate_states', 'plate_select', 'plate_unlock', 'note_pop', 'note_idle', 'set_panel_idle', 'set_key_glow',
           'set_fader_lit', 'set_fader_cap_hold', 'set_toggle_turn_on', 'set_toggle_turn_off', 'set_toggle_glow'): ui(n, small(AN + n + '.png'), 128 if n == 'logo_idle' else 0)
 for n in ('bg_menu', 'padlock', 'set_panel', 'set_key', 'set_fader', 'set_fader_cap', 'set_toggle'): ui(n, small(PX + f'c/{n}.png'))
+# phone: touch buttons, the ink tube of the left console
+for k in ('wire', 'erase', 'rotate', 'pause'):
+    for st in ('idle', 'on', 'press'): ui(f'touch_{st}_{k}', small(AN + f'touch_{st}_{k}.png'))
+for n in ('ink_draw', 'ink_empty'): ui(n, small(AN + n + '.png'))
 for n in sorted(os.listdir(PX + 'b')):
     if n.startswith('concept_'): ui(n[:-4], small(PX + 'b/' + n))
 print('atlas', atlas.size, 'sprites', len(S), 'anchors', {n: (a, b) for n, (_, a, b) in S.items() if n in ('res', 'res_l1', 'v_res_l1', 'bulb_dark', 'bulb_l1', 'v_batt_down', 'batt_short', 'switch_arc_1', 'switch_open', 'meter')})

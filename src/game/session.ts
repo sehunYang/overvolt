@@ -143,6 +143,8 @@ export class GameSession {
         return b.place(cmd.part);
       case 'remove':
         return b.remove(cmd.id);
+      case 'move':
+        return b.move(cmd.id, cmd.cell[0], cmd.cell[1]);
       case 'toggle':
         return b.toggleSwitch(cmd.id);
       case 'rheostat':

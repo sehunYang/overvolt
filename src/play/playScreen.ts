@@ -13,14 +13,16 @@ import type { Atlas, Strip } from '../render/atlas';
 import { showStrip } from '../render/atlas';
 import { BeltView, FuseView, partSprite } from '../render/beltView';
 import { BoardView } from '../render/boardView';
-import { BELT_PART_Y, BOARD_CX, BOARD_CY, WORLD_H, WORLD_W } from '../render/layout';
+import { BELT_PART_Y, BOARD_CX, BOARD_CY, PHONE, WORLD_H, WORLD_W } from '../render/layout';
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { activeGroups, complexity, type StructureGrade } from '../sim';
+import { phone } from '../app/device';
 import { settings } from '../app/settings';
 import { niceRange, partLabel } from '../ui/format';
 import { boardLabel, valueOf } from '../ui/labels';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
+import { TouchPad } from '../ui/touchPad';
 import { clearBanner, clearResult, overResult, PauseMenu, type FailCause } from '../ui/overlays';
 
 const GRADE: Record<StructureGrade, number> = {
@@ -32,6 +34,8 @@ const GRADE: Record<StructureGrade, number> = {
 };
 /** 이만큼 끌면 클릭이 아니라 끌기 (도트) */
 const DRAG = 14;
+/** 놓은 소자를 이만큼 누르고 있으면 들어 올린다 ms */
+const LIFT_MS = 400;
 
 type Mode = 'idle' | 'draw' | 'erase';
 
@@ -50,6 +54,14 @@ export class PlayScreen {
   private readonly defs = new Map<string, PartDef>();
   private readonly hand = new Container();
   private readonly fuse: FuseView;
+  private readonly pad: TouchPad | null;
+  /** 들고 있거나 들어 올린 소자가 그려지는 자리(도트) */
+  private handAt = { x: 0, y: 0 };
+  /** 옮기려고 들어 올린, 이미 놓인 소자 */
+  private lifted: string | null = null;
+  private liftTimer = 0;
+  /** 판을 누르고 있는 손가락. 다른 손가락은 무시한다 */
+  private finger: number | null = null;
   private handKey = '';
   private handShake = 0;
   private readonly abort = new AbortController();
@@ -89,10 +101,15 @@ export class PlayScreen {
         ? [{ id: spec.id, kind: spec.kind, range: this.rangeFor(spec.id, spec.kind) }]
         : [],
     );
-    this.board = new BoardView(atlas, this.session, (id) => this.rangeOf(id));
+    this.board = new BoardView(
+      atlas,
+      this.session,
+      (id) => this.rangeOf(id),
+      phone ? { centerX: PHONE.boardX, centerY: PHONE.boardY } : {},
+    );
     this.belt = new BeltView(atlas, this.session);
     const { rect } = this.board;
-    this.panels = new PanelsView(atlas, rect.x + rect.w / 2, this.meters.length);
+    this.panels = new PanelsView(atlas, rect.x + rect.w / 2, this.meters.length, phone);
     this.cursor = new CursorView(atlas);
     this.fuse = new FuseView(atlas);
     this.world.addChild(this.board.root, this.belt.root, this.panels.root);
@@ -106,12 +123,33 @@ export class PlayScreen {
     pipeline.world.addChild(this.world);
     pipeline.glow.addChild(this.glow);
     pipeline.setBoard(rect, 20);
-    this.hud = new Hud(this.session, this.meters);
+    this.hud = new Hud(this.session, this.meters, phone);
+    this.pad = phone
+      ? new TouchPad({
+          rotate: () => this.held && this.send({ type: 'rotate' }),
+          pause: () => this.togglePause(),
+        })
+      : null;
+    if (this.pad) this.hud.root.append(this.pad.root);
+    this.cursor.root.visible = !phone;
     ui.append(this.hud.root);
+    this.spread();
     this.listen();
     this.hud.lightAt = (x, y) => this.lightAt(x, y);
     this.setPower(true);
     void this.begin();
+  }
+
+  /** 화면 폭에 맞춰 콘솔을 양끝에 놓는다 */
+  spread(): void {
+    this.panels.spread(this.pipeline.side);
+    const { x, y } = this.panels.meterAt;
+    this.pipeline.setMeter(x - 16, y - 8, 345, 78);
+  }
+
+  pauseNow(): void {
+    this.stop();
+    if (this.running && !this.pause && !this.session.finished) this.togglePause();
   }
 
   private async begin(): Promise<void> {
@@ -147,6 +185,7 @@ export class PlayScreen {
   /** 도트 좌표가 얼마나 보이는가. 셰이더의 손전등·전구 반경과 맞춘다. */
   private lightAt(x: number, y: number): number {
     if (this.power) return 1;
+    if (this.held && x === this.handAt.x && Math.abs(y - this.handAt.y) < 60) return 1;
     if (Math.hypot(x - this.pointer.x, y - this.pointer.y) < 112) return 1;
     const near = this.board.bulbs.some(
       (b) => Math.hypot(x - b.x, y - b.y) < 100 * Math.sqrt(b.level),
@@ -171,6 +210,7 @@ export class PlayScreen {
   destroy(): void {
     this.dead = true;
     this.running = false;
+    this.stop();
     this.abort.abort();
     this.hud.root.remove();
     this.ui.replaceChildren();
@@ -190,7 +230,7 @@ export class PlayScreen {
     const at = (e: PointerEvent | WheelEvent) => {
       const r = c.getBoundingClientRect();
       this.pointer = {
-        x: ((e.clientX - r.left) / r.width) * WORLD_W,
+        x: ((e.clientX - r.left) / r.width) * this.pipeline.width - this.pipeline.side,
         y: ((e.clientY - r.top) / r.height) * WORLD_H,
         inside: true,
       };
@@ -198,6 +238,8 @@ export class PlayScreen {
     c.addEventListener(
       'pointerdown',
       (e) => {
+        if (this.finger !== null && this.finger !== e.pointerId) return;
+        this.finger = e.pointerId;
         at(e);
         c.setPointerCapture(e.pointerId);
         if (e.button === 0) this.press();
@@ -208,6 +250,7 @@ export class PlayScreen {
     c.addEventListener(
       'pointermove',
       (e) => {
+        if (this.finger !== null && this.finger !== e.pointerId) return;
         // 빨리 움직여도 지나간 칸을 빠뜨리지 않게 모인 움직임을 하나씩 본다.
         const steps = e.getCoalescedEvents?.() ?? [];
         for (const s of steps.length ? steps : [e]) {
@@ -218,11 +261,14 @@ export class PlayScreen {
       { signal },
     );
     const up = (e: PointerEvent) => {
+      if (this.finger !== e.pointerId) return;
       at(e);
       this.release();
     };
     c.addEventListener('pointerup', up, { signal });
-    c.addEventListener('pointercancel', () => this.stop(), { signal });
+    c.addEventListener('pointercancel', (e) => this.finger === e.pointerId && this.stop(), {
+      signal,
+    });
     c.addEventListener('pointerleave', () => (this.pointer.inside = false), { signal });
     c.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     c.addEventListener(
@@ -242,14 +288,10 @@ export class PlayScreen {
       },
       { signal },
     );
-    window.addEventListener(
-      'blur',
-      () => {
-        this.stop();
-        if (this.running && !this.pause && !this.session.finished) this.togglePause();
-      },
-      { signal },
-    );
+    window.addEventListener('blur', () => this.pauseNow(), { signal });
+    document.addEventListener('visibilitychange', () => document.hidden && this.pauseNow(), {
+      signal,
+    });
   }
 
   private get held() {
@@ -267,10 +309,32 @@ export class PlayScreen {
       this.down.picked = true;
       return;
     }
-    if (cell) {
-      this.mode = 'draw';
-      this.last = cell;
+    if (!cell) return;
+    if (this.pad?.tool === 'erase') {
+      this.wipe(cell);
+      return;
     }
+    this.mode = 'draw';
+    this.last = cell;
+    const part = this.session.board.partAtCell(cell[0], cell[1]);
+    if (part) this.liftTimer = window.setTimeout(() => this.lift(part.spec.id), LIFT_MS);
+  }
+
+  /** 꾹 누른 소자를 들어 올린다. 놓을 때까지는 원래 자리에서 계속 동작한다 */
+  private lift(id: string): void {
+    const part = this.session.board.part(id);
+    const d = this.down;
+    if (!part || !d || !this.running || this.pause || this.session.rules?.isBurnt(id)) return;
+    if (Math.hypot(this.pointer.x - d.x, this.pointer.y - d.y) > DRAG) return;
+    this.mode = 'idle';
+    this.last = null;
+    if (part.fixed) {
+      this.board.deny(id);
+      this.down = null;
+      return;
+    }
+    this.lifted = id;
+    navigator.vibrate?.(15);
   }
 
   private pressRight(): void {
@@ -279,7 +343,11 @@ export class PlayScreen {
       return;
     }
     const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
-    if (!cell) return;
+    if (cell) this.wipe(cell);
+  }
+
+  /** 소자면 버리고, 아니면 도선 지우기를 시작한다 */
+  private wipe(cell: Cell): void {
     const part = this.session.board.partAtCell(cell[0], cell[1]);
     if (part) {
       this.send({ type: 'remove', id: part.spec.id });
@@ -309,6 +377,13 @@ export class PlayScreen {
   private release(): void {
     const { x, y } = this.pointer;
     const d = this.down;
+    if (this.lifted) {
+      const cell = this.board.cellAt(x, y);
+      if (cell) this.send({ type: 'move', id: this.lifted, cell });
+      else if (this.belt.overBin(x, y)) this.send({ type: 'remove', id: this.lifted });
+      this.stop();
+      return;
+    }
     const moved = d ? Math.hypot(x - d.x, y - d.y) > DRAG : false;
     if (d && this.mode === 'draw' && !moved && d.cell) {
       const part = this.session.board.partAtCell(d.cell[0], d.cell[1]);
@@ -324,6 +399,9 @@ export class PlayScreen {
   }
 
   private stop(): void {
+    window.clearTimeout(this.liftTimer);
+    this.lifted = null;
+    this.finger = null;
     this.mode = 'idle';
     this.last = null;
     this.down = null;
@@ -375,6 +453,8 @@ export class PlayScreen {
     }
     const visualDt = this.pause ? 0 : dt;
     this.board.arrows = settings.arrows;
+    if (this.lifted && !s.board.part(this.lifted)) this.stop();
+    this.board.lifted = this.lifted;
     this.board.update(visualDt);
     this.belt.update(visualDt, live && !s.finished);
     this.panels.update(s.rules?.gauge ?? 0, visualDt);
@@ -386,7 +466,8 @@ export class PlayScreen {
       );
     });
     this.updateHand(visualDt);
-    this.updateCursor(dt);
+    if (!phone) this.updateCursor(dt);
+    this.pad?.update(s.ink, !!this.held);
     this.updateTags();
     this.hud.update();
     this.updateFx(dt);
@@ -425,7 +506,7 @@ export class PlayScreen {
         this.defs.set(ev.item.id, ev.item.def);
         break;
       case 'explode':
-        if (ev.reason === 'held') this.belt.explodeAt(this.pointer.x, this.pointer.y);
+        if (ev.reason === 'held') this.belt.explodeAt(this.handAt.x, this.handAt.y);
         else this.belt.explode(ev.item.id);
         this.shake = 0.35;
         break;
@@ -457,31 +538,42 @@ export class PlayScreen {
 
   private updateHand(dt: number): void {
     const h = this.held;
-    const key = h ? `${h.item.id}${h.orient}` : '';
+    const placed = this.lifted ? this.session.board.part(this.lifted)?.spec : undefined;
+    const def = h?.item.def ?? (placed && this.defs.get(placed.id));
+    const orient = h?.orient ?? placed?.orient;
+    const key = def ? `${h?.item.id ?? placed?.id}${orient}` : '';
     if (key !== this.handKey) {
       this.handKey = key;
       for (const c of this.hand.removeChildren()) c.destroy({ children: true });
-      if (h) this.hand.addChild(partSprite(this.atlas, h.item.def, h.orient === 'v'));
+      if (def) this.hand.addChild(partSprite(this.atlas, def, orient === 'v'));
     }
-    this.hand.visible = this.fuse.root.visible = !!h && this.pointer.inside;
+    // 휴대폰에서 손가락을 떼고 있으면 든 소자는 회전 버튼 위 자리에 보인다
+    const parked = phone && !this.down;
+    this.hand.visible = !!def && (parked || this.pointer.inside);
+    this.fuse.root.visible = !!h && this.hand.visible;
     this.handShake = Math.max(0, this.handShake - dt);
-    if (!h) {
+    if (!def) {
       this.board.mark(null, true);
       return;
     }
-    const x = Math.round(this.pointer.x);
-    const y = Math.round(this.pointer.y);
+    const hand = PHONE.hand;
+    this.handAt = parked
+      ? { x: Math.round(WORLD_W + this.pipeline.side - hand.right), y: hand.y }
+      : // 손가락에 가리지 않게 위로 띄운다
+        { x: Math.round(this.pointer.x), y: Math.round(this.pointer.y) - (phone ? 56 : 0) };
+    const { x, y } = this.handAt;
     const jolt = this.handShake > 0 ? (Math.floor(this.handShake * 30) % 2 ? 4 : -4) : 0;
     this.hand.position.set(x + jolt, y);
     this.hand.children[0]!.tint = this.handShake > 0 ? 0xff7a60 : 0xffffff;
     this.fuse.root.position.set(x, y - 56);
-    this.fuse.update(h.item.fuseLeft / h.item.fuseTotal, dt);
-    const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
+    if (h) this.fuse.update(h.item.fuseLeft / h.item.fuseTotal, dt);
+    const cell = parked ? null : this.board.cellAt(this.pointer.x, this.pointer.y);
     const b = this.session.board;
+    const there = cell && b.partAtCell(cell[0], cell[1]);
     const free =
       !!cell &&
       !b.blocked.has(b.key(cell[0], cell[1])) &&
-      !b.partAtCell(cell[0], cell[1]) &&
+      (!there || there.spec.id === this.lifted) &&
       !b.wireSides(cell[0], cell[1]);
     this.board.mark(cell, free);
   }
@@ -489,7 +581,7 @@ export class PlayScreen {
   private updateCursor(dt: number): void {
     const { x, y } = this.pointer;
     let kind: CursorKind = 'point';
-    if (this.held || this.belt.itemAt(x, y)) kind = 'grab';
+    if (this.held || this.lifted || this.belt.itemAt(x, y)) kind = 'grab';
     else if (this.mode === 'erase') kind = 'erase';
     else if (this.board.cellAt(x, y)) {
       kind = this.hovered()?.spec.kind === 'switch' && this.mode === 'idle' ? 'point' : 'iron';
@@ -500,7 +592,7 @@ export class PlayScreen {
     this.cursor.update(
       this.pointer,
       kind,
-      this.mode !== 'idle' || !!this.held,
+      this.mode !== 'idle' || !!this.held || !!this.lifted,
       { value: ink.value, max: ink.max, drawing: this.mode === 'draw' },
       dt,
     );
@@ -537,8 +629,9 @@ export class PlayScreen {
       if (x !== null) this.hud.tag(item.id, valueOf(item.def), x, BELT_PART_Y + 30);
     }
     const h = this.held;
-    if (h && this.pointer.inside)
-      this.hud.tag(h.item.id, valueOf(h.item.def), this.pointer.x, this.pointer.y + 40);
+    if (h && this.hand.visible) {
+      this.hud.tag(h.item.id, valueOf(h.item.def), this.handAt.x, this.handAt.y + 40);
+    }
   }
 
   // ── 끝 ────────────────────────────────────────────────
