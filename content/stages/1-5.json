@@ -9,9 +9,9 @@
   ],
   "conveyor": {
     "items": [
-      { "type": "resistor", "R": 12 },
-      { "type": "resistor", "R": 5 },
-      { "type": "resistor", "R": 20 }
+      { "type": "resistor", "R": 12, "P": 5 },
+      { "type": "resistor", "R": 5, "P": 5 },
+      { "type": "resistor", "R": 20, "P": 5 }
     ],
     "interval": 4.5,
     "fuse": 12,

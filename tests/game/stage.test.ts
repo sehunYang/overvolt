@@ -3,11 +3,13 @@ import stage15 from '../../content/stages/1-5.json';
 import {
   GameSession,
   parseStage,
+  toPartSpec,
   type Cell,
   type Command,
   type GameEvent,
   type StageEvent,
 } from '../../src/game';
+import type { Resistor } from '../../src/sim';
 
 const stage = parseStage(stage15);
 
@@ -172,12 +174,24 @@ describe('스테이지 1-5 클리어', () => {
     expect(s.board.wireSides(1, 0)).toBeDefined();
   });
 
+  it('정답 저항(12 Ω, 3 W)은 정격 5 W라 오래 켜 두어도 타지 않는다 (D26)', () => {
+    const s = new GameSession(stage, { seed: 1, mode: 'sandbox' });
+    const part = toPartSpec(stage.conveyor.items[0]!, 'P1', 3, 0);
+    play(s, [{ type: 'place', part }, ...LOOP_15]);
+    s.run(60 * 30);
+    const r = s.circuit.get('P1') as Resistor;
+    expect(r.failed).toBe(false);
+    expect(r.heat).toBeLessThan(0.55); // 3 W / (1.2 × 5 W) ≈ 0.5
+  });
+
   it('잘못된 저항(5 Ω)은 과전력으로 소손 → 게이지 +25%, 치워도 버리기 벌점 없음', () => {
     const s = new GameSession(stage, { seed: 1 });
     s.run(271); // C2(5 Ω) 도착
     play(s, [{ type: 'pick', item: 'C2' }, { type: 'put', cell: [3, 0] }, ...LOOP_15]);
     expect(s.rules!.objectives[0]!.met).toBe(false); // 6/5.1 A
     s.run(180);
+    expect(stageEvents(s.drainEvents()).some((e) => e.type === 'overload')).toBe(false); // 5 W(D26): 3초는 버틴다
+    s.run(220); // 약 6초에 소손
     const ev = stageEvents(s.drainEvents());
     expect(ev).toContainEqual({ type: 'overload', cause: 'burnout', id: 'C2', gauge: 0.25 });
     play(s, [{ type: 'remove', id: 'C2' }]);
