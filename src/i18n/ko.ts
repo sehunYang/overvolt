@@ -18,7 +18,11 @@ export const ko = {
     answer: '숨은 저항 맞히기',
     waveform: '파형을 띠 안에',
   },
-  play: { start: '시작' },
+  play: {
+    start: '시작',
+    /** 벨트에 소자가 오지 않는 스테이지(1-1) */
+    wiresOnly: '부품 없이 도선만 쓰는 스테이지입니다. 판 위를 끌어 전지와 전구를 연결하세요.',
+  },
   pause: {
     title: '멈춤',
     resume: '계속하기',

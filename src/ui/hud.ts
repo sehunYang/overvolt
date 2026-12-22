@@ -1,6 +1,6 @@
 import type { GameSession, PartDef } from '../game';
 import { ko } from '../i18n/ko';
-import { GAUGE, GAUGES, GOALS } from '../render/layout';
+import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS } from '../render/layout';
 import { Meter } from '../sim';
 import { dom, el, playStrip, strip } from './dom';
 import { clock, objectiveIcon, ohmsNow, objectiveText, ohms, partLabel } from './format';
@@ -71,6 +71,16 @@ export class Hud {
     }
     list.append(el('div', { class: 'hold' }, this.hold));
     this.root.append(list);
+    // 빈 벨트가 고장처럼 보이지 않게, 소자가 오지 않는 스테이지는 벨트 위에 할 일을 적는다.
+    if (stage.conveyor.items.length === 0) {
+      this.root.append(
+        el('p', {
+          class: 'belt-note',
+          text: ko.play.wiresOnly,
+          style: { left: dom(BOARD_CX), top: dom(BELT_PART_Y) },
+        }),
+      );
+    }
   }
 
   private gauge(m: MeterInfo, i: number): HTMLElement {
