@@ -47,6 +47,8 @@ for n in ('res_on', 'res_l1', 'res_l2', 'res_l3', 'res_burnout', 'bulb_l1', 'bul
 for n in ('fixed_idle', 'fixed_deny', 'place_dust', 'fuse_in', 'fuse_out', 'probe_idle', 'blocked_pulse'): add(n, anim(n), 48, 48)
 for n in ('fuse_head', 'fuse_head_urgent'): add(n, anim(n, 16), 7, 6)
 add('explode', anim('explode', 144)); add('rheo_knob', [small(PX + 'c/rheo_knob.png')]); add('rheo_slide_fx', anim('rheo_slide_fx', 16))
+h_part('cap_charge', anim('cap_charge')); v_part('v_cap_charge', anim('v_cap_charge'))
+for n in ('cap_gauge_lit', 'cap_gauge_full', 'cap_gauge_warn'): add(n, anim(n, 60))
 add('floor', [small(PX + 'floor_r2b.png')], 0, 0); add('blocked', [small(PX + 'blocked_96.png')], 48, 48)
 add('belt', anim('conveyor', 48), 0, 0); add('belt_divider', [small(PX + 'c/belt_divider.png')], 0, 0)
 add('bin', anim('trash_count', 73)[:1], 0, 0); add('bin_dispose', anim('trash_dispose', 73), 0, 0)
@@ -114,6 +116,10 @@ for n in ('bg_menu', 'padlock', 'set_panel', 'set_key', 'set_fader', 'set_fader_
 for k in ('wire', 'erase', 'rotate', 'pause'):
     for st in ('idle', 'on', 'press'): ui(f'touch_{st}_{k}', small(AN + f'touch_{st}_{k}.png'))
 for n in ('ink_draw', 'ink_empty'): ui(n, small(AN + n + '.png'))
+# chapter 2: waveform glass and its printed snapshot, the rheostat slider, the WHEATSTONE BALANCED cut-in
+for n in ('scope_glass', 'printout', 'rheo_slider', 'rheo_thumb'): ui(n, small(PX + f'c/{n}.png'))
+for n in ('scope_on', 'rheo_slider_open', 'rheo_thumb_hold'): ui(n, small(AN + n + '.png'))
+for n in ('cutin_in', 'cutin_loop', 'cutin_out'): ui(n, Image.open(AN + n + '.png').convert('RGBA'), 96)
 for n in sorted(os.listdir(PX + 'b')):
     if n.startswith('concept_'): ui(n[:-4], small(PX + 'b/' + n))
 print('atlas', atlas.size, 'sprites', len(S), 'anchors', {n: (a, b) for n, (_, a, b) in S.items() if n in ('res', 'res_l1', 'v_res_l1', 'bulb_dark', 'bulb_l1', 'v_batt_down', 'batt_short', 'switch_arc_1', 'switch_open', 'meter')})

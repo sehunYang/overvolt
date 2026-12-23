@@ -1,8 +1,11 @@
 import type { BoardState, Cell } from '../game';
 import {
   Battery,
+  Capacitor,
   Circuit,
   DT,
+  Resistor,
+  sidePort,
   WireFlow,
   type BoardSpec,
   type CellFlow,
@@ -55,6 +58,38 @@ export class Lab implements BoardSource {
     if (cell) this.board.eraseCell(cell[0], cell[1]);
   }
 
+  /** 다리(검류계)를 뺀다 */
+  unbridge(): void {
+    for (const p of this.board.partList) {
+      if (p.spec.kind !== 'galvanometer') continue;
+      p.fixed = false;
+      this.board.remove(p.spec.id);
+    }
+  }
+
+  /** 축전기를 모두 비운다 */
+  discharge(): void {
+    for (const { spec } of this.board.partList) this.circuit.discharge(spec.id);
+  }
+
+  /** 빈 축전기를 충전할 때 0.01초마다의 전압 V */
+  chargeCurve(id: string, seconds: number): number[] {
+    const c = new Circuit(this.spec());
+    const out = [0];
+    for (let i = 0; i < seconds * 100; i++) {
+      c.run(0.01);
+      const e = c.get(id);
+      out.push(e instanceof Capacitor ? Math.abs(e.charged) : 0);
+    }
+    return out;
+  }
+
+  /** 칸 한 변의 전위 V(전지 −극 기준) */
+  potential(x: number, y: number, side: Side): number {
+    const { width, height } = this.board;
+    return this.circuit.portVoltage(sidePort(width, height, x, y, side)) ?? 0;
+  }
+
   toggleSwitches(): void {
     for (const { spec } of this.board.partList) {
       if (spec.kind === 'switch') this.board.toggleSwitch(spec.id);
@@ -100,6 +135,13 @@ export class Lab implements BoardSource {
 
   /** 같은 소자에 같은 전류가 흐르면 같은 회로로 본다. 남아도는 소자는 세지 않는다. */
   signature(): string {
+    // 충전이 끝나면 전류가 없으므로, 축전기가 있는 판은 저항값만 본다.
+    if (this.board.partList.some((p) => p.spec.kind === 'capacitor')) {
+      return this.circuit.elements
+        .flatMap((e) => (e instanceof Resistor ? [e.ohms] : []))
+        .sort((a, b) => a - b)
+        .join();
+    }
     const parts = this.board.partList.flatMap(({ spec }) => {
       const amps =
         spec.kind === 'switch'

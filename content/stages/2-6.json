@@ -1,0 +1,83 @@
+{
+  "id": "2-6",
+  "chapter": 2,
+  "title": "stage.2-6.title",
+  "board": {
+    "w": 6,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "switch",
+      "id": "S",
+      "x": 1,
+      "y": 1,
+      "rot": 0
+    },
+    {
+      "type": "capacitor",
+      "id": "C",
+      "x": 3,
+      "y": 3,
+      "rot": 0,
+      "C": 0.0001,
+      "Vmax": 16
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 10000,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50000,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20000,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 30000,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 28,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "waveform",
+      "target": "C",
+      "t": 2,
+      "min": 3.6,
+      "max": 4.0
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 24,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 80,
+    "parts": 1,
+    "wires": 13
+  },
+  "concept": "concept.rc",
+  "debrief": "debrief.2-6"
+}

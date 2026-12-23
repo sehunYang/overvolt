@@ -95,16 +95,18 @@ class PartView {
     this.deny = 0.6;
   }
 
-  update(spec: PartSpec, s: BoardSource, dt: number, meterRange: number): void {
+  update(spec: PartSpec, s: BoardSource, dt: number, meterRange: number, gain: number): void {
     this.t += dt;
     const el = s.circuit.get(spec.id);
     let amps = el?.current ?? 0;
     if (spec.kind === 'switch') amps = s.wireFlow().switches.get(spec.id) ?? 0;
+    amps *= gain;
     const on = Math.abs(amps) > SHOW_CURRENT;
     this.extra.clear();
     this.over.visible = false;
     let name: string;
     let fps = 10;
+    let frame = -1;
     switch (spec.kind) {
       case 'resistor':
       case 'rheostat': {
@@ -171,12 +173,16 @@ class PartView {
       }
       case 'capacitor': {
         const c = el instanceof Capacitor ? el : null;
-        name = 'cap';
+        const f = Math.min(1, Math.abs(c?.charged ?? 0) / meterRange);
+        name = f > 0.01 ? 'cap_charge' : 'cap';
+        frame = Math.round(11 * f);
         if (c?.failed) {
           if (!this.wasFailed) this.play('cap_pop', 12);
           name = 'cap_pop';
           fps = 0;
+          frame = -1;
         }
+        this.charge(c?.failed ? 0 : f, Math.abs(c?.charged ?? 0) > 0.9 * spec.ratedVoltage);
         this.wasFailed = c?.failed ?? false;
         break;
       }
@@ -205,7 +211,7 @@ class PartView {
         this.set(this.body, this.shot.name, i);
       } else this.shot = null;
     }
-    if (!this.shot) this.set(this.body, name, fps === 0 ? -1 : this.t * fps);
+    if (!this.shot) this.set(this.body, name, frame >= 0 ? frame : fps === 0 ? -1 : this.t * fps);
     if (this.corners) {
       this.deny = Math.max(0, this.deny - dt);
       if (this.deny > 0)
@@ -220,6 +226,17 @@ class PartView {
 
   private set(sprite: Sprite, name: string, i: number): void {
     this.atlas.show(sprite, this.prefix + name, Math.floor(i));
+  }
+
+  /** 축전기 위(세로는 오른쪽)의 충전 표시판. f = 가득 찼을 때를 1로 본 전압, 칸은 에너지(제곱)만큼 켠다 */
+  private charge(f: number, warn: boolean): void {
+    this.over.visible = true;
+    this.over.alpha = 1;
+    const cells = Math.round(10 * f * f);
+    const name = warn ? 'cap_gauge_warn' : cells === 10 ? 'cap_gauge_full' : 'cap_gauge_lit';
+    this.atlas.show(this.over, name, name === 'cap_gauge_lit' ? cells : Math.floor(this.t * 10));
+    if (this.orient === 'h') this.over.position.set(0, -32);
+    else this.over.position.set(46, 0);
   }
 
   /** 판 위 계기 바늘. 눈금판 가운데 아래가 축 */
@@ -280,8 +297,13 @@ export class BoardView {
     private readonly session: BoardSource,
     /** 계측기 id → 눈금 끝 값 */
     private readonly rangeOf: (id: string) => number,
-    /** charge: true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
-    private readonly look: { centerX?: number; centerY?: number; charge?: boolean } = {},
+    /** gain: 아주 작은 전류를 키워 보인다(2-6). charge: true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
+    private readonly look: {
+      centerX?: number;
+      centerY?: number;
+      charge?: boolean;
+      gain?: number;
+    } = {},
   ) {
     const b = session.board;
     this.rect = boardRect(b.width, b.height, look.centerX, look.centerY);
@@ -369,7 +391,13 @@ export class BoardView {
       }
       v.root.position.set(c.x, c.y);
       v.root.alpha = spec.id !== this.lifted ? 1 : this.liftedHidden ? 0 : 0.3;
-      v.update(spec, s, dt, this.rangeOf(spec.id));
+      v.update(
+        spec,
+        s,
+        dt,
+        spec.kind === 'capacitor' ? this.maxEmf : this.rangeOf(spec.id),
+        this.look.gain ?? 1,
+      );
       const el = s.circuit.get(spec.id);
       if (el instanceof Bulb && el.brightness > 0.02) {
         const at = spec.orient === 'h' ? { x: c.x, y: c.y - 22 } : { x: c.x + 22, y: c.y };
@@ -409,7 +437,7 @@ export class BoardView {
         if (!sides) continue;
         const f = flow.get(`${cx},${cy}`);
         for (const side of sides) {
-          const amps = f?.[side] ?? 0;
+          const amps = (f?.[side] ?? 0) * (this.look.gain ?? 1);
           let level = -1;
           if (Math.abs(amps) > SHOW_CURRENT) {
             const e = s.engineCell?.(cx, cy) ?? { x: cx, y: cy, w: b.width, h: b.height };

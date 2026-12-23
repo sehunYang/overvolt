@@ -1,0 +1,71 @@
+{
+  "id": "2-3",
+  "chapter": 2,
+  "title": "stage.2-3.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "galvanometer",
+      "id": "G",
+      "x": 4,
+      "y": 2,
+      "rot": 0
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 28,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "bridge",
+      "target": "G"
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 26,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 90,
+    "parts": 4,
+    "wires": 16
+  },
+  "concept": "concept.wheatstone",
+  "debrief": "debrief.2-3"
+}

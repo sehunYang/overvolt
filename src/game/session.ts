@@ -147,6 +147,13 @@ export class GameSession {
         return b.move(cmd.id, cmd.cell[0], cmd.cell[1], cmd.orient);
       case 'toggle':
         return b.toggleSwitch(cmd.id);
+      case 'discharge': {
+        const part = b.part(cmd.id);
+        if (!part) return { ok: false, reason: 'not_found' };
+        if (part.spec.kind !== 'capacitor') return { ok: false, reason: 'wrong_kind' };
+        this.circuit.discharge(cmd.id);
+        return { ok: true, value: undefined };
+      }
       case 'rheostat':
         return b.setRheostat(cmd.id, cmd.ohms);
       default:

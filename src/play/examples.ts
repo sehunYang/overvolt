@@ -7,6 +7,8 @@ export interface Example {
   parts: [Want, Cell, 'v'?][];
   /** 꺾이는 칸만 적는다. 사이는 곧게 채운다. */
   wires: Cell[][];
+  /** 맞춘 가변저항 값 Ω */
+  rheostats?: Record<string, number>;
 }
 
 const ring = (right: number): Cell[] => [
@@ -18,6 +20,15 @@ const ring = (right: number): Cell[] => [
   [0, 2],
 ];
 const line = (...cells: Cell[]): Cell[] => cells;
+
+/** 휘트스톤 다리: 기둥 둘(x = a, b)과 가운데 줄 */
+const bridge = (right: number, ...pairs: [number, number][]): Cell[][] => [
+  line([0, 2], [0, 0], [right, 0], [right, 4], [0, 4], [0, 2]),
+  ...pairs.flatMap(([a, b]) => [
+    ...[a, b].filter((x) => x !== right).map((x) => line([x, 0], [x, 4])),
+    line([a, 2], [b, 2]),
+  ]),
+];
 
 /** 스테이지마다 모범 회로. 해설의 예시 회로이고, 자동 테스트가 별 셋이 되는지 확인한다. */
 export const EXAMPLES: Record<string, Example> = {
@@ -62,6 +73,56 @@ export const EXAMPLES: Record<string, Example> = {
     ],
     wires: [line([0, 2], [0, 1], [4, 1], [4, 4], [0, 4], [0, 2]), line([3, 1], [3, 4])],
   },
+  '2-1': {
+    parts: [
+      [12, [4, 2], 'v'],
+      [24, [7, 2], 'v'],
+    ],
+    wires: [line([0, 2], [0, 1], [7, 1], [7, 4], [0, 4], [0, 2]), line([4, 1], [4, 4])],
+  },
+  '2-2': {
+    parts: [
+      [100, [1, 1]],
+      [50, [5, 2], 'v'],
+    ],
+    wires: [ring(5), line([3, 1], [3, 3])],
+  },
+  '2-3': {
+    parts: [
+      [10, [3, 1], 'v'],
+      [20, [3, 3], 'v'],
+      [10, [5, 1], 'v'],
+      [50, [5, 3], 'v'],
+    ],
+    wires: bridge(5, [3, 5]),
+  },
+  '2-4': {
+    parts: [
+      [10, [3, 1], 'v'],
+      [20, [3, 3], 'v'],
+      [20, [5, 1], 'v'],
+    ],
+    wires: bridge(5, [3, 5]),
+    rheostats: { R4: 40 },
+  },
+  '2-5': {
+    parts: [
+      [10, [3, 1], 'v'],
+      [20, [3, 3], 'v'],
+    ],
+    wires: bridge(5, [3, 5]),
+    rheostats: { R3: 25 },
+  },
+  '2-6': { parts: [[20000, [3, 1]]], wires: [ring(5)] },
+  '2-B': {
+    parts: [
+      [20, [4, 1], 'v'],
+      [100, [4, 3], 'v'],
+      [100, [7, 1], 'v'],
+      [50, [7, 3], 'v'],
+    ],
+    wires: bridge(7, [2, 4], [5, 7]),
+  },
 };
 
 /** 꺾이는 칸 목록 → 이웃한 칸 사이 구간들 */
@@ -91,6 +152,10 @@ export function exampleBoard(stage: StageDef): BoardState {
     const def = stage.conveyor.items.find((d) => wanted(want, d))!;
     b.place(toPartSpec({ ...def, closed: true }, `E${i + 1}`, x, y, dir ? 90 : 0));
   });
+  for (const { spec } of b.partList) {
+    if (spec.kind === 'switch' && !spec.closed) b.toggleSwitch(spec.id);
+  }
+  for (const [id, r] of Object.entries(e.rheostats ?? {})) b.setRheostat(id, r);
   for (const w of e.wires) for (const [from, to] of segments(w)) b.drawSegment(from, to, Infinity);
   return b;
 }

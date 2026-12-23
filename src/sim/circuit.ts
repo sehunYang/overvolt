@@ -130,6 +130,12 @@ export class Circuit {
     this.byId.get(id)?.revive();
   }
 
+  /** 축전기의 전하를 비운다. 회로가 이어져 있으면 다음 스텝부터 다시 찬다. */
+  discharge(id: string): void {
+    const el = this.byId.get(id);
+    if (el instanceof Capacitor) el.charged = 0;
+  }
+
   /** 지난 호출 이후 생긴 소손·폭발 이벤트를 꺼낸다. */
   drainEvents(): SimEvent[] {
     const e = this.events;

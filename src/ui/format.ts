@@ -34,14 +34,21 @@ export function partLabel(d: PartDef): string {
 /** 이름표를 달 전구인가: id가 대문자 한 글자(A, B…)일 때만 이름을 보인다. */
 export const bulbName = (id: string) => (/^[A-Z]$/.test(id) ? id : '');
 
-export function objectiveText(o: ObjectiveDef): string {
+/** named: 같은 종류의 목표가 여럿이라 계기 이름을 붙인다 */
+export function objectiveText(o: ObjectiveDef, named = false): string {
   const g = ko.goal;
   switch (o.kind) {
     case 'lit':
       if ('count' in o) return g.lit(o.count > 1 ? `${o.count}개` : '', o.min, o.max);
       return g.lit(bulbName(o.target), o.min, o.max);
-    case 'current':
-      return g.current(`${((o.min + o.max) / 2).toFixed(2)} A`);
+    case 'current': {
+      const text = g.current(`${((o.min + o.max) / 2).toFixed(2)} A`);
+      return named ? g.named(o.target, text) : text;
+    }
+    case 'galvanometer_zero':
+      return named ? g.named(o.target, g.needle) : g.galvanometer_zero;
+    case 'waveform':
+      return g.waveform(o.t, `${((o.min + o.max) / 2).toFixed(1)} V`);
     case 'voltage':
       return g.voltage(`${((o.min + o.max) / 2).toFixed(1)} V`);
     case 'resistance':
@@ -61,6 +68,7 @@ const GOAL_ICON: Record<ObjectiveDef['kind'], string> = {
   current: 'current',
   voltage: 'voltage',
   resistance: 'resistance',
+  bridge: 'galvo',
   galvanometer_zero: 'galvo',
   answer: 'answer',
   waveform: 'waveform',

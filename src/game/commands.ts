@@ -18,6 +18,8 @@ export type Command =
   | { type: 'move'; id: string; cell: Cell; orient?: Orient }
   | { type: 'toggle'; id: string }
   | { type: 'rheostat'; id: string; ohms: number }
+  /** 축전기 방전하기. 충전 파형을 처음부터 다시 잰다 */
+  | { type: 'discharge'; id: string }
   // ── 스테이지·아케이드 ──
   /** 컨베이어 소자 집기 */
   | { type: 'pick'; item: string }

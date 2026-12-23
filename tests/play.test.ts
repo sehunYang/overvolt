@@ -16,7 +16,7 @@ const lab = (id: string) =>
 
 describe('해설 회로', () => {
   it.each(ids)('%s: 예시 회로에 전류가 흐르고 문구가 있다', (id) => {
-    expect(lab(id).supply).toBeGreaterThan(0.1);
+    if (id !== '2-6') expect(lab(id).supply).toBeGreaterThan(0.05);
     expect(stageText[id]!.steps).toHaveLength(3);
   });
 
@@ -29,6 +29,8 @@ describe('해설 회로', () => {
     expect(supply('1-5')).toBe('0.50');
     expect(supply('1-6')).toBe('0.50');
     expect(supply('1-B')).toBe('0.75');
+    expect(supply('2-1')).toBe('0.75');
+    expect(supply('2-2')).toBe('0.08');
     expect(lab('1-7').total).toBeCloseTo(30, 2);
     expect(lab('1-8').total).toBeCloseTo(5, 2);
     expect(lab('1-9').total).toBeCloseTo(15, 2);
@@ -36,6 +38,24 @@ describe('해설 회로', () => {
       .circuit.elements.flatMap((e) => (e instanceof Bulb ? [Math.round(e.brightness * 100)] : []))
       .sort((a, b) => b - a);
     expect(bright).toEqual([100, 25, 25]);
+  });
+
+  it('챕터 2: 다리 양 끝의 전위, 검류계 전류, 충전 곡선', () => {
+    const three = lab('2-3');
+    expect(three.circuit.get('G')!.current * -1000).toBeCloseTo(66.7, 0);
+    three.unbridge();
+    three.advance(0.01);
+    expect(three.potential(4, 2, 'L')).toBeCloseTo(4, 1);
+    expect(three.potential(4, 2, 'R')).toBeCloseTo(5, 1);
+    const four = lab('2-4');
+    expect(four.potential(4, 2, 'L')).toBeCloseTo(4, 1);
+    expect(four.potential(4, 2, 'R')).toBeCloseTo(4, 1);
+    for (const id of ['G1', 'G2']) {
+      expect(Math.abs(lab('2-B').circuit.get(id)!.current)).toBeLessThan(1e-4);
+    }
+    const curve = lab('2-6').chargeCurve('C', 3);
+    expect(curve[200]).toBeCloseTo(3.8, 1);
+    expect(lab('2-6').signature()).toBe('20000');
   });
 
   it('단자 판은 A에서 B로 흐른다', () => {

@@ -13,7 +13,8 @@
 .phone .menu-page > .strip:first-child {
   transform: scale(var(--cover));
 }
-.phone .overlay {
+.phone .overlay,
+.phone .cutin {
   inset: 0 calc(-1 * var(--side));
 }
 .phone .btn {
@@ -215,6 +216,52 @@
   line-height: 1.4;
   word-break: keep-all;
   color: #a4a19c;
+}
+
+/* 2-5의 보기는 오른쪽 콘솔 위, 2-6의 파형 창은 왼쪽 콘솔 */
+.phone .answer {
+  right: calc(30px - var(--side));
+  top: 200px;
+  width: 470px;
+}
+.phone .answer p {
+  min-height: 0;
+  margin: 0 0 10px;
+  font-size: 28px;
+  white-space: nowrap;
+}
+.phone .answer-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.phone .answer .btn {
+  width: 100%;
+  height: 96px;
+  font-size: 34px;
+}
+.phone .scope {
+  left: calc(48px - var(--side));
+  top: 206px;
+  width: 312px;
+}
+.phone .scope-row {
+  height: 42px;
+  font-size: 28px;
+}
+.phone .scope-row b {
+  font-size: 30px;
+}
+.phone .scope-mark {
+  font-size: 20px;
+}
+.phone .scope p {
+  font-size: 28px;
+}
+
+.phone .debrief .printout {
+  margin-top: -26px;
+}
+.phone .printout span {
+  font-size: 24px;
 }
 
 /* 판과 벨트 */

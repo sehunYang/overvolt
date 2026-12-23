@@ -1,5 +1,6 @@
 import {
   Bulb,
+  Capacitor,
   equivalentResistance,
   findWheatstone,
   Meter,
@@ -17,6 +18,8 @@ export interface ObjectiveContext {
   answered: ReadonlySet<number>;
   /** 스위치로 껐던 적이 있는 switch 목표 번호 */
   switchedOff: ReadonlySet<number>;
+  /** 충전 파형이 목표 띠를 지난 waveform 목표 번호 */
+  traced: ReadonlySet<number>;
 }
 
 /** 목표의 현재 값(화면 표시용)과 달성 여부 */
@@ -74,6 +77,11 @@ export function evaluate(obj: ObjectiveDef, index: number, ctx: ObjectiveContext
       const v = equivalentResistance(c, a, b);
       return { met: Number.isFinite(v) && within(v, obj.min, obj.max), value: v };
     }
+    case 'bridge': {
+      const m = findWheatstone(c).find((w) => w.galvanometer === obj.target);
+      const flows = (id: string) => Math.abs(c.get(id)?.current ?? 0) > MIN_CURRENT;
+      return { met: !!m && m.arms.every(flows), value: null };
+    }
     case 'galvanometer_zero': {
       const m = findWheatstone(c).find((w) => w.galvanometer === obj.target);
       if (!m) return { met: false, value: null };
@@ -86,9 +94,13 @@ export function evaluate(obj: ObjectiveDef, index: number, ctx: ObjectiveContext
     }
     case 'answer':
       return { met: ctx.answered.has(index), value: null };
-    case 'waveform':
-      // 파형 창(spec 2.5)과 함께 M3에서 만든다.
-      return { met: false, value: null };
+    case 'waveform': {
+      const cap = c.get(obj.target);
+      return {
+        met: ctx.traced.has(index),
+        value: cap instanceof Capacitor ? Math.abs(cap.charged) : null,
+      };
+    }
   }
 }
 

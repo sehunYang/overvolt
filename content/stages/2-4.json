@@ -1,0 +1,81 @@
+{
+  "id": "2-4",
+  "chapter": 2,
+  "title": "stage.2-4.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "galvanometer",
+      "id": "G",
+      "x": 4,
+      "y": 2,
+      "rot": 0
+    },
+    {
+      "type": "rheostat",
+      "id": "R4",
+      "x": 5,
+      "y": 3,
+      "rot": 90,
+      "R": 100,
+      "Rmax": 100,
+      "P": 5
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 28,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "galvanometer_zero",
+      "target": "G"
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 26,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 90,
+    "parts": 3,
+    "wires": 16
+  },
+  "concept": "concept.wheatstone",
+  "debrief": "debrief.2-4"
+}

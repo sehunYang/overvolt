@@ -23,6 +23,7 @@ export {
   type StageResult,
   type ScoreBreakdown,
   type HeldPart,
+  type Sweep,
 } from './stageRules';
 export {
   parseStage,

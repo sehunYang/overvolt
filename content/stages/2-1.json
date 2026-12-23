@@ -1,0 +1,86 @@
+{
+  "id": "2-1",
+  "chapter": 2,
+  "title": "stage.2-1.title",
+  "board": {
+    "w": 8,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "ammeter",
+      "id": "A1",
+      "x": 4,
+      "y": 3,
+      "rot": 90
+    },
+    {
+      "type": "ammeter",
+      "id": "A2",
+      "x": 7,
+      "y": 3,
+      "rot": 90
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 12,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 24,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 28,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "current",
+      "target": "A1",
+      "min": 0.48,
+      "max": 0.52
+    },
+    {
+      "kind": "current",
+      "target": "A2",
+      "min": 0.24,
+      "max": 0.26
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 28,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 80,
+    "parts": 2,
+    "wires": 17
+  },
+  "concept": "concept.kirchhoff_current",
+  "debrief": "debrief.2-1"
+}

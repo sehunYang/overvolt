@@ -19,6 +19,6 @@ export function boardLabel(spec: PartSpec, def: PartDef, c: { x: number; y: numb
   const value = valueOf(def);
   const text = letter ? `${letter} · ${value}` : value;
   if (spec.orient === 'h') return { text, x: c.x, y: c.y + 38 };
-  // 세로 소자는 옆에 단다. 유리가 오른쪽인 전구만 왼쪽
-  return { text, x: c.x + (spec.kind === 'bulb' ? -36 : 36), y: c.y };
+  // 세로 소자는 옆에 단다. 유리가 오른쪽인 전구와, 오른쪽에 충전 표시판이 있는 축전기는 왼쪽
+  return { text, x: c.x + (spec.kind === 'bulb' || spec.kind === 'capacitor' ? -36 : 36), y: c.y };
 }

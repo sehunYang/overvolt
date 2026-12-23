@@ -1,0 +1,73 @@
+{
+  "id": "2-2",
+  "chapter": 2,
+  "title": "stage.2-2.title",
+  "board": {
+    "w": 7,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 12
+    },
+    {
+      "type": "voltmeter",
+      "id": "V1",
+      "x": 3,
+      "y": 2,
+      "rot": 90
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 100,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 200,
+        "P": 5
+      }
+    ],
+    "interval": 7,
+    "fuse": 28,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "voltage",
+      "target": "V1",
+      "min": 3.9,
+      "max": 4.1
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 24,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 80,
+    "parts": 2,
+    "wires": 14
+  },
+  "concept": "concept.voltage_divider",
+  "debrief": "debrief.2-2"
+}

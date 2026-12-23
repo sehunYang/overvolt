@@ -1,5 +1,6 @@
 import type { GameSession, PartDef, StageDef } from '../game';
 import { Container } from 'pixi.js';
+import { phone } from '../app/device';
 import { settings } from '../app/settings';
 import { ko } from '../i18n/ko';
 import { stageText } from '../i18n/stages';
@@ -12,16 +13,19 @@ import { button, dom, el, metal, playStrip, px, strip } from '../ui/dom';
 import { ohms } from '../ui/format';
 import { boardLabel } from '../ui/labels';
 import { keyNav } from '../ui/nav';
+import { Printout } from '../ui/printout';
 import { exampleBoard } from './examples';
 import { Lab } from './lab';
 
 type Kind = PartSpec['kind'];
-/** I 전류, V 전압, P 밝기, R 저항, T 두 단자 사이 합성저항 */
-type Show = 'I' | 'V' | 'P' | 'R' | 'T';
+/** I 전류, V 전압, P 밝기, R 저항(축전기는 전기용량), T 두 단자 사이 합성저항, N 다리 양 끝의 전위 */
+type Show = 'I' | 'V' | 'P' | 'R' | 'T' | 'N';
 interface Step {
   show: [Show, ...Kind[]][];
-  /** 회로를 건드려 보이기: 도선 끊기, 스위치 열기, 스위치를 되풀이해 여닫기 */
-  act?: 'cut' | 'open' | 'blink';
+  /** 이 열들에 놓인 소자만 */
+  cols?: [number, number];
+  /** 회로를 건드려 보이기: 도선 끊기, 스위치 열기, 스위치를 되풀이해 여닫기, 다리 빼기, 되풀이해 충전하기 */
+  act?: 'cut' | 'open' | 'blink' | 'unbridge' | 'charge';
 }
 
 const STEPS: Record<string, [Step, Step, Step]> = {
@@ -59,10 +63,66 @@ const STEPS: Record<string, [Step, Step, Step]> = {
     { show: [['P', 'bulb']] },
     { show: [['I', 'bulb', 'battery']] },
   ],
+  '2-1': [
+    { show: [['I', 'battery', 'ammeter']] },
+    { show: [['I', 'resistor']] },
+    { show: [['I', 'battery', 'ammeter']] },
+  ],
+  '2-2': [
+    { show: [['I', 'resistor']] },
+    { show: [['V', 'resistor']] },
+    { show: [['V', 'resistor', 'battery']] },
+  ],
+  '2-3': [
+    { show: [['N']], act: 'unbridge' },
+    { show: [['R', 'resistor']] },
+    { show: [['I', 'galvanometer']] },
+  ],
+  '2-4': [
+    { show: [['R', 'resistor', 'rheostat']] },
+    { show: [['N']] },
+    { show: [['I', 'galvanometer']] },
+  ],
+  '2-5': [
+    {
+      show: [
+        ['R', 'rheostat'],
+        ['I', 'galvanometer'],
+      ],
+    },
+    { show: [['R', 'resistor', 'rheostat']] },
+    { show: [['I', 'galvanometer']] },
+  ],
+  '2-6': [
+    { show: [['V', 'capacitor']], act: 'charge' },
+    { show: [['R', 'resistor', 'capacitor']], act: 'charge' },
+    { show: [['V', 'capacitor']], act: 'charge' },
+  ],
+  '2-B': [
+    {
+      show: [
+        ['R', 'resistor'],
+        ['I', 'galvanometer'],
+      ],
+      cols: [2, 4],
+    },
+    {
+      show: [
+        ['R', 'resistor'],
+        ['I', 'galvanometer'],
+      ],
+      cols: [5, 7],
+    },
+    { show: [['I', 'galvanometer']] },
+  ],
 };
 
 /** 스위치를 되풀이해 여닫는 간격 s */
 const BLINK = 1.3;
+/** 충전을 처음부터 다시 보이는 간격 s */
+const RECHARGE = 6;
+/** 계기 바늘의 눈금 끝 */
+const RANGE: Partial<Record<Kind, number>> = { ammeter: 1, voltmeter: 10, galvanometer: 0.1 };
 const NOTE = { w: 72, h: 68, scale: 1.5 };
 
 /** **굵은 값**을 노란 숫자로 */
@@ -86,6 +146,9 @@ export class DebriefScreen {
   private readonly eqs: HTMLElement[];
   private readonly notes = el('div');
   private readonly plates = el('div');
+  /** 다리를 뺄 때 함께 숨기는 이름표 */
+  private readonly bridgePlates: HTMLElement[] = [];
+  private readonly printout: Printout | null;
   private step = 0;
   private t = 0;
   private liveNotes: { box: HTMLElement; value: () => string }[] = [];
@@ -107,7 +170,20 @@ export class DebriefScreen {
     this.lab = same ? mine : example;
     stage.fixed.forEach((f, i) => this.defs.set(f.id ?? `F${i}`, f));
 
-    this.board = new BoardView(atlas, this.lab, () => 1, { centerX: DEBRIEF_CX, charge: true });
+    const wave = stage.objectives.find((o) => o.kind === 'waveform');
+    this.board = new BoardView(
+      atlas,
+      this.lab,
+      (id) => RANGE[this.lab.board.part(id)!.spec.kind] ?? 1,
+      { centerX: DEBRIEF_CX, charge: true, ...(wave ? { gain: 1000 } : {}) },
+    );
+    this.printout = null;
+    if (wave) {
+      const curve = this.lab.chargeCurve(wave.target, 5);
+      const emf = Math.max(...stage.fixed.map((f) => f.V ?? 0));
+      const at = (t: number) => curve[Math.min(curve.length - 1, Math.round(t * 100))]!;
+      this.printout = new Printout(at, wave, emf, phone ? 1.35 : 1.5);
+    }
     this.world.addChild(this.board.root);
     this.glow.addChild(this.board.glow);
     pipeline.world.addChild(this.world);
@@ -166,8 +242,8 @@ export class DebriefScreen {
       el(
         'section',
         { class: 'panel debrief-work' },
-        el('p', { class: 'debrief-tap', text: t.work }),
-        ...this.eqs,
+        el('p', { class: 'debrief-tap', text: this.printout ? t.wave : t.work }),
+        ...(this.printout ? [this.printout.root] : this.eqs),
       ),
       el('div', { class: 'step-lamps' }, ...this.lamps),
       buttons,
@@ -193,6 +269,10 @@ export class DebriefScreen {
       this.t -= BLINK;
       this.lab.toggleSwitches();
     }
+    if (STEPS[this.stage.id]![this.step]!.act === 'charge' && this.t > RECHARGE) {
+      this.t = 0;
+      this.lab.discharge();
+    }
     this.lab.advance(dt);
     this.board.arrows = settings.arrows;
     this.board.update(dt);
@@ -212,9 +292,14 @@ export class DebriefScreen {
     const copy = stageText[this.stage.id]!.steps[i]!;
     const step = STEPS[this.stage.id]![i]!;
     this.lab.reset();
+    this.lab.discharge();
     this.lab.advance(0.01);
     if (step.act === 'cut') this.lab.cut();
     else if (step.act === 'open') this.lab.toggleSwitches();
+    else if (step.act === 'unbridge') this.lab.unbridge();
+    this.lab.advance(0.01);
+    this.printout?.show(i === 2);
+    for (const p of this.bridgePlates) p.style.opacity = step.act === 'unbridge' ? '0' : '';
     this.stepNo.textContent = `${i + 1} / 3`;
     this.text.replaceChildren(...rich(copy.text));
     this.lamps.forEach((l, k) => l.classList.toggle('on', k === i));
@@ -257,10 +342,28 @@ export class DebriefScreen {
         pin(c.x, c.y - 14, () => ohmText(total));
         continue;
       }
+      if (show === 'N') {
+        const g = this.stage.fixed.find((f) => f.type === 'galvanometer')!;
+        for (const [dx, side] of [
+          [-1, 'L'],
+          [1, 'R'],
+        ] as const) {
+          const c = this.board.center(g.x + dx, g.y);
+          pin(c.x, c.y - 4, () => `${this.lab.potential(g.x, g.y, side).toFixed(1)} V`);
+        }
+        continue;
+      }
+      const cols = step.cols ?? [0, Infinity];
       const parts = this.lab.board.partList
         .map((p) => p.spec)
         .filter((s) => kinds.includes(s.kind))
-        .filter((s) => Math.abs(this.lab.circuit.get(s.id)?.current ?? 0) > 1e-3)
+        .filter((s) => s.x >= cols[0] && s.x <= cols[1])
+        .filter(
+          (s) =>
+            s.kind === 'galvanometer' ||
+            !!this.printout ||
+            Math.abs(this.lab.circuit.get(s.id)?.current ?? 0) > 1e-3,
+        )
         .sort((p, q) => p.x - q.x || p.y - q.y);
       for (const spec of parts) {
         const c = this.board.center(spec.x, spec.y);
@@ -273,6 +376,9 @@ export class DebriefScreen {
     const e = this.lab.circuit.get(spec.id);
     switch (show) {
       case 'I':
+        if (spec.kind === 'galvanometer') {
+          return `${Math.abs(Math.round((e?.current ?? 0) * 1000))} mA`;
+        }
         return `${Math.abs(e?.current ?? 0).toFixed(2)} A`;
       case 'V':
         return spec.kind === 'battery'
@@ -281,6 +387,7 @@ export class DebriefScreen {
       case 'P':
         return e instanceof Bulb ? `${Math.round(e.brightness * 100)}%` : '';
       default:
+        if (spec.kind === 'capacitor') return `${Math.round(spec.farads * 1e6)} μF`;
         return 'ohms' in spec ? ohmText(spec.ohms) : '';
     }
   }
@@ -290,8 +397,16 @@ export class DebriefScreen {
       const def = this.defs.get(spec.id) ?? defOf(spec);
       if (!def) continue;
       const l = boardLabel(spec, def, this.board.center(spec.x, spec.y));
-      if (spec.kind === 'ammeter') l.text = spec.id;
-      if (l.text) this.plates.append(plate(l.text, l.x, l.y));
+      if (spec.kind in RANGE) l.text = spec.id;
+      if (spec.kind === 'rheostat') l.text = ohms(spec.ohms);
+      if (def.type === 'unknown') {
+        const c = this.board.center(spec.x, spec.y);
+        this.plates.append(plate(l.text, c.x, c.y, 'bare'));
+      } else if (l.text) {
+        const p = plate(l.text, l.x, l.y);
+        if (spec.kind === 'galvanometer') this.bridgePlates.push(p);
+        this.plates.append(p);
+      }
     }
     for (const [id, [cx, cy]] of this.lab.board.terminals) {
       const c = this.board.center(cx, cy);
@@ -300,7 +415,7 @@ export class DebriefScreen {
   }
 }
 
-const ohmText = (r: number) => ohms(r).replace('Ω', ' Ω');
+const ohmText = (r: number) => ohms(r).replace(/k?Ω/, ' $&');
 
 const plate = (text: string, x: number, y: number, look = '') =>
   el('span', {

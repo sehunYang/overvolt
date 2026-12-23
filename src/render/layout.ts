@@ -22,6 +22,8 @@ export const GAUGE = { w: 192, h: 162, pivotX: 95, pivotY: 118.9, radius: 86.9, 
 export const GAUGE_ANGLE = { from: -149.7, to: -30.3 };
 
 export const GOALS = { x: 1052, y: 94, w: 192, h: 520 };
+/** 파형 창이 있으면(2-6) 목표 칸을 줄이고 그 아래에 둔다 (시안 v3.59) */
+export const SCOPE = { x: 1052, y: 322, w: 192, h: 292, goalsH: 222 };
 export const OVERVOLT = { x: 216, y: 31 };
 
 export const BELT_Y = 652;

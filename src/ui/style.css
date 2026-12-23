@@ -255,6 +255,143 @@ body {
     sans-serif;
 }
 
+/* 3지선다(2-5) */
+.answer p {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  margin: 16px 0 10px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.35;
+  word-break: keep-all;
+  color: #8a8580;
+}
+.answer.ready p {
+  color: var(--yellow);
+}
+.answer-row {
+  display: grid;
+  gap: 8px;
+  pointer-events: auto;
+}
+.answer .btn {
+  width: 100%;
+  height: 58px;
+  font:
+    700 24px/1 Tektur,
+    sans-serif;
+}
+
+/* 파형 창(2-6) */
+.scope {
+  width: 234px;
+}
+.scope-glass {
+  position: relative;
+  margin-bottom: 12px;
+}
+.scope-glass > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.scope canvas {
+  image-rendering: pixelated;
+}
+.scope-mark {
+  font:
+    700 13px/1 Tektur,
+    Orbit,
+    sans-serif;
+  color: #a4a19c;
+}
+.scope-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 18px;
+}
+.scope-row i {
+  width: 14px;
+  height: 14px;
+  background: #ffd65c;
+}
+.scope-row.ch2 i {
+  background: #d9d6d0;
+}
+.scope-row span {
+  flex: 1;
+}
+.scope-row b {
+  font:
+    700 20px/1 Tektur,
+    sans-serif;
+}
+.scope-row.ch1 b {
+  color: #ffd65c;
+}
+.scope p {
+  margin: 12px 8px 0;
+  font-size: 18px;
+  line-height: 1.4;
+  word-break: keep-all;
+  color: #a4a19c;
+}
+.scope p.miss {
+  color: #ff9a80;
+}
+
+/* 가변저항 슬라이더 */
+.rheo-slider {
+  z-index: 1;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+.rheo-slider > * {
+  position: absolute;
+}
+.rheo-slider:not(.ready) > :not(.opening) {
+  visibility: hidden;
+}
+.rheo-value {
+  text-align: center;
+  font-family: Tektur, sans-serif;
+  font-weight: 700;
+  color: var(--yellow);
+}
+
+/* 휘트스톤 컷인 */
+.cutin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, transparent 18%, rgb(5 5 5 / 82%) 34% 66%, transparent 82%);
+  animation: fade 0.2s both;
+}
+.cutin.out {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.cutin-title {
+  font:
+    900 72px/1 Tektur,
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.cutin-eq {
+  font:
+    900 56px/1 Tektur,
+    sans-serif;
+}
+
 /* 겹쳐 뜨는 화면 */
 .overlay {
   position: absolute;

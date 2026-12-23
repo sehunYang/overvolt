@@ -44,6 +44,8 @@ export class Hud {
   /** 도트 좌표의 밝기 0..1. 정전에는 어두운 곳의 이름표를 흐린다 */
   lightAt: (x: number, y: number) => number = () => 1;
   private readonly hold = el('i');
+  /** 목표 칸. PC의 3지선다가 이 아래에 붙는다 */
+  readonly goalList: HTMLElement;
   private readonly tags = new Map<string, HTMLElement>();
 
   constructor(
@@ -57,26 +59,27 @@ export class Hud {
       this.time,
     );
     // 계기가 없는 스테이지는 빈 왼쪽 콘솔에 조작 안내를 적는다.
-    if (phone && meters.length === 0) {
+    if (phone && meters.length === 0 && !stage.objectives.some((o) => o.kind === 'waveform')) {
       const lines = ko.howTouch(settings.confirm)[stage.id] ?? ko.howTouchDefault;
       this.root.append(
         el('ul', { class: 'touch-how' }, ...lines.map((text) => el('li', { text }))),
       );
     }
     meters.slice(0, GAUGES.length).forEach((m, i) => this.root.append(this.gauge(m, i)));
-    const list = el('div', {
+    const list = (this.goalList = el('div', {
       class: 'goals',
       style: phone
         ? {}
         : { left: dom(GOALS.x + 32), top: dom(GOALS.y + 36), width: dom(GOALS.w - 56) },
-    });
+    }));
     list.append(el('h2', { class: 'metal' }, el('span', { text: ko.goal.title })));
     for (const o of stage.objectives) {
       const kind = objectiveIcon(o);
       const icon = strip(`goal_idle_${kind}`, { w: 64, h: 64, n: 1, fps: 1, scale: 1.5 });
       // 합성저항은 잴 계측기가 판에 없으므로 목표 칸에서 지금 값을 보여 준다.
       const now = o.kind === 'resistance' ? el('span', { class: 'now' }) : null;
-      const text = el('span', { text: objectiveText(o) });
+      const many = stage.objectives.filter((p) => p.kind === o.kind).length > 1;
+      const text = el('span', { text: objectiveText(o, many) });
       const box = phone
         ? el('div', { class: 'goal' }, icon, el('div', {}, text, now))
         : el('div', { class: 'goal' }, icon, text, now);

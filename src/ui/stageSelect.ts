@@ -37,15 +37,28 @@ function wire(x0: number, y0: number, x1: number, y1: number, lit: boolean): HTM
   });
 }
 
-/** 스테이지 선택. fresh = 방금 새로 열린 스테이지 */
+const chapterOf = (id: string) => Number(id.split('-')[0]);
+
+/** 스테이지 선택. 챕터마다 한 장씩 넘긴다. fresh = 방금 새로 열린 스테이지 */
 export function stageSelect(
-  ids: readonly string[],
+  all: readonly string[],
   best: ReadonlyMap<string, Best>,
   opt: { all: boolean; focus: string | null; fresh: string | null },
   on: { pick: (id: string) => void; back: () => void },
 ): HTMLElement {
   const t = ko.select;
-  const open = (id: string) => opt.all || isOpen(ids, id, best);
+  const open = (id: string) => opt.all || isOpen(all, id, best);
+  const latest = [...all].reverse().find((id) => open(id)) ?? all[0]!;
+  const want = opt.fresh ?? opt.focus ?? (opt.all ? all[0]! : latest);
+  const chapter = chapterOf(want);
+  const ids = all.filter((id) => chapterOf(id) === chapter);
+  /** 옆 챕터로. 새로 열린 표시는 한 번만 보인다 */
+  const turn = (to: number) => {
+    const first = all.filter((id) => chapterOf(id) === to);
+    const focus = [...first].reverse().find((id) => open(id)) ?? first[0]!;
+    root.replaceWith(stageSelect(all, best, { ...opt, focus, fresh: null }, on));
+  };
+  const other = all.map(chapterOf).find((c) => c !== chapter);
   const root = el('div', { class: 'page select' }, dimBackdrop());
   ids.slice(1).forEach((id, i) => {
     const [ax, ay] = place(i);
@@ -116,13 +129,13 @@ export function stageSelect(
     return b;
   });
   const total = ids.reduce((n, id) => n + (best.get(id)?.stars ?? 0), 0);
-  root.append(
+  const parts: (Node | null)[] = [
     ...plates,
     el(
       'header',
       { class: 'select-head' },
-      metal('chapter', t.chapter(1)),
-      el('p', { text: t.chapterNames[0]! }),
+      metal('chapter', t.chapter(chapter)),
+      el('p', { text: t.chapterNames[chapter - 1]! }),
     ),
     el(
       'div',
@@ -132,10 +145,16 @@ export function stageSelect(
     ),
     el('p', { class: 'select-keys', text: t.keys }),
     el('div', { class: 'select-back' }, button(ko.back, on.back)),
-  );
+    other
+      ? el(
+          'div',
+          { class: 'select-turn' },
+          button(t.chapter(other), () => turn(other)),
+        )
+      : null,
+  ];
+  for (const p of parts) if (p) root.append(p);
   keyNav(root, on.back);
-  const last = [...ids].reverse().find((id) => open(id));
-  const want = opt.fresh ?? opt.focus ?? last ?? ids[0]!;
   queueMicrotask(() => plates[ids.indexOf(want)]?.focus());
   return root;
 }

@@ -14,7 +14,16 @@ import type { Atlas, Strip } from '../render/atlas';
 import { showStrip } from '../render/atlas';
 import { BeltView, FuseView, partSprite } from '../render/beltView';
 import { BoardView } from '../render/boardView';
-import { BELT_PART_Y, BOARD_CX, BOARD_CY, PHONE, WORLD_H, WORLD_W } from '../render/layout';
+import {
+  BELT_PART_Y,
+  BOARD_CX,
+  BOARD_CY,
+  DOM_K,
+  PHONE,
+  SCOPE,
+  WORLD_H,
+  WORLD_W,
+} from '../render/layout';
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { activeGroups, complexity, type StructureGrade } from '../sim';
@@ -22,6 +31,11 @@ import { phone } from '../app/device';
 import { settings } from '../app/settings';
 import { niceRange, partLabel } from '../ui/format';
 import { boardLabel, valueOf } from '../ui/labels';
+import { AnswerPanel } from '../ui/answer';
+import { wheatstoneCutin } from '../ui/cutin';
+import { px } from '../ui/dom';
+import { RheoSlider } from '../ui/rheoSlider';
+import { Scope } from '../ui/scope';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
 import { TouchPad } from '../ui/touchPad';
 import { clearBanner, clearResult, overResult, PauseMenu, type FailCause } from '../ui/overlays';
@@ -56,6 +70,14 @@ export class PlayScreen {
   private readonly hand = new Container();
   private readonly fuse: FuseView;
   private readonly pad: TouchPad | null;
+  /** 가변저항을 눌렀을 때 뜨는 슬라이더 */
+  private slider: RheoSlider | null = null;
+  /** 이번에 누르면서 닫은 슬라이더(다시 누르면 닫히기만 한다) */
+  private closed: string | null = null;
+  private answer: { panel: AnswerPanel; index: number; target: string } | null = null;
+  private scope: Scope | null = null;
+  /** 보여 주는 중인 컷인들. 클리어 연출은 이것이 끝난 뒤에 온다 */
+  private cutins: Promise<void> = Promise.resolve();
   /** 들고 있거나 들어 올린 소자가 그려지는 자리(도트) */
   private handAt = { x: 0, y: 0 };
   /** 옮기려고 들어 올린, 이미 놓인 소자 */
@@ -107,15 +129,15 @@ export class PlayScreen {
         ? [{ id: spec.id, kind: spec.kind, range: this.rangeFor(spec.id, spec.kind) }]
         : [],
     );
-    this.board = new BoardView(
-      atlas,
-      this.session,
-      (id) => this.rangeOf(id),
-      phone ? { centerX: PHONE.boardX, centerY: PHONE.boardY } : {},
-    );
+    const wave = stage.objectives.some((o) => o.kind === 'waveform');
+    this.board = new BoardView(atlas, this.session, (id) => this.rangeOf(id), {
+      ...(phone ? { centerX: PHONE.boardX, centerY: PHONE.boardY } : {}),
+      // 2-6의 전류는 0.3 mA쯤이라 그대로는 흐르는 것이 보이지 않는다
+      ...(wave ? { gain: 1000 } : {}),
+    });
     this.belt = new BeltView(atlas, this.session);
     const { rect } = this.board;
-    this.panels = new PanelsView(atlas, rect.x + rect.w / 2, this.meters.length, phone);
+    this.panels = new PanelsView(atlas, rect.x + rect.w / 2, this.meters.length, phone, wave);
     this.cursor = new CursorView(atlas);
     this.fuse = new FuseView(atlas);
     this.world.addChild(this.board.root, this.belt.root, this.panels.root);
@@ -138,12 +160,54 @@ export class PlayScreen {
       : null;
     if (this.pad) this.hud.root.append(this.pad.root);
     this.cursor.root.visible = !phone;
+    this.extras(stage);
     ui.append(this.hud.root);
     this.spread();
     this.listen();
     this.hud.lightAt = (x, y) => this.lightAt(x, y);
     this.setPower(true);
     void this.begin();
+  }
+
+  /** 3지선다(2-5)와 파형 창(2-6) */
+  private extras(stage: StageDef): void {
+    stage.objectives.forEach((o, index) => {
+      if (o.kind === 'answer') {
+        const panel = new AnswerPanel(o, (choice) =>
+          this.send({ type: 'answer', objective: index, choice }),
+        );
+        this.answer = { panel, index, target: o.target };
+        (phone ? this.hud.root : this.hud.goalList).append(panel.root);
+        if (this.pad) this.pad.quiet = true;
+      } else if (o.kind === 'waveform') {
+        const emf = Math.max(...stage.fixed.map((f) => f.V ?? 0));
+        this.scope = new Scope(this.session, o, index, emf, phone ? 2 : DOM_K);
+        if (!phone) {
+          Object.assign(this.scope.root.style, {
+            left: px((SCOPE.x + 18) * DOM_K),
+            top: px((SCOPE.y + 18) * DOM_K),
+          });
+        }
+        this.hud.root.append(this.scope.root);
+      }
+    });
+  }
+
+  /** 가변저항 슬라이더를 연다. 벨트 위에 뜨고, 바깥을 누르면 닫힌다 */
+  private openSlider(id: string, max: number): void {
+    this.slider = new RheoSlider(
+      id,
+      max,
+      phone ? 3 : 2,
+      { x: (phone ? PHONE.boardX : BOARD_CX) * DOM_K, bottom: WORLD_H * DOM_K - 6 },
+      (ohms) => this.send({ type: 'rheostat', id, ohms }),
+    );
+    this.hud.root.append(this.slider.root);
+  }
+
+  private closeSlider(): void {
+    this.slider?.close();
+    this.slider = null;
   }
 
   /** 화면 폭에 맞춰 콘솔을 양끝에 놓는다 */
@@ -315,6 +379,8 @@ export class PlayScreen {
     const { x, y } = this.pointer;
     const cell = this.board.cellAt(x, y);
     this.down = { x, y, cell, fresh: false, moved: false };
+    this.closed = this.slider?.id ?? null;
+    this.closeSlider();
     if (this.held) return;
     const item = this.belt.itemAt(x, y);
     if (this.lifted && !item) return;
@@ -400,7 +466,12 @@ export class PlayScreen {
     const moved = d?.moved || (d ? Math.hypot(x - d.x, y - d.y) > DRAG : false);
     if (d && this.mode === 'draw' && !moved && d.cell) {
       const part = this.session.board.partAtCell(d.cell[0], d.cell[1]);
-      if (part?.spec.kind === 'switch') this.send({ type: 'toggle', id: part.spec.id });
+      const spec = part?.spec;
+      if (spec?.kind === 'switch') this.send({ type: 'toggle', id: spec.id });
+      else if (spec?.kind === 'capacitor') this.send({ type: 'discharge', id: spec.id });
+      else if (spec?.kind === 'rheostat' && spec.id !== this.closed) {
+        this.openSlider(spec.id, spec.maxOhms ?? 100);
+      }
     }
     // 끌어다 놓기와 눌러서 집고 눌러서 놓기를 모두 받는다.
     // 막 집은 자리에서 그냥 떼면 계속 들고 있는다. 확인을 끈 채 들어 올린 소자는 제자리에서도 놓인다(돌리기).
@@ -528,6 +599,18 @@ export class PlayScreen {
       waiting ? 'confirm' : this.held ? null : this.pad.tool,
       this.lifted ? this.liftOrient : (s.rules?.orient ?? 'h'),
     );
+    if (this.slider) {
+      const spec = s.board.part(this.slider.id)?.spec;
+      if (spec?.kind === 'rheostat') this.slider.update(spec.ohms);
+      else this.closeSlider();
+    }
+    if (this.answer) {
+      const { panel, index, target } = this.answer;
+      const ready = live && !s.finished && !!s.rules?.canAnswer(s.circuit, target);
+      const parked = phone && (!!this.held || !!this.lifted);
+      panel.update(ready, !!s.rules?.answered.has(index), parked);
+    }
+    this.scope?.update(visualDt);
     this.updateTags();
     this.hud.update();
     this.updateFx(dt);
@@ -580,6 +663,21 @@ export class PlayScreen {
       case 'discard': {
         const def = this.defs.get(ev.id);
         if (def) this.belt.drop(def);
+        break;
+      }
+      case 'answer':
+        this.answer?.panel.result(ev.correct);
+        break;
+      case 'wheatstone': {
+        const hidden = new Set(
+          this.session.board.partList.flatMap(({ spec }) =>
+            spec.kind === 'resistor' && spec.hidden ? [spec.id] : [],
+          ),
+        );
+        this.shake = Math.max(this.shake, 0.2);
+        this.cutins = this.cutins.then(() =>
+          this.dead ? undefined : wheatstoneCutin(this.ui, ev.match, hidden),
+        );
         break;
       }
       case 'clear':
@@ -728,10 +826,13 @@ export class PlayScreen {
 
   private async finishClear(): Promise<void> {
     this.stop();
+    this.closeSlider();
     const { rect } = this.board;
     const group = activeGroups(this.session.circuit)[0];
     const grade = group ? GRADE[complexity(group.elements).grade] : 1;
     if (!(await this.wait(350))) return;
+    await this.cutins;
+    if (this.dead) return;
     this.shake = grade >= 3 ? 0.4 : 0.15;
     void this.big(`clear_grade${grade}`, rect.x + rect.w / 2, rect.y + rect.h / 2, 14);
     if (!(await this.wait(900))) return;
@@ -752,6 +853,7 @@ export class PlayScreen {
 
   private async finishOver(): Promise<void> {
     this.stop();
+    this.closeSlider();
     this.shake = 1.2;
     const { rect } = this.board;
     void this.big('overload_blast', rect.x + rect.w / 2, rect.y + rect.h / 2, 14, 2);

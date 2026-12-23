@@ -8,7 +8,7 @@ export const ko = {
   soon: '준비 중',
   select: {
     chapter: (n: number) => `챕터 ${n}`,
-    chapterNames: ['직류 기초'],
+    chapterNames: ['직류 기초', '휘트스톤 브리지'],
     keys: '← → 고르기 · Enter 시작 · Esc 뒤로',
     locked: '잠김',
   },
@@ -26,6 +26,9 @@ export const ko = {
       'R을 누르면 벨트의 부품까지 함께 돌아갑니다.',
       '쓰지 않을 부품은 퓨즈가 다 타기 전에 왼쪽 통에 버리세요.',
     ],
+    '2-4': ['가변저항에 커서를 올리고 휠을 돌리거나, 눌러서 조절합니다.'],
+    '2-5': ['바늘이 0이 되면 Rx의 값을 고를 수 있습니다. 틀리면 게이지가 오릅니다.'],
+    '2-6': ['축전기를 누르면 방전됩니다. 저항을 바꾼 뒤 처음부터 다시 잴 수 있습니다.'],
   }),
   /** 휴대폰의 조작 안내 */
   howTouch: (confirm: boolean): Record<string, string[] | undefined> => ({
@@ -41,6 +44,9 @@ export const ko = {
       '회전 버튼을 누르면 벨트의 부품까지 함께 돌아갑니다.',
       '쓰지 않을 부품은 퓨즈가 다 타기 전에 왼쪽 통에 버리세요.',
     ],
+    '2-4': ['가변저항을 누르면 값을 조절하는 손잡이가 나옵니다.'],
+    '2-5': ['바늘이 0이 되면 Rx의 값을 고를 수 있습니다. 틀리면 게이지가 오릅니다.'],
+    '2-6': ['축전기를 누르면 방전됩니다. 저항을 바꾼 뒤 처음부터 다시 잴 수 있습니다.'],
   }),
   howTouchDefault: [
     '놓은 부품을 꾹 누르면 옮기거나 돌릴 수 있습니다.',
@@ -58,6 +64,17 @@ export const ko = {
       erase: '끌면 도선을 지우고, 부품을 누르면 버립니다.',
       confirm: '깜빡이는 부품을 다시 누르면 놓입니다.',
     },
+  },
+  wheatstone: 'WHEATSTONE BALANCED',
+  /** 2-5의 보기 */
+  answer: { ask: '숨은 저항 Rx는?', wait: '바늘이 0이 되면 고를 수 있습니다' },
+  /** 2-6의 파형 창 */
+  scope: {
+    cap: '축전기',
+    supply: '전원 쪽',
+    idle: '스위치를 닫으면 파형을 그립니다.',
+    hit: '파형이 띠를 지났습니다.',
+    miss: '띠를 벗어났습니다. 축전기를 눌러 방전하고 저항을 바꿔 보세요.',
   },
   phone: {
     immerse: '몰입감 있는 플레이를 위해\n전체 화면으로 즐겨 주세요.',
@@ -81,6 +98,7 @@ export const ko = {
     example: '예시 회로',
     tap: '화면을 누르면 다음 단계',
     work: '계산',
+    wave: '축전기 전압',
     restart: '처음부터',
     next: '다음 스테이지',
   },
@@ -95,9 +113,13 @@ export const ko = {
     current: (v: string) => `전류 ${v}`,
     voltage: (v: string) => `전압 ${v}`,
     resistance: (a: string, b: string, v: string) => `${a}-${b} 사이 ${v}`,
+    bridge: '검류계로 다리 완성하기',
     galvanometer_zero: '검류계 0',
+    /** 같은 종류의 목표가 둘일 때 계기 이름을 앞에 붙인다 */
+    named: (id: string, text: string) => `${id} ${text}`,
+    needle: '바늘 0',
     answer: '숨은 저항 맞히기',
-    waveform: '파형을 띠 안에',
+    waveform: (t: number, v: string) => `충전 ${t}초 뒤 ${v}`,
   },
   play: {
     start: '시작',

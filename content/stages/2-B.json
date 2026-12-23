@@ -1,0 +1,118 @@
+{
+  "id": "2-B",
+  "chapter": 2,
+  "title": "stage.2-B.title",
+  "board": {
+    "w": 8,
+    "h": 5,
+    "blocked": []
+  },
+  "fixed": [
+    {
+      "type": "battery",
+      "x": 0,
+      "y": 2,
+      "rot": 90,
+      "V": 6
+    },
+    {
+      "type": "galvanometer",
+      "id": "G1",
+      "x": 3,
+      "y": 2,
+      "rot": 0
+    },
+    {
+      "type": "galvanometer",
+      "id": "G2",
+      "x": 6,
+      "y": 2,
+      "rot": 0
+    },
+    {
+      "type": "resistor",
+      "R": 10,
+      "P": 5,
+      "x": 2,
+      "y": 1,
+      "rot": 90
+    },
+    {
+      "type": "resistor",
+      "R": 50,
+      "P": 5,
+      "x": 2,
+      "y": 3,
+      "rot": 90
+    },
+    {
+      "type": "resistor",
+      "R": 20,
+      "P": 5,
+      "x": 5,
+      "y": 1,
+      "rot": 90
+    },
+    {
+      "type": "resistor",
+      "R": 10,
+      "P": 5,
+      "x": 5,
+      "y": 3,
+      "rot": 90
+    }
+  ],
+  "conveyor": {
+    "items": [
+      {
+        "type": "resistor",
+        "R": 20,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 100,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 10,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 100,
+        "P": 5
+      },
+      {
+        "type": "resistor",
+        "R": 50,
+        "P": 5
+      }
+    ],
+    "interval": 6,
+    "fuse": 24,
+    "loop": true
+  },
+  "objectives": [
+    {
+      "kind": "galvanometer_zero",
+      "target": "G1"
+    },
+    {
+      "kind": "galvanometer_zero",
+      "target": "G2"
+    }
+  ],
+  "hold": 1.5,
+  "ink": {
+    "max": 34,
+    "regen": 0.5
+  },
+  "par": {
+    "time": 90,
+    "parts": 4,
+    "wires": 22
+  },
+  "debrief": "debrief.2-B"
+}

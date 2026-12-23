@@ -1,4 +1,5 @@
 import {
+  Capacitor,
   findWheatstone,
   WheatstoneTracker,
   type Circuit,
@@ -57,6 +58,16 @@ export type StageEvent =
   | { type: 'clear'; result: StageResult }
   | { type: 'over' };
 
+/** 이보다 낮으면 빈 축전기로 본다 V */
+const EMPTY_VOLTS = 0.02;
+
+/** 충전 한 번. time = 충전을 시작한 뒤 s(비어 있으면 0), sample = 목표 시각에 잰 전압 */
+export interface Sweep {
+  start: number;
+  time: number;
+  sample: number | null;
+}
+
 const ok = <T>(value: T): BoardResult<T> => ({ ok: true, value });
 
 /**
@@ -82,6 +93,10 @@ export class StageRules {
   readonly answered = new Set<number>();
   /** switch 목표: 전구가 켜져 있을 때 스위치를 열어 끈 적이 있는가 */
   readonly switchedOff = new Set<number>();
+  /** waveform 목표: 충전을 시작한 뒤의 시간과 t초에 잰 값 */
+  readonly sweeps = new Map<number, Sweep>();
+  /** waveform 목표: 띠를 지났다. 방전하면 지워진다 */
+  readonly traced = new Set<number>();
   /** 지난 틱의 닫힌 스위치와 켜져 있던 switch 목표 */
   private closedBefore = new Set<string>();
   private readonly litBefore = new Set<number>();
@@ -162,15 +177,20 @@ export class StageRules {
       case 'move':
         // 소손된 소자는 옮길 수 없고 치우기만 된다. 나머지는 보드가 처리한다.
         return this.isBurnt(cmd.id) ? { ok: false, reason: 'not_allowed' } : null;
+      case 'discharge':
+        // 스위치가 닫혀 있으면 같은 틱에 다시 차기 시작하므로, 재던 것을 여기서 지운다. 방전은 세션이 한다.
+        this.stage.objectives.forEach((o, i) => {
+          if (o.kind !== 'waveform' || o.target !== cmd.id) return;
+          this.sweeps.delete(i);
+          this.traced.delete(i);
+        });
+        return null;
       case 'answer': {
         // D14: 미지 저항이 팔에 들어간 휘트스톤 다리가 평형일 때만 답할 수 있다. 오답은 게이지 +25%.
         const obj = this.stage.objectives[cmd.objective];
         if (!obj || obj.kind !== 'answer') return { ok: false, reason: 'not_found' };
         if (this.answered.has(cmd.objective)) return ok(true);
-        const balanced = findWheatstone(circuit).some(
-          (m) => m.balanced && m.arms.includes(obj.target),
-        );
-        if (!balanced) return { ok: false, reason: 'not_balanced' };
+        if (!this.canAnswer(circuit, obj.target)) return { ok: false, reason: 'not_balanced' };
         const correct = cmd.choice === obj.correct;
         this.out.push({ type: 'answer', objective: cmd.objective, correct });
         if (correct) this.answered.add(cmd.objective);
@@ -180,6 +200,11 @@ export class StageRules {
       default:
         return null;
     }
+  }
+
+  /** 미지 저항(target)이 팔에 든 휘트스톤 다리가 평형인가(D14) */
+  canAnswer(circuit: Circuit, target: string): boolean {
+    return findWheatstone(circuit).some((m) => m.balanced && m.arms.includes(target));
   }
 
   /** 소손된 소자인가 */
@@ -251,11 +276,13 @@ export class StageRules {
     }
 
     this.watchSwitches(circuit, board);
+    this.watchCharging(circuit, tick);
     const ctx = {
       circuit,
       board,
       answered: this.answered,
       switchedOff: this.switchedOff,
+      traced: this.traced,
     };
     this.objectives = this.stage.objectives.map((o, i) => evaluate(o, i, ctx));
     this.holdTicks = this.objectives.every((o) => o.met) ? this.holdTicks + 1 : 0;
@@ -279,6 +306,25 @@ export class StageRules {
       if (opened && !lit && this.litBefore.has(i)) this.switchedOff.add(i);
       if (lit) this.litBefore.add(i);
       else this.litBefore.delete(i);
+    });
+  }
+
+  /** 축전기가 빈 때부터 시간을 재다가 t초가 되면 전압이 띠 안인지 한 번 본다. */
+  private watchCharging(circuit: Circuit, tick: number): void {
+    this.stage.objectives.forEach((o, i) => {
+      if (o.kind !== 'waveform') return;
+      const cap = circuit.get(o.target);
+      const v = cap instanceof Capacitor ? Math.abs(cap.charged) : 0;
+      const s = this.sweeps.get(i);
+      if (!s || v < EMPTY_VOLTS) {
+        this.sweeps.set(i, { start: v < EMPTY_VOLTS ? tick : tick - 1, time: 0, sample: null });
+        this.traced.delete(i);
+        return;
+      }
+      s.time = (tick - s.start) / TICK_HZ;
+      if (s.sample !== null || s.time < o.t) return;
+      s.sample = v;
+      if (v >= o.min && v <= o.max) this.traced.add(i);
     });
   }
 
@@ -321,6 +367,7 @@ export class StageRules {
       this.held && [this.held.item.id, this.held.item.fuseLeft, this.held.orient],
       [...this.answered],
       [...this.switchedOff],
+      [...this.sweeps],
       [...this.batteryDown],
       this.conveyor.snapshot(),
     ];

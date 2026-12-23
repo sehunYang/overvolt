@@ -54,8 +54,11 @@ export type ObjectiveDef =
   | { kind: 'current'; target: string; min: number; max: number }
   | { kind: 'voltage'; target: string; min: number; max: number }
   | { kind: 'resistance'; a: string; b: string; min: number; max: number }
+  /** 검류계(target)를 가운데에 둔 휘트스톤 다리에 전류가 흐르기. 평형이 아니어도 된다 */
+  | { kind: 'bridge'; target: string }
   | { kind: 'galvanometer_zero'; target: string; threshold?: number }
   | { kind: 'answer'; target: string; choices: number[]; correct: number }
+  /** 충전을 시작하고 t초 뒤 축전기(target) 전압이 min~max V */
   | { kind: 'waveform'; target: string; t: number; min: number; max: number };
 
 export interface StageDef {
@@ -353,6 +356,9 @@ export function parseStage(raw: Json): StageDef {
           ...range(),
         });
         break;
+      case 'bridge':
+        objectives.push({ kind: 'bridge', target: ref('target', ['galvanometer']) });
+        break;
       case 'galvanometer_zero': {
         const threshold = c.num(o, 'threshold', path, { optional: true, positive: true });
         objectives.push({
@@ -375,7 +381,7 @@ export function parseStage(raw: Json): StageDef {
       case 'waveform':
         objectives.push({
           kind: 'waveform',
-          target: ref('target', []),
+          target: ref('target', ['capacitor']),
           t: c.num(o, 't', path, { positive: true }) ?? 0,
           ...range(),
         });
@@ -383,7 +389,7 @@ export function parseStage(raw: Json): StageDef {
       default:
         c.fail(
           `${path}.kind`,
-          'lit, switch, current, voltage, resistance, galvanometer_zero, answer, waveform 중 하나여야 합니다',
+          'lit, switch, current, voltage, resistance, bridge, galvanometer_zero, answer, waveform 중 하나여야 합니다',
         );
     }
   });

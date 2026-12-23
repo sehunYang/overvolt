@@ -98,6 +98,9 @@ export class TouchPad {
   }
 
   /** say: 안내 문구. null이면 그 자리에 든 소자가 보인다 */
+  /** 오른쪽 위 안내 자리를 다른 것(3지선다)이 쓴다 */
+  quiet = false;
+
   update(
     ink: { value: number; max: number },
     say: Tool | 'confirm' | null,
@@ -107,7 +110,7 @@ export class TouchPad {
       this.orient = orient;
       this.rotate.name(ko.touch.rotate[orient]);
     }
-    const hint = say ? ko.touch.hint[say] : '';
+    const hint = say && (!this.quiet || say === 'confirm') ? ko.touch.hint[say] : '';
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     const units = Math.floor(ink.value + 1e-9);
     if (units === this.units) return;

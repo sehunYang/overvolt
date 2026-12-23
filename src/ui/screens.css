@@ -218,10 +218,15 @@ button {
   font-size: 20px;
   color: var(--dim);
 }
-.select-back {
+.select-back,
+.select-turn {
   position: absolute;
   left: 168px;
   top: 968px;
+}
+.select-turn {
+  left: auto;
+  right: 168px;
 }
 
 /* 개념 카드 */
@@ -454,6 +459,27 @@ button {
   white-space: nowrap;
   color: var(--yellow);
   animation: fade 0.1s both;
+}
+
+/* 2-6: 계산 대신 파형 인쇄지 */
+.printout {
+  position: relative;
+  margin: 6px auto 0;
+}
+.printout > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.printout canvas {
+  image-rendering: pixelated;
+}
+.printout span {
+  font:
+    700 18px/1 Tektur,
+    Orbit,
+    sans-serif;
+  color: #5a2a10;
 }
 
 /* 설정 */

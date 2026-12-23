@@ -1,6 +1,16 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { Atlas } from './atlas';
-import { GAUGE, GAUGE_ANGLE, GAUGES, GOALS, OVERVOLT, LAMP_Y, PHONE, WORLD_W } from './layout';
+import {
+  GAUGE,
+  GAUGE_ANGLE,
+  GAUGES,
+  GOALS,
+  LAMP_Y,
+  OVERVOLT,
+  PHONE,
+  SCOPE,
+  WORLD_W,
+} from './layout';
 
 const RAD = Math.PI / 180;
 
@@ -59,6 +69,7 @@ export class PanelsView {
     boardX: number,
     gaugeCount: number,
     private readonly phone: boolean,
+    scope = false,
   ) {
     const lamp = (this.lamp = atlas.sprite('lamp', boardX, 0));
     lamp.y = LAMP_Y + 2 - lamp.height;
@@ -69,7 +80,9 @@ export class PanelsView {
       this.gauges.push(v);
       this.root.addChild(v.root);
     }
-    const goals = new Sprite(atlas.nine('panel', 16, GOALS.w / 2, GOALS.h / 2));
+    const goals = new Sprite(
+      atlas.nine('panel', 16, GOALS.w / 2, (scope ? SCOPE.goalsH : GOALS.h) / 2),
+    );
     goals.scale.set(2);
     goals.position.set(GOALS.x, GOALS.y);
     goals.tint = 0x6b6b6b;
@@ -77,6 +90,13 @@ export class PanelsView {
     this.meter = atlas.sprite('overvolt', OVERVOLT.x, OVERVOLT.y);
     this.meter.tint = 0xb0b0b0;
     this.root.addChild(goals, this.meter, this.cells);
+    if (scope && !phone) {
+      const box = new Sprite(atlas.nine('screen', 18, SCOPE.w / 2, SCOPE.h / 2));
+      box.scale.set(2);
+      box.position.set(SCOPE.x, SCOPE.y);
+      box.tint = 0x9e9e9e;
+      this.root.addChild(box);
+    }
   }
 
   /** 휴대폰: 화면 폭이 바뀔 때마다 위 띠와 콘솔을 양끝에 다시 놓는다. side = 가운데 양옆에 더 보이는 폭 */
