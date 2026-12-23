@@ -1,0 +1,71 @@
+{
+  "board": { "w": 10, "h": 7 },
+  "ink": { "max": 20, "regen": 0.8, "clear": 5 },
+  "slots": { "max": 3, "recharge": 8 },
+  "battery": {
+    "emf": [6, 9, 12],
+    "r": 0.1,
+    "capacity": 15,
+    "recharge": 0.3,
+    "respawn": 5,
+    "second": 3
+  },
+  "hold": { "normal": 0.5, "balance": 1 },
+  "tolerance": 0.03,
+  "lit": 0.8,
+  "combo": { "window": 20, "step": 0.25, "max": 4 },
+  "gap": 1,
+  "levelSeconds": 60,
+  "resistors": { "values": [5, 6, 10, 12, 15, 20, 30, 60], "P": 5 },
+  "supply": { "needed": 0.6, "resistor": 74, "bulb": 8, "ammeter": 8, "rheostat": 6, "switch": 4 },
+  "tiles": {
+    "warn": 2,
+    "life": 20,
+    "every": 12,
+    "bonus": { "level": 2, "max": 1 },
+    "forbidden": { "level": 3, "max": 2 },
+    "hot": { "level": 5, "max": 1 }
+  },
+  "blackout": { "level": 6, "seconds": 10, "every": [25, 45] },
+  "levels": [
+    { "interval": 4.0, "fuse": 10, "deadline": 60, "orders": { "lit": 2, "series": 3 } },
+    { "interval": 3.5, "fuse": 9, "deadline": 55, "orders": { "lit": 1, "series": 3 } },
+    {
+      "interval": 3.0,
+      "fuse": 8,
+      "deadline": 50,
+      "orders": { "lit": 1, "series": 2, "parallel": 3, "mixed": 2, "voltage": 3 }
+    },
+    {
+      "interval": 2.6,
+      "fuse": 7,
+      "deadline": 46,
+      "orders": { "lit": 1, "series": 1, "parallel": 3, "mixed": 3, "voltage": 3 }
+    },
+    {
+      "interval": 2.2,
+      "fuse": 6,
+      "deadline": 42,
+      "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
+    },
+    {
+      "interval": 1.9,
+      "fuse": 5,
+      "deadline": 40,
+      "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
+    },
+    {
+      "interval": 1.5,
+      "fuse": 4,
+      "deadline": 40,
+      "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
+    },
+    {
+      "interval": 1.2,
+      "fuse": 3,
+      "deadline": 40,
+      "orders": { "lit": 1, "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 },
+      "count": 2
+    }
+  ]
+}

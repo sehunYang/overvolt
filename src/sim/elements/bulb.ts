@@ -5,6 +5,10 @@ import { Element, type SimEvent } from './element';
 
 /** 전구: 고정 저항. 밝기 = P/P정격, 150% 초과 → 필라멘트 끊어짐 (spec 2.3). */
 export class Bulb extends Element<BulbSpec> {
+  get ohms(): number {
+    return this.spec.ohms;
+  }
+
   get brightness(): number {
     return this.failed ? 0 : this.power / this.spec.ratedPower;
   }

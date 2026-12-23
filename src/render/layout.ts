@@ -21,6 +21,11 @@ export const GAUGE = { w: 192, h: 162, pivotX: 95, pivotY: 118.9, radius: 86.9, 
 /** 바늘 각도(도). 왼쪽 끝 → 오른쪽 끝 */
 export const GAUGE_ANGLE = { from: -149.7, to: -30.3 };
 
+/** 작은 계기: 셋째부터 큰 계기 아래에 한 줄에 둘씩, 최대 여섯 */
+export const MINI = { w: 94, h: 37, x: 17, y: 452, stepX: 97, stepY: 44, max: 6 } as const;
+/** 아케이드 판(10×7칸)의 배율 */
+export const ARCADE_SCALE = 0.75;
+
 export const GOALS = { x: 1052, y: 94, w: 192, h: 520 };
 /** 파형 창이 있으면(2-6) 목표 칸을 줄이고 그 아래에 둔다 (시안 v3.59) */
 export const SCOPE = { x: 1052, y: 322, w: 192, h: 292, goalsH: 222 };
@@ -57,9 +62,10 @@ export function boardRect(
   rows: number,
   centerX = BOARD_CX,
   centerY = BOARD_CY,
+  scale = 1,
 ): BoardRect {
-  const w = cols * CELL;
-  const h = rows * CELL;
+  const w = cols * CELL * scale;
+  const h = rows * CELL * scale;
   return { x: centerX - w / 2, y: centerY - h / 2, w, h };
 }
 
@@ -78,6 +84,8 @@ export const PHONE = {
   /** 계기 왼쪽 끝(왼쪽 끝에서)과 위 */
   gaugeX: 30,
   gaugeY: [140, 336],
+  /** 작은 계기 첫째 줄의 위 */
+  miniY: 510,
   /** 과부하 게이지(오른쪽 끝에서) */
   overvolt: { right: 440, y: 18 },
   /** 들고 있는 소자를 보여 주는 자리(오른쪽 끝에서) */

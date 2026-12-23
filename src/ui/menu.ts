@@ -30,7 +30,11 @@ function fullscreenButton(): HTMLButtonElement {
 }
 
 /** 메인 메뉴 */
-export function mainMenu(on: { start: () => void; settings: () => void }): HTMLElement {
+export function mainMenu(on: {
+  start: () => void;
+  arcade: () => void;
+  settings: () => void;
+}): HTMLElement {
   const start = item(ko.menu.start, on.start);
   const root = el(
     'div',
@@ -42,7 +46,7 @@ export function mainMenu(on: { start: () => void; settings: () => void }): HTMLE
       'div',
       { class: 'menu-items' },
       start,
-      item(ko.menu.arcade, null),
+      item(ko.menu.arcade, on.arcade),
       item(ko.menu.settings, on.settings),
     ),
     phone && canFullscreen() ? fullscreenButton() : null,

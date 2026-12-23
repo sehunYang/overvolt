@@ -3,15 +3,15 @@ import {
   findWheatstone,
   WheatstoneTracker,
   type Circuit,
-  type Orientation,
   type SimEvent,
   type WheatstoneMatch,
 } from '../sim';
-import type { BoardResult, BoardState, Orient } from './board';
+import type { BoardResult, BoardState } from './board';
 import type { Command } from './commands';
 import { Conveyor, type BeltItem } from './conveyor';
+import { HandRules, type ExplodeReason } from './hands';
 import { evaluate, isLit, type ObjectiveStatus } from './objectives';
-import { toPartSpec, type StageDef } from './stage';
+import type { StageDef } from './stage';
 import { TICK_HZ } from './ticker';
 
 /** 과부하 게이지 상승량 (spec 3.3). answer = 3지선다 오답(D14) */
@@ -22,13 +22,7 @@ export const BATTERY_DOWN = 3;
 export const WHEATSTONE_BONUS = 1500;
 
 export type StageStatus = 'playing' | 'cleared' | 'over';
-export type ExplodeReason = 'fuse' | 'pushed' | 'held';
 export type OverloadCause = 'fuse' | 'burnout' | 'short' | 'answer';
-
-export interface HeldPart {
-  item: BeltItem;
-  orient: Orientation;
-}
 
 export interface ScoreBreakdown {
   objectives: number;
@@ -74,7 +68,7 @@ const ok = <T>(value: T): BoardResult<T> => ({ ok: true, value });
  * 스테이지 모드 규칙(spec 1.3, 1.4, 3.2~3.4). 시간 단위는 게임 틱(60 Hz).
  * GameSession이 틱마다 부른다.
  */
-export class StageRules {
+export class StageRules extends HandRules<StageEvent> {
   status: StageStatus = 'playing';
   /** 과부하 게이지 0..1 */
   gauge = 0;
@@ -82,9 +76,6 @@ export class StageRules {
   explosions = 0;
   discards = 0;
   special = 0;
-  held: HeldPart | null = null;
-  /** 집는 소자의 방향. 바꿀 때까지 그대로이고, 벨트의 소자도 이 방향으로 보인다 */
-  orient: Orient = 'h';
   readonly conveyor: Conveyor;
   /** 모든 목표가 이어서 달성된 틱 수 */
   holdTicks = 0;
@@ -103,11 +94,9 @@ export class StageRules {
   private readonly batteryDown = new Map<string, number>();
   private readonly tracker = new WheatstoneTracker();
   private readonly bonusGiven = new Set<string>();
-  private out: StageEvent[] = [];
-  /** 소손·폭발한 소자(치울 때 버리기 벌점 없음) */
-  private readonly burnt = new Set<string>();
 
   constructor(readonly stage: StageDef) {
+    super();
     const cv = stage.conveyor;
     this.conveyor = new Conveyor(
       cv.items,
@@ -122,44 +111,14 @@ export class StageRules {
     return Math.round(this.stage.hold * TICK_HZ);
   }
 
-  drain(): StageEvent[] {
-    const e = this.out;
-    this.out = [];
-    return e;
-  }
-
   /** 스테이지 전용 명령. 처리하지 않는 명령이면 null. */
   apply(cmd: Command, board: BoardState, circuit: Circuit): BoardResult<unknown> | null {
     if (this.status !== 'playing') return { ok: false, reason: 'not_playing' };
+    const hand = this.applyHand(cmd, board);
+    if (hand) return hand;
     switch (cmd.type) {
       case 'place':
         return { ok: false, reason: 'not_allowed' };
-      case 'pick': {
-        if (this.held) return { ok: false, reason: 'hand_full' };
-        const item = this.conveyor.take(cmd.item);
-        if (!item) return { ok: false, reason: 'not_found' };
-        this.held = { item, orient: this.orient };
-        return ok(item.id);
-      }
-      case 'rotate': {
-        this.orient = this.orient === 'h' ? 'v' : 'h';
-        if (this.held) this.held.orient = this.orient;
-        return ok(this.orient);
-      }
-      case 'put': {
-        if (!this.held) return { ok: false, reason: 'empty_hand' };
-        const { item, orient } = this.held;
-        const spec = toPartSpec(
-          item.def,
-          item.id,
-          cmd.cell[0],
-          cmd.cell[1],
-          orient === 'h' ? 0 : 90,
-        );
-        const r = board.place(spec);
-        if (r.ok) this.held = null;
-        return r;
-      }
       case 'discard': {
         if (!this.held) return { ok: false, reason: 'empty_hand' };
         this.discard(this.held.item.id);
@@ -207,11 +166,6 @@ export class StageRules {
     return findWheatstone(circuit).some((m) => m.balanced && m.arms.includes(target));
   }
 
-  /** 소손된 소자인가 */
-  isBurnt(id: string): boolean {
-    return this.burnt.has(id);
-  }
-
   private discard(id: string): void {
     this.discards++;
     this.out.push({ type: 'discard', id });
@@ -251,14 +205,8 @@ export class StageRules {
     if (ct.pushed) this.explode(ct.pushed, 'pushed');
     for (const item of ct.expired) this.explode(item, 'fuse');
     if (ct.arrived) this.out.push({ type: 'arrive', item: ct.arrived });
-    if (this.held) {
-      this.held.item.fuseLeft--;
-      if (this.held.item.fuseLeft <= 0) {
-        const item = this.held.item;
-        this.held = null;
-        this.explode(item, 'held');
-      }
-    }
+    const inHand = this.burnHeld();
+    if (inHand) this.explode(inHand, 'held');
 
     // 휘트스톤 특수 이벤트(게이지와 무관, 스테이지당 검류계마다 한 번)
     for (const m of this.tracker.update(circuit, 1 / TICK_HZ)) {
@@ -364,7 +312,7 @@ export class StageRules {
       this.special,
       this.holdTicks,
       this.orient,
-      this.held && [this.held.item.id, this.held.item.fuseLeft, this.held.orient],
+      this.handSnapshot(),
       [...this.answered],
       [...this.switchedOff],
       [...this.sweeps],

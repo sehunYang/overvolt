@@ -25,7 +25,8 @@
 | `ui/menu.ts`, `stageSelect.ts`, `conceptCard.ts`, `settingsPanel.ts` | 앞 화면들(DOM, `ui/screens.css`) |
 | `ui/nav.ts` | 화살표·Esc로 버튼 옮겨 다니기 |
 | `i18n/ko.ts`, `i18n/stages.ts` | 화면 문구, 스테이지별 개념 카드·해설(확정 문구 문서에서 옮김) |
-| `play/playScreen.ts` | 한 판: 틱 진행, 입력 → 명령, 이벤트 → 연출 |
+| `play/boardScreen.ts` | 판과 벨트가 있는 화면의 바탕: 틱 진행, 입력 → 명령, 든 소자, 커서 |
+| `play/playScreen.ts`, `play/arcadeScreen.ts` | 스테이지 한 판, 아케이드 한 판: 글자 층, 이벤트 → 연출 |
 | `play/debriefScreen.ts`, `lab.ts` | 해설: 끝난 회로를 베껴 규칙 없이 돌리며 단계별로 끊고 여닫아 보인다 |
 | `play/examples.ts` | 스테이지별 모범 회로(해설 예시, 자동 테스트) |
 
@@ -54,6 +55,14 @@
 - 2-6의 전류는 0.3 mA쯤이라 `BoardView`의 `gain`(1000배)으로 키워 보인다. 값 표시는 키우지 않는다.
 - 해설: `N`(다리 양 끝의 전위), `unbridge`(다리 빼기), `charge`(되풀이해 충전), 계산 칸 대신 파형 인쇄지 `ui/printout.ts`(2-6).
 - 스테이지 선택은 챕터마다 한 장이고 오른쪽 아래 버튼으로 넘긴다.
+
+## 아케이드에서만 쓰는 화면
+- 판은 10×7칸이라 0.75배(`ARCADE_SCALE`)로 줄인다. `BoardView`는 안쪽을 늘 칸 96도트로 그리고 `scale`로 줄이며, 그동안 `Atlas.smooth`로 도트가 빠지지 않게 섞는다.
+- `render/arcadeView.ts` 전원·주문·측정 단자, 특수 칸, 클리어 연출(빛 → 흩어짐 → 도선 사라짐, 약 1.2초). 그림은 `public/art/arcade.png`에 따로 묶어 아케이드를 열 때 읽는다(`Atlas.extend`).
+- `ui/arcadeHud.ts` 점수·레벨·콤보·주문 칸·떠오르는 점수, `ui/arcadeLobby.ts` 시작 전 안내와 최고 기록.
+- 계기는 판에 놓인 계측기를 따라 바뀐다: 주문에 걸린 것부터 둘은 크게, 셋째부터 작은 계기(`PanelsView.updateMinis`).
+- 버리기 통의 표시등 3개가 남은 용량이다(`BeltView.slots`).
+- 검토용 주소: `?arcade=1`, `?arcade=1&level=6`(그 레벨부터, 기록하지 않음).
 
 ## 휴대폰 가로 배치
 - `app/device.ts`의 `phone`: 손가락이 주된 입력인 기기. PC에서 보려면 주소에 `?mobile=1`.

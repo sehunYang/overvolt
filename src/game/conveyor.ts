@@ -29,12 +29,12 @@ export class Conveyor {
   readonly belt: BeltItem[] = [];
   private script = 0;
   private seq = 0;
-  private untilNext = 0;
+  protected untilNext = 0;
 
   constructor(
     private readonly items: readonly PartDef[],
-    readonly intervalTicks: number,
-    readonly fuseTicks: number,
+    public intervalTicks: number,
+    public fuseTicks: number,
     readonly loop: boolean,
   ) {}
 
@@ -54,19 +54,28 @@ export class Conveyor {
     return this.items[this.script % this.items.length]!;
   }
 
+  /** 앞으로 올 소자가 있는가 */
+  protected get running(): boolean {
+    return this.items.length > 0 && !this.exhausted;
+  }
+
+  /** 다음 소자를 꺼낸다 */
+  protected draw(): PartDef {
+    return this.items[this.script++ % this.items.length]!;
+  }
+
   tick(): ConveyorTick {
     const out: ConveyorTick = { arrived: null, pushed: null, expired: [] };
     for (const item of this.belt) item.fuseLeft--;
     for (let i = this.belt.length - 1; i >= 0; i--) {
       if (this.belt[i]!.fuseLeft <= 0) out.expired.unshift(...this.belt.splice(i, 1));
     }
-    if (this.items.length === 0 || this.exhausted) return out;
+    if (!this.running) return out;
     if (this.untilNext > 0) {
       this.untilNext--;
       if (this.untilNext > 0) return out;
     }
-    const def = this.items[this.script % this.items.length]!;
-    this.script++;
+    const def = this.draw();
     const item: BeltItem = {
       id: `C${++this.seq}`,
       def,

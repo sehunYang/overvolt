@@ -30,6 +30,31 @@ export function isOpen(ids: readonly string[], id: string, best: ReadonlyMap<str
 
 export const progress = parseProgress(readStore(KEY));
 
+export interface ArcadeBest {
+  score: number;
+  level: number;
+}
+
+const ARCADE_KEY = 'overvolt.arcade';
+
+export function parseArcade(raw: unknown): ArcadeBest | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { score, level } = raw as Record<string, unknown>;
+  if (typeof score !== 'number' || typeof level !== 'number') return null;
+  return Number.isFinite(score) && score > 0 && level >= 1 ? { score, level } : null;
+}
+
+let best = parseArcade(readStore(ARCADE_KEY));
+export const arcadeBest = (): ArcadeBest | null => best;
+
+/** 이 기기의 최고 기록이면 남기고 true */
+export function recordArcade(score: number, level: number): boolean {
+  if (score <= (best?.score ?? 0)) return false;
+  best = { score, level };
+  writeStore(ARCADE_KEY, best);
+  return true;
+}
+
 /** 별과 점수는 따로 가장 좋은 값을 남긴다. */
 export function record(id: string, stars: number, score: number): void {
   const old = progress.get(id);

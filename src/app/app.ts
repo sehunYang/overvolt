@@ -1,15 +1,19 @@
+import arcadeJson from '../../content/arcade.json';
 import { parseStage, type GameSession, type StageDef } from '../game';
 import { stageText } from '../i18n/stages';
 import { DebriefScreen } from '../play/debriefScreen';
+import { ArcadeScreen } from '../play/arcadeScreen';
+import type { BoardScreen } from '../play/boardScreen';
 import { PlayScreen } from '../play/playScreen';
 import type { Atlas } from '../render/atlas';
 import type { Pipeline } from '../render/pipeline';
+import { arcadeLobby } from '../ui/arcadeLobby';
 import { conceptCard } from '../ui/conceptCard';
 import { mainMenu } from '../ui/menu';
 import { settingsPanel } from '../ui/settingsPanel';
 import { stageSelect } from '../ui/stageSelect';
 import { phoneQuery, startFullscreen } from './device';
-import { isOpen, progress, record } from './progress';
+import { arcadeBest, isOpen, progress, record, recordArcade } from './progress';
 
 const stageFiles = import.meta.glob<unknown>('../../content/stages/*.json', {
   import: 'default',
@@ -26,23 +30,27 @@ function loadStage(id: string): StageDef {
 
 /** 화면 오가기: 메뉴 → 스테이지 선택 → 개념 카드 → 플레이 → 결과 → 해설 → 다음 (spec 3.1) */
 export class App {
-  private play: PlayScreen | null = null;
+  private play: BoardScreen | null = null;
   private debrief: DebriefScreen | null = null;
   private last: string | null = null;
   private fresh: string | null = null;
   /** 검토용: 주소에 ?open=all이면 모든 스테이지가 열린다 */
   private readonly all: boolean;
+  /** 검토용: ?arcade=1&level=6이면 그 레벨부터. 기록은 남기지 않는다 */
+  private readonly trial: number;
 
   constructor(
-    private readonly canvas: HTMLCanvasElement,
-    private readonly ui: HTMLElement,
-    private readonly pipeline: Pipeline,
-    private readonly atlas: Atlas,
+    readonly canvas: HTMLCanvasElement,
+    readonly ui: HTMLElement,
+    readonly pipeline: Pipeline,
+    readonly atlas: Atlas,
   ) {
     const q = new URLSearchParams(location.search);
     this.all = q.get('open') === 'all';
     const id = q.get('stage');
-    if (id && stageIds.includes(id)) this.showStage(id);
+    this.trial = Math.max(1, Math.floor(Number(q.get('level')) || 1));
+    if (q.has('arcade')) this.showLobby();
+    else if (id && stageIds.includes(id)) this.showStage(id);
     else this.showMenu();
   }
 
@@ -85,9 +93,50 @@ export class App {
           startFullscreen();
           this.showSelect();
         },
+        arcade: () => this.showLobby(),
         settings: () => this.showSettings(),
       }),
     );
+  }
+
+  private get arcadeQuery(): string {
+    return this.trial > 1 ? `arcade=1&level=${this.trial}` : 'arcade=1';
+  }
+
+  /** 아케이드 그림은 여기서 읽기 시작한다 */
+  private showLobby(): void {
+    this.clear(this.arcadeQuery);
+    const art = this.atlas.extend('arcade');
+    art.catch(() => undefined);
+    this.ui.append(
+      arcadeLobby(arcadeBest(), {
+        start: () => {
+          startFullscreen();
+          void art.then(() => this.showArcade());
+        },
+        back: () => this.showMenu(),
+      }),
+    );
+  }
+
+  private showArcade(): void {
+    this.clear(this.arcadeQuery);
+    this.canvas.style.visibility = '';
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+    this.play = new ArcadeScreen(arcadeJson, seed, this.trial, this, {
+      restart: () => this.showArcade(),
+      leave: () => this.showMenu(),
+      settings: () => this.showSettings(),
+      finished: (score, level) => (this.trial > 1 ? null : recordArcade(score, level)),
+    });
+    this.expose();
+  }
+
+  /** 개발용: 브라우저 콘솔과 자동 확인에서 상태를 본다 */
+  private expose(): void {
+    if (import.meta.env.DEV) {
+      (window as unknown as { overvolt: BoardScreen | null }).overvolt = this.play;
+    }
   }
 
   private showSettings(): void {
@@ -144,10 +193,10 @@ export class App {
   private showPlay(id: string): void {
     this.clear(`stage=${id}`);
     this.canvas.style.visibility = '';
-    this.play = new PlayScreen(loadStage(id), this.pipeline, this.atlas, this.canvas, this.ui, {
+    this.play = new PlayScreen(loadStage(id), this, {
       restart: () => this.showPlay(id),
       next: this.nextOf(id),
-      stages: () => this.showSelect(),
+      leave: () => this.showSelect(),
       settings: () => this.showSettings(),
       debrief: (s) => this.showDebrief(id, s),
       cleared: (stars, score) => {
@@ -157,8 +206,7 @@ export class App {
         if (closed) this.fresh = next;
       },
     });
-    // 개발용: 브라우저 콘솔과 자동 확인에서 상태를 본다.
-    if (import.meta.env.DEV) (window as unknown as { overvolt: PlayScreen }).overvolt = this.play;
+    this.expose();
   }
 
   private showDebrief(id: string, played: GameSession): void {

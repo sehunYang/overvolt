@@ -3,7 +3,7 @@
  * 화면을 만들면서 그 화면의 문구를 옮긴다.
  */
 export const ko = {
-  menu: { start: '시작', arcade: '아케이드 · 준비 중', settings: '설정' },
+  menu: { start: '시작', arcade: '아케이드', settings: '설정' },
   back: '뒤로',
   soon: '준비 중',
   select: {
@@ -125,6 +125,49 @@ export const ko = {
     start: '시작',
     /** 벨트에 소자가 오지 않는 스테이지(1-1) */
     wiresOnly: '부품 없이 도선만 쓰는 스테이지입니다. 판 위를 끌어 전지와 전구를 연결하세요.',
+  },
+  arcade: {
+    title: '아케이드',
+    best: '최고 기록',
+    noBest: '아직 기록이 없습니다.',
+    bestLine: (score: string, level: number) => `${score}점 · 레벨 ${level}`,
+    /** 시작 전 안내 */
+    rules: [
+      '판에 꽂힌 전원 단자로 회로를 만들어 주문을 해결하세요. 해결한 회로는 사라지고 점수가 됩니다.',
+      '무엇이든 한 번 터지면 끝납니다. 퓨즈 만료, 타 버린 저항과 전구, 전지 단락이 모두 같습니다.',
+      '버리기, 놓은 부품 돌리기와 옮기기는 합쳐서 세 번까지 할 수 있습니다. 8초마다 한 번씩 돌아옵니다.',
+      '20초 안에 다음 주문을 해결하면 콤보가 쌓입니다. 복잡한 회로일수록 점수가 큽니다.',
+    ],
+    orders: '주문',
+    waiting: '다음 주문을 기다리는 중',
+    lit: (min: number) => `전구 밝기 ${Math.round(min * 100)}% 이상`,
+    voltage: (id: string, v: string) => `${id} 전압 ${v}`,
+    balance: (id: string) => `${id} 휘트스톤 평형`,
+    level: (n: number) => `LEVEL ${n}`,
+    lv: (n: number) => `LV ${n}`,
+    quick: 'QUICK +10',
+    missed: '놓침',
+    /** 처음 나올 때 한 번 알린다 */
+    notes: {
+      bonus: '금색 칸에 전류를 흘려 클리어하면 +150',
+      forbidden: '깨진 칸에는 잠시 아무것도 놓을 수 없습니다.',
+      hot: '열판 위 저항은 두 배로 뜨거워집니다. 전류를 줄이거나 옮기세요.',
+      blackout: '정전! 켜진 전구와 손전등 둘레만 보입니다.',
+      dead: '전지가 다 닳았습니다. 5초 뒤 다른 자리에 생깁니다.',
+      slots: '세 번을 다 썼습니다. 표시등이 다시 켜질 때까지 기다리세요.',
+    },
+    newBest: '새 최고 기록!',
+    result: {
+      level: '레벨',
+      time: '버틴 시간',
+      clears: '해결한 주문',
+      combo: '최고 콤보',
+      biggest: '가장 큰 클리어',
+      score: '점수',
+      count: (n: number) => `${n}번`,
+    },
+    menu: '메인 메뉴',
+    trial: '검토용 시작이라 기록하지 않습니다.',
   },
   pause: {
     title: '멈춤',

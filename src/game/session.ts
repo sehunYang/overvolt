@@ -1,7 +1,10 @@
 import { Circuit, DT, WireFlow, type SimEvent, type WireFlowResult } from '../sim';
+import { ArcadeRules, type ArcadeEvent } from './arcade/arcadeRules';
+import type { ArcadeConfig } from './arcade/config';
 import type { BoardResult, BoardState, Rejection } from './board';
 import { Ink } from './board';
 import type { Command, LoggedCommand } from './commands';
+import type { HandRules } from './hands';
 import { Rng } from './rng';
 import { stageBoard, type StageDef } from './stage';
 import { StageRules, type StageEvent } from './stageRules';
@@ -10,10 +13,11 @@ import { TICK_HZ } from './ticker';
 export type GameEvent =
   | { tick: number; type: 'sim'; event: SimEvent }
   | { tick: number; type: 'rejected'; cmd: Command; reason: Rejection }
-  | { tick: number; type: 'stage'; event: StageEvent };
+  | { tick: number; type: 'stage'; event: StageEvent }
+  | { tick: number; type: 'arcade'; event: ArcadeEvent };
 
-/** sandbox = 소자를 마음대로 놓는 검증·디버그 모드, stage = 컨베이어·게이지·목표 규칙 */
-export type GameMode = 'sandbox' | 'stage';
+/** sandbox = 소자를 마음대로 놓는 검증·디버그 모드, stage = 컨베이어·게이지·목표 규칙, arcade = 끝없는 주문 */
+export type GameMode = 'sandbox' | 'stage' | 'arcade';
 
 export interface SessionOptions {
   seed: number;
@@ -21,6 +25,26 @@ export interface SessionOptions {
   simSpeed?: number;
   /** 기본 stage */
   mode?: GameMode;
+  /** arcade 모드의 수치 */
+  arcade?: ArcadeConfig;
+  /** 검토용: 아케이드를 이 레벨부터 */
+  level?: number;
+}
+
+/** 아케이드의 빈 판. 세션이 받는 스테이지 모양에 맞춘다 */
+export function arcadeStage(c: ArcadeConfig): StageDef {
+  return {
+    id: 'arcade',
+    chapter: 0,
+    title: 'arcade',
+    board: { ...c.board, blocked: [] },
+    fixed: [],
+    conveyor: { items: [], interval: 1, fuse: 1, loop: false },
+    objectives: [],
+    hold: 1,
+    ink: { max: c.ink.max, regen: c.ink.regen },
+    par: { time: 1, parts: 0, wires: 0 },
+  };
 }
 
 /**
@@ -37,8 +61,10 @@ export class GameSession {
   readonly circuit: Circuit;
   readonly simSpeed: number;
   readonly mode: GameMode;
-  /** 스테이지 규칙(샌드박스에서는 null) */
+  /** 스테이지 규칙(다른 모드에서는 null) */
   readonly rules: StageRules | null;
+  /** 아케이드 규칙(다른 모드에서는 null) */
+  readonly arcade: ArcadeRules | null;
   readonly log: LoggedCommand[] = [];
   private pending: Command[] = [];
   private events: GameEvent[] = [];
@@ -57,8 +83,17 @@ export class GameSession {
     this.rules = this.mode === 'stage' ? new StageRules(stage) : null;
     this.board = stageBoard(stage);
     this.ink = new Ink(stage.ink.max, stage.ink.regen);
+    this.arcade =
+      this.mode === 'arcade' && opts.arcade
+        ? new ArcadeRules(opts.arcade, this.rng, this.board, this.ink, opts.level)
+        : null;
     this.circuit = new Circuit(this.board.toSpec());
     this.boardVersion = this.board.version;
+  }
+
+  /** 벨트와 손의 규칙. 스테이지와 아케이드가 함께 갖는다 */
+  get hands(): HandRules<unknown> | null {
+    return this.rules ?? this.arcade;
   }
 
   /** 입력을 받는다. 다음 advance()에서 받은 순서대로 적용된다. */
@@ -81,6 +116,7 @@ export class GameSession {
       this.tick++;
       return;
     }
+    this.arcade?.prepare(this.tick, this.circuit);
     const cmds = this.pending;
     this.pending = [];
     for (const cmd of cmds) {
@@ -99,7 +135,7 @@ export class GameSession {
     for (; this.simSteps < target; this.simSteps++) this.circuit.step(DT);
     for (const event of this.circuit.drainEvents()) {
       this.events.push({ tick: this.tick, type: 'sim', event });
-      this.rules?.onSimEvent(event, this.tick);
+      this.hands?.onSimEvent(event, this.tick);
     }
     this.ink.tick(1 / TICK_HZ);
     if (this.rules) {
@@ -109,6 +145,12 @@ export class GameSession {
       }
     }
     this.flowResult = null;
+    if (this.arcade) {
+      this.arcade.tick(this.circuit, () => this.wireFlow());
+      for (const event of this.arcade.drain()) {
+        this.events.push({ tick: this.tick, type: 'arcade', event });
+      }
+    }
   }
 
   /** ticks 틱 진행 */
@@ -116,13 +158,15 @@ export class GameSession {
     for (let i = 0; i < ticks; i++) this.advance();
   }
 
-  /** 스테이지가 끝났는가(클리어·오버). 끝나면 회로와 시간이 멈춘다. */
+  /** 판이 끝났는가(클리어·오버). 끝나면 회로와 시간이 멈춘다. */
   get finished(): boolean {
-    return this.rules !== null && this.rules.status !== 'playing';
+    return !!this.hands && this.hands.status !== 'playing';
   }
 
   private apply(cmd: Command): BoardResult<unknown> {
-    const handled = this.rules?.apply(cmd, this.board, this.circuit);
+    const handled = this.rules
+      ? this.rules.apply(cmd, this.board, this.circuit)
+      : this.arcade?.apply(cmd);
     if (handled) {
       if (handled.ok && cmd.type === 'put') this.flow = null;
       return handled;
@@ -182,7 +226,7 @@ export class GameSession {
       board: this.board.toSpec(),
       v: [...this.circuit.nodeV],
       els,
-      rules: this.rules?.snapshot() ?? null,
+      rules: (this.rules ?? this.arcade)?.snapshot() ?? null,
     };
     return fnv1a(JSON.stringify(state));
   }

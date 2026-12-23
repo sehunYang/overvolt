@@ -27,6 +27,8 @@ export type Rejection =
   | 'empty_hand'
   /** 휘트스톤 평형을 맞추기 전에는 답할 수 없음 */
   | 'not_balanced'
+  /** 버리기·회전·옮기기 용량을 다 씀(아케이드, D35) */
+  | 'no_slots'
   /** 스테이지가 끝남 */
   | 'not_playing';
 
@@ -111,6 +113,16 @@ export class BoardState {
     this.version++;
   }
 
+  unblock(x: number, y: number): void {
+    if (this.blocked.delete(this.key(x, y))) this.version++;
+  }
+
+  /** 아무것도 없는 칸인가 */
+  isEmpty(x: number, y: number): boolean {
+    const k = this.key(x, y);
+    return !this.usable(x, y) && !this.partAt.has(k) && !this.wires.has(k);
+  }
+
   /** 측정 단자: 네 변이 모두 이어진 고정 도선 칸 */
   addTerminal(id: string, x: number, y: number): BoardResult {
     const bad = this.usable(x, y);
@@ -122,6 +134,14 @@ export class BoardState {
     this.terminals.set(id, [x, y]);
     this.version++;
     return ok(undefined);
+  }
+
+  removeTerminal(id: string): void {
+    const cell = this.terminals.get(id);
+    if (!cell) return;
+    this.terminals.delete(id);
+    this.fixedWires.delete(this.key(...cell));
+    this.eraseCell(...cell);
   }
 
   /** 칸에 무엇이든 놓을 수 있는가(보드 안, 막힌 칸 아님) */
@@ -210,9 +230,13 @@ export class BoardState {
 
   /** 배치한 소자 회수(→ 버리기, spec 1.3). 고정 소자는 안 된다. */
   remove(id: string): BoardResult<PartSpec> {
+    return this.parts.get(id)?.fixed ? no('fixed') : this.detach(id);
+  }
+
+  /** 규칙이 소자를 치운다. 고정 소자도 된다(아케이드의 단자) */
+  detach(id: string): BoardResult<PartSpec> {
     const p = this.parts.get(id);
     if (!p) return no('not_found');
-    if (p.fixed) return no('fixed');
     this.parts.delete(id);
     this.partAt.delete(this.key(p.spec.x, p.spec.y));
     this.version++;

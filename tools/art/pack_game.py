@@ -1,6 +1,7 @@
 # Packs the art the game loads into public/art (run: python3 tools/art/pack_game.py).
 #   atlas.png + atlas.json   board sprites and short animations, 1 px per dot, every frame packed on its own.
 #       json: name -> { "f": [[x, y, w, h], ...], "ax": anchor x, "ay": anchor y }  (anchor = the middle of the board cell)
+#   arcade.png + arcade.json   the same for the arcade, loaded when it opens.
 #   fx/<name>.png            big one-shot effects as frame grids, loaded when first needed (sizes in atlas.json "fx")
 #   ui/<name>.png            pieces used by the DOM screens, 1 px per dot (scaled with image-rendering: pixelated)
 # Sources: assets/px (approved art) and .art-work/anim (sheets made by tools/art/events*.py).
@@ -75,19 +76,37 @@ for r in (1, 2, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30, 40, 50, 60, 75, 100, 200
     v = im.rotate(-90, expand=True); add(f'v_skirt_{r}', [v], v.width - 1 - 13, 48)
 
 # ---- pack every frame (shelves, 2-dot gaps); equal frames share one place
-W = 2048; items = []; seen = {}
-for n, (frames, ax, ay) in S.items():
-    for i, f in enumerate(frames):
-        key = (f.size, f.tobytes())
-        if key not in seen: seen[key] = None; items.append((f.height, key, f))
-items.sort(key=lambda t: (-t[0], -t[2].width)); x = y = sh = 0
-for h, key, f in items:
-    if x + f.width > W: x = 0; y += sh + 2; sh = 0
-    seen[key] = (x, y); x += f.width + 2; sh = max(sh, h)
-atlas = Image.new('RGBA', (W, y + sh))
-for _, key, f in items: atlas.paste(f, seen[key])
-meta = {n: dict(f=[[*seen[(f.size, f.tobytes())], f.width, f.height] for f in fr], ax=ax, ay=ay) for n, (fr, ax, ay) in S.items()}
-atlas.save(OUT + 'atlas.png', optimize=True)
+W = 2048
+def pack(name, S):
+    items = []; seen = {}
+    for n, (frames, ax, ay) in S.items():
+        for i, f in enumerate(frames):
+            key = (f.size, f.tobytes())
+            if key not in seen: seen[key] = None; items.append((f.height, key, f))
+    items.sort(key=lambda t: (-t[0], -t[2].width)); x = y = sh = 0
+    for h, key, f in items:
+        if x + f.width > W: x = 0; y += sh + 2; sh = 0
+        seen[key] = (x, y); x += f.width + 2; sh = max(sh, h)
+    atlas = Image.new('RGBA', (W, y + sh))
+    for _, key, f in items: atlas.paste(f, seen[key])
+    atlas.save(OUT + name + '.png', optimize=True); print(name, atlas.size, 'sprites', len(S))
+    return {n: dict(f=[[*seen[(f.size, f.tobytes())], f.width, f.height] for f in fr], ax=ax, ay=ay) for n, (fr, ax, ay) in S.items()}
+meta = pack('atlas', S); BASE = S
+
+# ---- arcade only (loaded when the arcade opens): ports, special tiles, the bin's lamps, small meters, parts bursting into light
+S = {}
+for n in ('power_gauge', 'power_appear', 'power_dead', 'power_vanish', 'power_recharge', 'order_timer', 'order_arrive', 'order_urgent', 'order_done',
+          'order_miss', 'bonus_warn', 'bonus_appear', 'bonus_idle', 'bonus_flow', 'bonus_award', 'bonus_vanish', 'special_warn', 'forbidden_appear',
+          'forbidden_idle', 'forbidden_vanish', 'hotplate_appear', 'hotplate_idle', 'hotplate_vanish', 'probe_appear', 'probe_live', 'probe_ok',
+          'probe_vanish', 'life_bar'): add(n, anim(n), 48, 48)
+for n in ('trash_count', 'trash_empty', 'trash_recharge'): add(n, anim(n, 73), 0, 0)
+add('mini_meter', [small(PX + 'c/mini_meter.png')], 0, 0); add('mini_in', anim('mini_in', 94), 0, 0)
+from fxlib import clear_pop
+for n in ('res', 'bulb_l1', 'meter', 'rheo', 'sw_closed'):
+    for v in ('', 'v_'):
+        (part, *_), ax, ay = BASE[v + n]; add('pop_' + v + n, clear_pop(part), ax + 24, ay + 24)
+json.dump(dict(frames=pack('arcade', S), fx={}), open(OUT + 'arcade.json', 'w'), separators=(',', ':'))
+S = BASE
 
 # ---- big effects as grids
 FX = dict(clear_grade1=480, clear_grade2=480, clear_grade3=480, clear_grade4=480, overload_blast=320)
@@ -122,4 +141,4 @@ for n in ('scope_on', 'rheo_slider_open', 'rheo_thumb_hold'): ui(n, small(AN + n
 for n in ('cutin_in', 'cutin_loop', 'cutin_out'): ui(n, Image.open(AN + n + '.png').convert('RGBA'), 96)
 for n in sorted(os.listdir(PX + 'b')):
     if n.startswith('concept_'): ui(n[:-4], small(PX + 'b/' + n))
-print('atlas', atlas.size, 'sprites', len(S), 'anchors', {n: (a, b) for n, (_, a, b) in S.items() if n in ('res', 'res_l1', 'v_res_l1', 'bulb_dark', 'bulb_l1', 'v_batt_down', 'batt_short', 'switch_arc_1', 'switch_open', 'meter')})
+print('anchors', {n: (a, b) for n, (_, a, b) in S.items() if n in ('res', 'res_l1', 'v_res_l1', 'bulb_dark', 'bulb_l1', 'v_batt_down', 'batt_short', 'switch_arc_1', 'switch_open', 'meter')})

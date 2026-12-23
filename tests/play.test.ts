@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseProgress, isOpen } from '../src/app/progress';
+import { parseArcade, parseProgress, isOpen } from '../src/app/progress';
 import { parseStage } from '../src/game';
 import { exampleBoard } from '../src/play/examples';
 import { Lab } from '../src/play/lab';
@@ -81,6 +81,13 @@ describe('해설 회로', () => {
 });
 
 describe('진행 기록', () => {
+  it('아케이드 최고 기록은 점수와 레벨이 맞을 때만 읽는다', () => {
+    expect(parseArcade({ score: 1200, level: 3 })).toEqual({ score: 1200, level: 3 });
+    for (const bad of [null, 5, {}, { score: 0, level: 1 }, { score: 'x', level: 2 }]) {
+      expect(parseArcade(bad)).toBeNull();
+    }
+  });
+
   it('앞 스테이지를 깨야 다음이 열린다', () => {
     const order = ['1-1', '1-2', '1-3'];
     const best = parseProgress({ '1-1': { stars: 2, score: 10 }, x: 3, y: { stars: 9, score: 1 } });

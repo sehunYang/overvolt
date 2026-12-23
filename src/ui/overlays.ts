@@ -1,11 +1,12 @@
 import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
 import { button, el, metal, playStrip, px, strip } from './dom';
+import { clock } from './format';
 import { keyNav } from './nav';
 
 export type FailCause = keyof typeof ko.over.hint;
 
-const row = (label: string, value: string, dim = false) =>
+export const row = (label: string, value: string, dim = false) =>
   el(
     'div',
     { class: `row${dim ? ' dim' : ''}` },
@@ -13,7 +14,7 @@ const row = (label: string, value: string, dim = false) =>
     el('b', { text: value }),
   );
 
-const num = (n: number) => n.toLocaleString('ko-KR').replace('-', '−');
+export const num = (n: number) => n.toLocaleString('ko-KR').replace('-', '−');
 
 /** 스테이지 클리어 띠 */
 export function clearBanner(stageId: string): HTMLElement {
@@ -133,6 +134,47 @@ export function overResult(
   return root;
 }
 
+/** 아케이드가 끝난 뒤의 결과. isBest가 null이면 기록하지 않는 판 */
+export function arcadeResult(
+  s: GameSession,
+  isBest: boolean | null,
+  on: { again: () => void; leave: () => void },
+): HTMLElement {
+  const t = ko.arcade;
+  const a = s.arcade!;
+  const sub = isBest === null ? t.trial : isBest ? t.newBest : t.title;
+  const root = el(
+    'div',
+    { class: 'overlay dark' },
+    el(
+      'section',
+      { class: 'panel result over' },
+      metal('title', 'OVERLOAD'),
+      metal('sub', sub, isBest ? 'charged' : 'metal'),
+      el('p', { class: 'hint', text: ko.over.hint[a.cause ?? 'fuse'] }),
+      row(t.result.level, String(a.level)),
+      row(t.result.time, clock(a.seconds)),
+      row(t.result.clears, t.result.count(a.clears)),
+      row(t.result.combo, `×${a.bestTimes}`),
+      row(t.result.biggest, num(a.biggest)),
+      el(
+        'div',
+        { class: 'total' },
+        metal('label', t.result.score),
+        metal('sum', num(a.score), 'charged'),
+      ),
+      el(
+        'div',
+        { class: 'buttons' },
+        button(ko.result.again, on.again, true),
+        button(t.menu, on.leave),
+      ),
+    ),
+  );
+  keyNav(root, on.leave);
+  return root;
+}
+
 const PAUSE = { w: 240, h: 304, scale: 2 };
 
 /** 멈춤 = 주 차단기를 내림 */
@@ -143,11 +185,12 @@ export class PauseMenu {
   private closing = false;
 
   constructor(
+    leaveLabel: string,
     private readonly on: {
       resume: () => void;
       restart: () => void;
       settings: () => void;
-      stages: () => void;
+      leave: () => void;
     },
   ) {
     const t = ko.pause;
@@ -162,7 +205,7 @@ export class PauseMenu {
         button(t.resume, () => this.close(), true),
         button(t.restart, on.restart),
         button(t.settings, on.settings),
-        button(t.stages, on.stages),
+        button(leaveLabel, on.leave),
       ),
     );
     this.root.append(this.box);

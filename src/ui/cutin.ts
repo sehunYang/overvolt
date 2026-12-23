@@ -9,6 +9,8 @@ export async function wheatstoneCutin(
   ui: HTMLElement,
   m: WheatstoneMatch,
   hidden: ReadonlySet<string>,
+  /** 아케이드: 판을 가리지 않게 작고 위쪽에 */
+  light = false,
 ): Promise<void> {
   const [r1, r2, r3, r4] = m.arms.map((id, i) =>
     hidden.has(id) ? 'Rx' : String(Math.round(m.ohms[i]! * 10) / 10),
@@ -16,7 +18,7 @@ export async function wheatstoneCutin(
   const art = el('div', { class: 'strip' });
   const root = el(
     'div',
-    { class: 'cutin' },
+    { class: `cutin${light ? ' light' : ''}` },
     metal('cutin-title', ko.wheatstone, 'charged'),
     art,
     metal('cutin-eq', `${r1} / ${r2} = ${r3} / ${r4}`, 'charged'),

@@ -119,22 +119,32 @@ export class WireFlow {
     }
   }
 
-  /** 지금 회로 해의 소자 전류로 도선 전류를 계산한다. Circuit.step() 뒤에 부른다. */
-  compute(c: Circuit): WireFlowResult {
+  /**
+   * 지금 회로 해의 소자 전류로 도선 전류를 계산한다. Circuit.step() 뒤에 부른다.
+   * probe를 주면 회로 대신 저항계의 전류를 쓴다: into 접점으로 1 A가 들어와 out으로 나간다.
+   */
+  compute(
+    c: Circuit,
+    probe?: { currents: ReadonlyMap<string, number>; into: number; out: number },
+  ): WireFlowResult {
     const { width: W, height: H } = this.board;
     // 접점별 주입 전류(도선망으로 들어오는 양)
     const inject = new Map<number, number>();
     const add = (port: number, i: number) => inject.set(port, (inject.get(port) ?? 0) + i);
     for (const p of this.board.parts) {
-      const el = c.get(p.id);
-      if (!el) continue;
+      const current = probe ? probe.currents.get(p.id) : c.get(p.id)?.current;
+      if (current === undefined) continue;
       const [sa, sb] = terminalSides(p.orient);
       let pa = sidePort(W, H, p.x, p.y, sa);
       let pb = sidePort(W, H, p.x, p.y, sb);
       if (p.reversed) [pa, pb] = [pb, pa];
       // 소자 안 a → b 전류 I: a 접점에서 도선망을 떠나고, b 접점으로 들어온다.
-      add(pa, -el.current);
-      add(pb, el.current);
+      add(pa, -current);
+      add(pb, current);
+    }
+    if (probe) {
+      add(probe.into, 1);
+      add(probe.out, -1);
     }
     const cells = new Map<string, CellFlow>();
     const switches = new Map<string, number>();

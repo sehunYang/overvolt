@@ -267,12 +267,32 @@ class PartView {
   }
 }
 
+export interface BoardLook {
+  centerX?: number;
+  centerY?: number;
+  /** true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
+  charge?: boolean;
+  /** 아주 작은 전류를 키워 보인다(2-6) */
+  gain?: number;
+  /** 판의 배율(아케이드의 큰 판) */
+  scale?: number;
+  /** 단자와 특수 칸은 ArcadeView가 그린다 */
+  arcade?: boolean;
+}
+
 /** 판: 바닥, 도선, 전자, 소자 */
 export class BoardView {
   readonly root = new Container();
   /** 조명 위에 얹는 것(전자) */
   readonly glow = new Container();
+  /** 소자 아래, 소자 위, 조명 위의 덧그림 자리(아케이드). 좌표는 칸 96도트 기준이다 */
+  readonly under = new Container();
+  readonly over = new Container();
+  readonly shine = new Container();
   readonly rect: BoardRect;
+  readonly scale: number;
+  /** 판 둘레 틀의 두께 */
+  readonly frame: number;
   readonly bulbs: BulbLight[] = [];
   private readonly wires = new Graphics();
   private readonly beads = new Graphics();
@@ -297,38 +317,47 @@ export class BoardView {
     private readonly session: BoardSource,
     /** 계측기 id → 눈금 끝 값 */
     private readonly rangeOf: (id: string) => number,
-    /** gain: 아주 작은 전류를 키워 보인다(2-6). charge: true면 전자 대신 전류 방향으로 도는 노란 구슬(해설, D28) */
-    private readonly look: {
-      centerX?: number;
-      centerY?: number;
-      charge?: boolean;
-      gain?: number;
-    } = {},
+    private readonly look: BoardLook = {},
   ) {
     const b = session.board;
-    this.rect = boardRect(b.width, b.height, look.centerX, look.centerY);
-    const { x, y, w, h } = this.rect;
+    const k = (this.scale = look.scale ?? 1);
+    this.frame = 20 * k;
+    this.rect = boardRect(b.width, b.height, look.centerX, look.centerY, k);
+    // 안쪽은 배율과 상관없이 칸 96도트로 그린다.
+    const root = new Container();
+    const glow = new Container();
+    for (const c of [root, glow]) {
+      c.position.set(this.rect.x, this.rect.y);
+      c.scale.set(k);
+    }
+    this.root.addChild(root);
+    this.glow.addChild(glow);
+    const [x, y, w, h] = [0, 0, b.width * CELL, b.height * CELL];
     const frame = new Sprite(atlas.nine('panel', 16, (w + 40) / 2, (h + 40) / 2));
     frame.scale.set(2);
     frame.position.set(x - 20, y - 20);
     const floorTex = atlas.get('floor').tex[0]!;
-    this.root.addChild(frame);
+    root.addChild(frame);
     for (let r = 0; r < b.height; r++) {
       for (let c = 0; c < b.width; c++) {
         const f = new Sprite(floorTex);
         f.position.set(x + c * CELL, y + r * CELL);
-        this.root.addChild(f);
+        root.addChild(f);
       }
     }
     for (const k of b.blocked) {
-      const c = this.center(k % b.width, Math.floor(k / b.width));
-      this.root.addChild(atlas.sprite('blocked', c.x, c.y));
+      const c = this.local(k % b.width, Math.floor(k / b.width));
+      root.addChild(atlas.sprite('blocked', c.x, c.y));
     }
-    this.root.addChild(this.marks, this.wires, this.partLayer, this.fxLayer);
-    this.glow.addChild(this.charges, this.beads);
+    root.addChild(this.under, this.marks, this.wires, this.partLayer, this.fxLayer, this.over);
+    glow.addChild(this.charges, this.beads, this.shine);
+    if (look.arcade) {
+      this.maxEmf = 12;
+      return;
+    }
     if (b.terminals.size) this.maxEmf = 6;
     for (const [, [cx, cy]] of b.terminals) {
-      const c = this.center(cx, cy);
+      const c = this.local(cx, cy);
       this.fxLayer.addChild(atlas.sprite('probe_idle', c.x, c.y));
     }
     for (const p of b.partList) {
@@ -336,14 +365,21 @@ export class BoardView {
     }
   }
 
+  /** 칸의 가운데(화면 도트) */
   center(cx: number, cy: number): { x: number; y: number } {
-    return { x: this.rect.x + cx * CELL + 48, y: this.rect.y + cy * CELL + 48 };
+    const c = this.local(cx, cy);
+    return { x: this.rect.x + c.x * this.scale, y: this.rect.y + c.y * this.scale };
+  }
+
+  /** 칸의 가운데(판 안쪽 좌표) */
+  private local(cx: number, cy: number): { x: number; y: number } {
+    return { x: cx * CELL + 48, y: cy * CELL + 48 };
   }
 
   /** 도트 좌표 → 칸. 판 밖이면 null */
   cellAt(x: number, y: number): [number, number] | null {
-    const cx = Math.floor((x - this.rect.x) / CELL);
-    const cy = Math.floor((y - this.rect.y) / CELL);
+    const cx = Math.floor((x - this.rect.x) / (CELL * this.scale));
+    const cy = Math.floor((y - this.rect.y) / (CELL * this.scale));
     return this.session.board.inBoard(cx, cy) ? [cx, cy] : null;
   }
 
@@ -361,8 +397,8 @@ export class BoardView {
   mark(cell: readonly [number, number] | null, ok: boolean): void {
     this.marks.clear();
     if (!cell) return;
-    const x = this.rect.x + cell[0] * CELL;
-    const y = this.rect.y + cell[1] * CELL;
+    const x = cell[0] * CELL;
+    const y = cell[1] * CELL;
     const color = ok ? 0xf2f0dc : 0xd2432f;
     for (let i = 4; i < 92; i += 12) {
       this.marks.rect(x + i, y + 3, 7, 2).rect(x + i, y + 91, 7, 2);
@@ -377,15 +413,16 @@ export class BoardView {
     this.bulbs.length = 0;
     for (const p of s.board.partList) {
       const { spec } = p;
+      if (this.look.arcade && spec.kind === 'battery') continue;
       seen.add(spec.id);
       let v = this.views.get(spec.id);
-      const c = this.center(spec.x, spec.y);
+      const c = this.local(spec.x, spec.y);
       if (v && v.orient !== spec.orient) {
         v.root.destroy({ children: true });
         v = undefined;
       }
       if (!v) {
-        v = new PartView(this.atlas, spec, p.fixed);
+        v = new PartView(this.atlas, spec, p.fixed && !this.look.arcade);
         this.views.set(spec.id, v);
         this.partLayer.addChild(v.root);
       }
@@ -401,7 +438,12 @@ export class BoardView {
       const el = s.circuit.get(spec.id);
       if (el instanceof Bulb && el.brightness > 0.02) {
         const at = spec.orient === 'h' ? { x: c.x, y: c.y - 22 } : { x: c.x + 22, y: c.y };
-        this.bulbs.push({ ...at, level: el.brightness });
+        const k = this.scale;
+        this.bulbs.push({
+          x: this.rect.x + at.x * k,
+          y: this.rect.y + at.y * k,
+          level: el.brightness * k * k,
+        });
       }
     }
     for (const [id, v] of this.views) {
@@ -464,7 +506,7 @@ export class BoardView {
     this.wires.clear();
     const joints = new Map<string, { x: number; y: number; sides: Side[]; level: number }>();
     for (const g of segs) {
-      const c = this.center(g.cx, g.cy);
+      const c = this.local(g.cx, g.cy);
       const colors = g.level < 0 ? DARK_WIRE : LIT_WIRE[g.level]!;
       const horizontal = g.side === 'L' || g.side === 'R';
       const start = g.side === 'L' || g.side === 'T' ? -48 : 0;
@@ -506,7 +548,7 @@ export class BoardView {
 
   /** 노란 구슬: 전류 방향으로 돈다(D28) */
   private drawCharges(cx: number, cy: number, side: Side, ph: number, outward: boolean): void {
-    const c = this.center(cx, cy);
+    const c = this.local(cx, cy);
     const [dx, dy] = DELTA[side];
     const d = outward ? ph : CELL / 2 - ph;
     let s = this.charges.children[this.chargeCount++] as Sprite | undefined;
@@ -517,7 +559,7 @@ export class BoardView {
 
   /** 칸 가운데와 변 사이의 화살촉. 전류가 나가는 쪽을 가리킨다. */
   private drawArrow(cx: number, cy: number, side: Side): void {
-    const c = this.center(cx, cy);
+    const c = this.local(cx, cy);
     const [dx, dy] = DELTA[side];
     for (let i = 0; i < 6; i++) {
       const x = c.x + dx * (30 - i);
@@ -529,7 +571,7 @@ export class BoardView {
 
   /** 전자: 전류의 반대로 흐른다(spec 2.4). outward = 전류가 칸 가운데에서 변으로 나감 */
   private drawBeads(cx: number, cy: number, side: Side, ph: number, outward: boolean): void {
-    const c = this.center(cx, cy);
+    const c = this.local(cx, cy);
     const [dx, dy] = DELTA[side];
     for (let k = 0; k < CELL / 2 / BEAD_GAP; k++) {
       const walked = ph + k * BEAD_GAP;

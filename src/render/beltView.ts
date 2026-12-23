@@ -102,6 +102,10 @@ export class BeltView {
   private readonly fx: { sprite: Sprite; t: number }[] = [];
   private readonly falling: { root: Container; t: number; x: number; y: number }[] = [];
   private preview: { vertical: boolean; root: Container } | null = null;
+  private readonly bin: Sprite;
+  /** 충전 중인 표시등 */
+  private readonly charging = new Graphics();
+  private refused = 0;
   private run = 0;
   private sparkT = 9;
 
@@ -132,7 +136,7 @@ export class BeltView {
         .rect(BIN.x + BIN.w, BELT_Y + 30, 1106, 20)
         .fill({ color: 0x080809, alpha: 0.6 }),
     );
-    const bin = atlas.sprite('bin', BIN.x, BIN.y);
+    const bin = (this.bin = atlas.sprite('bin', BIN.x, BIN.y));
     bin.tint = 0x9a9a9a;
     this.root.addChild(bin, this.itemLayer);
     const frame = atlas.sprite('press_frame');
@@ -142,7 +146,7 @@ export class BeltView {
     this.root.addChild(this.billet);
     press.addChild(frame, this.die, flaps, this.lamp);
     this.root.addChild(press);
-    this.glow.addChild(this.fuseLayer, this.sparks, this.fxLayer);
+    this.glow.addChild(this.charging, this.fuseLayer, this.sparks, this.fxLayer);
   }
 
   /** 정전에는 퓨즈 불꽃도 아주 약하게만 보인다 */
@@ -179,6 +183,31 @@ export class BeltView {
     this.fx.push({ sprite, t: 0 });
   }
 
+  /** 용량이 없어 거절: 표시등 셋이 붉게 깜빡인다 */
+  refuse(): void {
+    this.refused = 0.8;
+  }
+
+  /** 버리기 통의 표시등(아케이드, D35) */
+  private slots(dt: number): void {
+    const left = this.session.arcade?.slots;
+    if (left === undefined) return;
+    const g = this.charging.clear();
+    this.refused = Math.max(0, this.refused - dt);
+    const full = Math.floor(left + 1e-9);
+    if (this.refused > 0) {
+      this.atlas.show(this.bin, 'trash_empty', Math.floor((0.8 - this.refused) * 12));
+      return;
+    }
+    this.atlas.show(this.bin, 'trash_count', 3 - full);
+    if (full >= 3) return;
+    const beat = 0.5 + 0.5 * Math.sin(this.run * 5);
+    const x = BIN.x + 22 + 15 * full;
+    const y = BIN.y + 72;
+    g.rect(x - 3, y - 4, 7, 9).rect(x - 4, y - 3, 9, 7);
+    g.fill({ color: 0xf2c14e, alpha: 0.15 + 0.35 * (left - full) * (0.6 + 0.4 * beat) });
+  }
+
   /** 버린 소자가 통 속으로 돌며 떨어진다 */
   drop(def: PartDef): void {
     const root = partSprite(this.atlas, def);
@@ -200,10 +229,11 @@ export class BeltView {
   /** running이 false면(멈춤·끝남) 벨트는 서고 터지던 것만 마저 보인다 */
   update(dt: number, running: boolean): void {
     this.effects(dt);
-    const conveyor = this.session.rules?.conveyor;
+    this.slots(dt);
+    const conveyor = this.session.hands?.conveyor;
     if (!conveyor || !running) return;
     const belt = conveyor.belt;
-    const vertical = this.session.rules!.orient === 'v';
+    const vertical = this.session.hands!.orient === 'v';
     this.run += dt;
     const live = new Set<string>();
     const moving = new Array<boolean>(SEGMENTS + 1).fill(false);
@@ -249,7 +279,7 @@ export class BeltView {
 
   /** 쇳조각이 들어오고 → 다이가 내려찍고 → 달궈진 소자가 남는다 */
   private stamp(dt: number, feeding: boolean): void {
-    const conveyor = this.session.rules!.conveyor;
+    const conveyor = this.session.hands!.conveyor;
     const left = conveyor.next ? conveyor.ticksToNext / 60 : Infinity;
     const t = STAMP_LEAD - left;
     const g = this.billet.clear();
@@ -265,7 +295,7 @@ export class BeltView {
         const d = t - 0.5;
         die = d < 0.12 ? (d / 0.12) ** 2 * 32 : d < 0.22 ? 32 : Math.max(0, 32 - (d - 0.22) * 90);
       }
-      const vertical = this.session.rules!.orient === 'v';
+      const vertical = this.session.hands!.orient === 'v';
       if (t >= 0.62 && this.preview?.vertical !== vertical) {
         if (this.preview) this.preview.root.destroy({ children: true });
         else this.sparkT = 0;

@@ -616,3 +616,186 @@ body {
   place-items: center;
   font-size: 28px;
 }
+
+/* 아케이드 */
+.arc-score {
+  left: 340px;
+  top: -2px;
+  font:
+    900 46px/1 Tektur,
+    sans-serif;
+}
+.arc-level {
+  left: 640px;
+  width: 158px;
+  top: 8px;
+  text-align: right;
+  font:
+    700 34px/1 Tektur,
+    sans-serif;
+  color: #b9b4ad;
+}
+.arc-combo {
+  left: 1170px;
+  top: 22px;
+  width: 342px;
+  text-align: right;
+  font:
+    900 42px/1 Tektur,
+    sans-serif;
+}
+.arc-combo b {
+  display: block;
+  margin-top: 6px;
+  font-size: 22px;
+  color: #f6e3a6;
+}
+.arc-bar {
+  height: 8px;
+  margin-top: 8px;
+  background: #0b0a0a;
+  border: 1px solid #4a4744;
+}
+.arc-bar i {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
+}
+.order.late .arc-bar i {
+  background: #d2432f;
+}
+.goal.order > div:last-child {
+  width: 100%;
+}
+.goal.order .now {
+  display: block;
+  min-height: 27px;
+}
+.arc-wait {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.4;
+  word-break: keep-all;
+  color: var(--dim);
+}
+.arcade .tag-plate:not(.loose) {
+  padding: 1px 5px 2px;
+  font-size: 14px;
+}
+.arcade .tag-plate.bare {
+  font-size: 20px;
+}
+.mini span {
+  position: absolute;
+  text-align: center;
+  font:
+    700 15px/1 Tektur,
+    sans-serif;
+  color: #c9c5be;
+}
+.mini .mini-name {
+  left: 84px;
+  width: 42px;
+  top: 7px;
+}
+.mini .mini-value {
+  left: 86px;
+  width: 46px;
+  top: 27px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--yellow);
+}
+.mini .mini-value.over,
+.gauge .value.over {
+  color: #ff7a60;
+}
+.arc-float {
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.arc-float .arc-sum {
+  font:
+    900 66px/1 Tektur,
+    sans-serif;
+}
+.arc-float p {
+  margin: 6px 0 0;
+  font:
+    800 30px/1 Tektur,
+    sans-serif;
+  color: #f6e3a6;
+  text-shadow: 0 2px #050505;
+}
+.arc-float.small .arc-sum {
+  font-size: 26px;
+}
+.arc-float.miss .arc-sum {
+  font:
+    400 34px/1 'Black Han Sans',
+    sans-serif;
+}
+.arc-float.miss .arc-sum > span {
+  background: #ff7a60;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.arc-flash {
+  margin: 0;
+  transform: translate(-50%, 0);
+  opacity: 0;
+  white-space: nowrap;
+  font:
+    900 84px/1 Tektur,
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.arc-note {
+  left: 1610px;
+  top: 640px;
+  width: 224px;
+  margin: 0;
+  opacity: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  text-align: center;
+  word-break: keep-all;
+  color: #f6e3a6;
+}
+.overlay.blind {
+  background: #0b0b0b;
+}
+.cutin.light {
+  inset: 200px 77px auto 0;
+  zoom: 0.62;
+  background: none;
+}
+.lobby {
+  position: absolute;
+  left: 260px;
+  right: 260px;
+  top: 90px;
+  padding: 20px 60px 10px;
+}
+.lobby-title {
+  text-align: center;
+  font:
+    400 76px/1 'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.lobby-best {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 30px 0 34px;
+  font-size: 30px;
+}
+.lobby .concept-buttons {
+  justify-content: center;
+}
+.lobby-best b {
+  color: var(--yellow);
+}

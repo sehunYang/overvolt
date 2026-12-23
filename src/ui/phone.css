@@ -425,3 +425,98 @@
 .phone .note-value {
   font-size: 20px;
 }
+
+/* 아케이드: 점수와 레벨은 위 띠의 왼쪽, 콤보는 그 아래 줄 */
+.phone .arc-score {
+  left: calc(48px - var(--side));
+  top: 18px;
+  font-size: 56px;
+}
+.phone .arc-level {
+  left: calc(48px - var(--side));
+  top: 94px;
+  width: auto;
+  text-align: left;
+  font-size: 34px;
+}
+.phone .arc-combo {
+  left: calc(170px - var(--side));
+  top: 92px;
+  width: 270px;
+  text-align: left;
+  font-size: 34px;
+}
+.phone .arc-combo b {
+  position: absolute;
+  right: 0;
+  top: -40px;
+  margin: 0;
+  font-size: 30px;
+}
+.phone .arcade .goals {
+  left: calc(480px - var(--side));
+}
+.phone .goal.order .now {
+  display: inline;
+  margin-left: 14px;
+  font-size: 28px;
+}
+.phone .arc-bar {
+  height: 10px;
+}
+.phone .arc-wait {
+  margin: 30px 0 0;
+  font-size: 32px;
+}
+.phone .arcade .tag-plate:not(.loose) {
+  font-size: 22px;
+}
+.phone .arcade .tag-plate.bare {
+  font-size: 28px;
+}
+.phone .mini span {
+  font-size: 18px;
+}
+.phone .mini .mini-value {
+  font-size: 15px;
+}
+.phone .arc-float .arc-sum {
+  font-size: 84px;
+}
+.phone .arc-float.small .arc-sum {
+  font-size: 40px;
+}
+.phone .arc-float p {
+  font-size: 40px;
+}
+.phone .cutin.light {
+  inset: 250px 0 auto;
+}
+.phone .arc-note {
+  left: auto;
+  right: calc(38px - var(--side));
+  top: 190px;
+  z-index: 1;
+  width: 454px;
+  padding: 10px 14px 14px;
+  background: #161412;
+  border: 2px solid #8a5f22;
+  font-size: 32px;
+  line-height: 1.35;
+}
+.phone .lobby {
+  left: calc(80px - var(--side));
+  right: calc(80px - var(--side));
+  top: 24px;
+}
+.phone .lobby .concept-how {
+  font-size: 38px;
+  margin-top: 14px;
+}
+.phone .lobby-best {
+  margin: 16px 0;
+  font-size: 40px;
+}
+.phone .lobby .concept-buttons {
+  margin-top: 22px;
+}

@@ -6,6 +6,7 @@ import {
   GAUGES,
   GOALS,
   LAMP_Y,
+  MINI,
   OVERVOLT,
   PHONE,
   SCOPE,
@@ -50,10 +51,42 @@ class GaugeView {
   }
 }
 
+/** 셋째부터 접히는 작은 계기 */
+class MiniView {
+  readonly root = new Container();
+  private readonly body = new Sprite();
+  private readonly needle = new Graphics();
+  private value = 0;
+  private t = 0;
+
+  constructor(private readonly atlas: Atlas) {
+    this.root.addChild(this.body, this.needle);
+    this.body.tint = 0x9e9e9e;
+  }
+
+  update(f: number, dt: number): void {
+    const n = Math.floor(this.t * 14);
+    this.t += dt;
+    const opening = n < this.atlas.get('mini_in').tex.length;
+    this.atlas.show(this.body, opening ? 'mini_in' : 'mini_meter', opening ? n : 0);
+    this.value += (Math.max(-0.02, Math.min(1.03, f)) - this.value) * Math.min(1, dt * 9);
+    const g = this.needle.clear();
+    if (opening) return;
+    const a = (-162 + 144 * (this.value + 0.004 * Math.sin(this.t * 8))) * RAD;
+    for (let d = 0; d < 15; d += 0.5) {
+      const x = Math.round(30 + Math.cos(a) * d * 1.2);
+      const y = Math.round(26 + Math.sin(a) * d);
+      if (y < 27) g.rect(x, y, 1, 1).fill(d > 12 ? 0x98261c : 0x100e0d);
+    }
+  }
+}
+
 /** 천장 전등, 계기 둘, 목표 칸, 과부하 게이지 */
 export class PanelsView {
   readonly root = new Container();
   readonly gauges: GaugeView[] = [];
+  private readonly minis = new Map<string, MiniView>();
+  private side = 0;
   private readonly cells = new Graphics();
   private readonly meter: Sprite;
   private readonly lamp: Sprite;
@@ -99,8 +132,34 @@ export class PanelsView {
     }
   }
 
+  /** i번째 작은 계기의 왼쪽 위(도트) */
+  miniAt(i: number): { x: number; y: number } {
+    const [x, y] = this.phone ? [PHONE.gaugeX - this.side, PHONE.miniY] : [MINI.x, MINI.y];
+    return { x: x + (i % 2) * MINI.stepX, y: y + Math.floor(i / 2) * MINI.stepY };
+  }
+
+  /** 작은 계기들. id가 새로 오면 접혀 들어온다 */
+  updateMinis(list: readonly { id: string; f: number }[], dt: number): void {
+    for (const [id, v] of this.minis) {
+      if (list.some((m) => m.id === id)) continue;
+      v.root.destroy({ children: true });
+      this.minis.delete(id);
+    }
+    list.forEach(({ id, f }, i) => {
+      let v = this.minis.get(id);
+      if (!v) {
+        this.minis.set(id, (v = new MiniView(this.atlas)));
+        this.root.addChild(v.root);
+      }
+      const { x, y } = this.miniAt(i);
+      v.root.position.set(x, y);
+      v.update(f, dt);
+    });
+  }
+
   /** 휴대폰: 화면 폭이 바뀔 때마다 위 띠와 콘솔을 양끝에 다시 놓는다. side = 가운데 양옆에 더 보이는 폭 */
   spread(side: number): void {
+    this.side = side;
     if (!this.phone) return;
     for (const c of this.frames.removeChildren()) {
       (c as Sprite).texture.destroy(true);

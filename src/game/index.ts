@@ -10,7 +10,27 @@ export {
 } from './board';
 export type { Command, LoggedCommand } from './commands';
 export { Rng } from './rng';
-export { GameSession, replay, type GameEvent, type GameMode, type SessionOptions } from './session';
+export {
+  arcadeStage,
+  GameSession,
+  replay,
+  type GameEvent,
+  type GameMode,
+  type SessionOptions,
+} from './session';
+export {
+  ArcadeRules,
+  type ArcadeEvent,
+  type ArcadeOverCause,
+  type ClearedCircuit,
+  type PowerPort,
+  type Tile,
+  type TileKind,
+} from './arcade/arcadeRules';
+export type { ArcadeConfig } from './arcade/config';
+export type { Order } from './arcade/orders';
+export { clearScore, type ClearScore } from './arcade/score';
+export { HandRules, type ExplodeReason, type HeldPart } from './hands';
 export { Conveyor, BELT_SLOTS, type BeltItem } from './conveyor';
 export { evaluate, type ObjectiveStatus, type ObjectiveContext } from './objectives';
 export {
@@ -22,7 +42,6 @@ export {
   type StageEvent,
   type StageResult,
   type ScoreBreakdown,
-  type HeldPart,
   type Sweep,
 } from './stageRules';
 export {

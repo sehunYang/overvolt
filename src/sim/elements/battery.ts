@@ -50,6 +50,11 @@ export class Battery extends Element<BatterySpec> {
     return this.voltage;
   }
 
+  /** 용량의 ratio만큼 충전한다(아케이드의 회로 클리어). 가득 차면 그친다 */
+  recharge(ratio: number): void {
+    if (this.capacity !== Infinity) this.drawn = Math.max(0, this.drawn - ratio * this.capacity);
+  }
+
   override revive(): void {
     super.revive();
     this.overTime = 0;
@@ -72,8 +77,9 @@ export class Battery extends Element<BatterySpec> {
     }
     this.current = (v - this.emf) / this.r;
     const out = Math.abs(this.current);
-    this.drawn += out * dt;
     const rated = this.spec.ratedCurrent ?? BATTERY_RATED_CURRENT;
+    // 정격까지만 닳는 것으로 센다. 단락 때 순식간에 비어 버리면 과전류 폭발 규칙이 듣지 않는다.
+    this.drawn += Math.min(out, rated) * dt;
     this.overTime = out > rated ? this.overTime + dt : 0;
     // 부동소수점 누적 오차로 2초 경계를 놓치지 않게 아주 작은 여유를 둔다.
     if (this.overTime >= BATTERY_OVERCURRENT_TIME - 1e-9) this.fail('explode', t, events);

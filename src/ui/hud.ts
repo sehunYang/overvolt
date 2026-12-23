@@ -21,7 +21,7 @@ export function readMeter(s: GameSession, m: MeterInfo): number {
   return e instanceof Meter ? e.current : 0;
 }
 
-function meterText(m: MeterInfo, v: number): string {
+export function meterText(m: MeterInfo, v: number): string {
   if (m.kind === 'galvanometer') return `${(v * 1000).toFixed(1).replace('-0.0', '0.0')} mA`;
   const a = Math.abs(v);
   return m.kind === 'ammeter' ? `${a.toFixed(2)} A` : `${a.toFixed(1)} V`;
@@ -29,9 +29,94 @@ function meterText(m: MeterInfo, v: number): string {
 
 const scaleText = (v: number) => String(Number(v.toFixed(2))).replace(/^0\./, '.');
 
-/** 플레이 화면의 글자 층 */
-export class Hud {
+/** 큰 계기의 눈금 숫자, 단위, 값, 이름표 */
+export function gaugeFace(m: MeterInfo, i: number, phone: boolean, name = m.id) {
+  const g = GAUGES[i]!;
+  const half = m.kind === 'galvanometer' ? 0 : m.range / 2;
+  const k = m.kind === 'galvanometer' ? 1000 : 1;
+  const low = m.kind === 'galvanometer' ? -m.range * k : 0;
+  const value = el('span', { class: 'value' });
+  const root = el(
+    'div',
+    {
+      class: 'gauge',
+      style: {
+        left: phone ? `calc(${dom(PHONE.gaugeX)} - var(--side))` : dom(g.x),
+        top: dom(phone ? PHONE.gaugeY[i]! : g.y),
+        width: dom(GAUGE.w),
+        height: dom(GAUGE.h),
+      },
+    },
+    el('span', { class: 'lo', text: scaleText(low) }),
+    el('span', { class: 'mid', text: scaleText(half) }),
+    el('span', { class: 'hi', text: scaleText(m.range * k) }),
+    el('span', { class: 'unit', text: UNIT[m.kind] }),
+    value,
+    el('span', { class: 'tag metal' }, el('span', { text: name })),
+  );
+  return { root, value };
+}
+
+/** 판 위 글자 층: 이름표와 3·2·1. 스테이지와 아케이드가 함께 쓴다 */
+export class TagLayer {
   readonly root = el('div', { class: 'hud' });
+  /** 도트 좌표의 밝기 0..1. 정전에는 어두운 곳의 이름표를 흐린다 */
+  lightAt: (x: number, y: number) => number = () => 1;
+  private readonly tags = new Map<string, HTMLElement>();
+
+  /** 판·벨트 위 이름표. 매 프레임 자리를 옮긴다. */
+  tag(id: string, text: string, x: number, y: number, look = ''): void {
+    if (!text) return;
+    let t = this.tags.get(id);
+    if (!t) {
+      t = el('span', { class: 'tag-plate' });
+      this.tags.set(id, t);
+      this.root.append(t);
+    }
+    if (t.textContent !== text) t.textContent = text;
+    t.className = `tag-plate ${look}`;
+    t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
+    t.style.opacity = String(this.lightAt(x, y));
+    t.dataset.seen = '1';
+  }
+
+  rheostatTag(id: string, r: number, x: number, y: number): void {
+    this.tag(id, ohms(r), x, y, 'hot');
+  }
+
+  /** 이번에 불리지 않은 이름표를 지운다 */
+  protected sweepTags(): void {
+    for (const [id, t] of this.tags) {
+      if (t.dataset.seen) delete t.dataset.seen;
+      else {
+        t.remove();
+        this.tags.delete(id);
+      }
+    }
+  }
+
+  /** 3·2·1. 끝나면 resolve */
+  async countdown(): Promise<void> {
+    const n = el('div', { class: 'count charged' }, el('span'));
+    this.root.append(n);
+    for (const t of ['3', '2', '1']) {
+      n.firstElementChild!.textContent = t;
+      await n.animate(
+        [
+          { transform: 'scale(1.7)', opacity: 0 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.2 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.8 },
+          { transform: 'scale(.9)', opacity: 0 },
+        ],
+        { duration: 650, easing: 'ease-out' },
+      ).finished;
+    }
+    n.remove();
+  }
+}
+
+/** 스테이지 플레이 화면의 글자 층 */
+export class Hud extends TagLayer {
   private readonly time = el('span', { class: 'time' });
   private readonly gaugeValues: HTMLElement[] = [];
   private readonly goals: {
@@ -41,18 +126,16 @@ export class Hud {
     met: boolean;
     now: HTMLElement | null;
   }[] = [];
-  /** 도트 좌표의 밝기 0..1. 정전에는 어두운 곳의 이름표를 흐린다 */
-  lightAt: (x: number, y: number) => number = () => 1;
   private readonly hold = el('i');
   /** 목표 칸. PC의 3지선다가 이 아래에 붙는다 */
   readonly goalList: HTMLElement;
-  private readonly tags = new Map<string, HTMLElement>();
 
   constructor(
     private readonly session: GameSession,
     private readonly meters: readonly MeterInfo[],
-    private readonly phone = false,
+    phone = false,
   ) {
+    super();
     const { stage } = session;
     this.root.append(
       el('div', { class: 'stage-no metal' }, el('span', { text: stage.id })),
@@ -65,7 +148,11 @@ export class Hud {
         el('ul', { class: 'touch-how' }, ...lines.map((text) => el('li', { text }))),
       );
     }
-    meters.slice(0, GAUGES.length).forEach((m, i) => this.root.append(this.gauge(m, i)));
+    meters.slice(0, GAUGES.length).forEach((m, i) => {
+      const face = gaugeFace(m, i, phone);
+      this.gaugeValues.push(face.value);
+      this.root.append(face.root);
+    });
     const list = (this.goalList = el('div', {
       class: 'goals',
       style: phone
@@ -100,53 +187,6 @@ export class Hud {
     }
   }
 
-  private gauge(m: MeterInfo, i: number): HTMLElement {
-    const g = GAUGES[i]!;
-    const half = m.kind === 'galvanometer' ? 0 : m.range / 2;
-    const k = m.kind === 'galvanometer' ? 1000 : 1;
-    const low = m.kind === 'galvanometer' ? -m.range * k : 0;
-    const value = el('span', { class: 'value' });
-    this.gaugeValues.push(value);
-    return el(
-      'div',
-      {
-        class: 'gauge',
-        style: {
-          left: this.phone ? `calc(${dom(PHONE.gaugeX)} - var(--side))` : dom(g.x),
-          top: dom(this.phone ? PHONE.gaugeY[i]! : g.y),
-          width: dom(GAUGE.w),
-          height: dom(GAUGE.h),
-        },
-      },
-      el('span', { class: 'lo', text: scaleText(low) }),
-      el('span', { class: 'mid', text: scaleText(half) }),
-      el('span', { class: 'hi', text: scaleText(m.range * k) }),
-      el('span', { class: 'unit', text: UNIT[m.kind] }),
-      value,
-      el('span', { class: 'tag metal' }, el('span', { text: m.id })),
-    );
-  }
-
-  /** 판·벨트 위 이름표. 매 프레임 자리를 옮긴다. */
-  tag(id: string, text: string, x: number, y: number, look = ''): void {
-    if (!text) return;
-    let t = this.tags.get(id);
-    if (!t) {
-      t = el('span', { class: 'tag-plate' });
-      this.tags.set(id, t);
-      this.root.append(t);
-    }
-    if (t.textContent !== text) t.textContent = text;
-    t.className = `tag-plate ${look}`;
-    t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
-    t.style.opacity = String(this.lightAt(x, y));
-    t.dataset.seen = '1';
-  }
-
-  rheostatTag(id: string, r: number, x: number, y: number): void {
-    this.tag(id, ohms(r), x, y, 'hot');
-  }
-
   update(): void {
     const { rules, stage, tick } = this.session;
     if (rules) {
@@ -178,31 +218,6 @@ export class Hud {
       const v = this.gaugeValues[i]!;
       if (v.textContent !== text) v.textContent = text;
     });
-    for (const [id, t] of this.tags) {
-      if (t.dataset.seen) delete t.dataset.seen;
-      else {
-        t.remove();
-        this.tags.delete(id);
-      }
-    }
-  }
-
-  /** 3·2·1. 끝나면 resolve */
-  async countdown(): Promise<void> {
-    const n = el('div', { class: 'count charged' }, el('span'));
-    this.root.append(n);
-    for (const t of ['3', '2', '1']) {
-      n.firstElementChild!.textContent = t;
-      await n.animate(
-        [
-          { transform: 'scale(1.7)', opacity: 0 },
-          { transform: 'scale(1)', opacity: 1, offset: 0.2 },
-          { transform: 'scale(1)', opacity: 1, offset: 0.8 },
-          { transform: 'scale(.9)', opacity: 0 },
-        ],
-        { duration: 650, easing: 'ease-out' },
-      ).finished;
-    }
-    n.remove();
+    this.sweepTags();
   }
 }

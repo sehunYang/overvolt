@@ -30,11 +30,19 @@ export class Atlas {
   private readonly strips = new Map<string, Strip>();
   private readonly fxCache = new Map<string, Promise<Strip>>();
 
+  private readonly sheets: Texture[] = [];
+  private readonly extras = new Map<string, Promise<void>>();
+
   private constructor(
     private readonly meta: AtlasMeta,
     readonly image: CanvasImageSource,
     sheet: Texture,
   ) {
+    this.cut(meta, sheet);
+  }
+
+  private cut(meta: AtlasMeta, sheet: Texture): void {
+    this.sheets.push(sheet);
     for (const [name, m] of Object.entries(meta.frames)) {
       this.strips.set(name, {
         ax: m.ax,
@@ -46,12 +54,33 @@ export class Atlas {
     }
   }
 
-  static async load(): Promise<Atlas> {
+  /** 한 모드에서만 쓰는 묶음을 처음 쓸 때 더 읽는다 */
+  extend(name: string): Promise<void> {
+    let p = this.extras.get(name);
+    if (!p) {
+      p = Atlas.read(name).then(([meta, sheet]) => this.cut(meta, sheet));
+      p.catch(() => this.extras.delete(name));
+      this.extras.set(name, p);
+    }
+    return p;
+  }
+
+  /** 줄여 그리는 판(아케이드)에서는 도트가 빠지지 않게 섞는다. 제 크기로 그리는 그림은 그대로다 */
+  smooth(on: boolean): void {
+    for (const s of this.sheets) s.source.scaleMode = on ? 'linear' : 'nearest';
+  }
+
+  private static async read(name: string): Promise<[AtlasMeta, Texture]> {
     const [meta, sheet] = await Promise.all([
-      fetch(base + 'atlas.json').then((r) => r.json() as Promise<AtlasMeta>),
-      Assets.load<Texture>(base + 'atlas.png'),
+      fetch(`${base}${name}.json`).then((r) => r.json() as Promise<AtlasMeta>),
+      Assets.load<Texture>(`${base}${name}.png`),
     ]);
     sheet.source.scaleMode = 'nearest';
+    return [meta, sheet];
+  }
+
+  static async load(): Promise<Atlas> {
+    const [meta, sheet] = await Atlas.read('atlas');
     return new Atlas(meta, sheet.source.resource as CanvasImageSource, sheet);
   }
 
