@@ -160,7 +160,7 @@ export class BeltView {
 
   /** 정전에는 퓨즈 불꽃도 아주 약하게만 보인다 */
   setDark(level: number): void {
-    this.fuseLayer.alpha = 1 - 0.7 * level;
+    this.fuseLayer.alpha = 1 - 0.85 * level;
   }
 
   /** 도트 좌표에 있는 벨트 소자 */

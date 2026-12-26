@@ -13,7 +13,7 @@ export function conceptCard(
   id: string,
   c: ConceptText,
   first: boolean,
-  on: { start: () => void; back: () => void; how: (() => void) | null },
+  on: { start: () => void; back: () => void },
 ): HTMLElement {
   const start = button(ko.play.start, on.start, true);
   const long = plainText(c.formula).length > 12;
@@ -36,13 +36,7 @@ export function conceptCard(
           long ? { size: 46, dot: 1, tone: 'charged' } : { size: 84, dot: 2, tone: 'charged' },
         ),
         el('p', { class: 'concept-hint', text: c.hint }),
-        el(
-          'div',
-          { class: 'concept-buttons' },
-          button(ko.back, on.back),
-          on.how ? button(ko.how.open, on.how) : null,
-          start,
-        ),
+        el('div', { class: 'concept-buttons' }, button(ko.back, on.back), start),
       ),
     ),
   );

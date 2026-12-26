@@ -297,6 +297,7 @@ export class BoardView {
   private readonly wires = new Graphics();
   private readonly beads = new Graphics();
   private readonly marks = new Graphics();
+  private readonly lead = new Graphics();
   private readonly partLayer = new Container();
   private readonly fxLayer = new Container();
   private readonly views = new Map<string, PartView>();
@@ -349,7 +350,15 @@ export class BoardView {
       const c = this.local(k % b.width, Math.floor(k / b.width));
       root.addChild(atlas.sprite('blocked', c.x, c.y));
     }
-    root.addChild(this.under, this.marks, this.wires, this.partLayer, this.fxLayer, this.over);
+    root.addChild(
+      this.under,
+      this.marks,
+      this.wires,
+      this.partLayer,
+      this.lead,
+      this.fxLayer,
+      this.over,
+    );
     glow.addChild(this.charges, this.beads, this.shine);
     if (look.arcade) {
       this.maxEmf = 12;
@@ -374,6 +383,48 @@ export class BoardView {
   /** 칸의 가운데(판 안쪽 좌표) */
   private local(cx: number, cy: number): { x: number; y: number } {
     return { x: cx * CELL + 48, y: cy * CELL + 48 };
+  }
+
+  /** 화면에서 칸 하나의 폭(도트) */
+  get pitch(): number {
+    return CELL * this.scale;
+  }
+
+  /**
+   * 도선을 그리는 동안의 길잡이: 획 끝에서 손까지 이어질 선과, 아직 비어 있는 단자의 표시.
+   * tip이 null이면 지운다.
+   */
+  guide(tip: readonly [number, number] | null, hand: { x: number; y: number }): void {
+    const g = this.lead.clear();
+    if (!tip) return;
+    const b = this.session.board;
+    const c = this.local(tip[0], tip[1]);
+    const dx = (hand.x - this.rect.x) / this.scale - c.x;
+    const dy = (hand.y - this.rect.y) / this.scale - c.y;
+    const flat = Math.abs(dx) >= Math.abs(dy);
+    const far = Math.round(Math.min(48, Math.abs(flat ? dx : dy)));
+    const sign = Math.sign(flat ? dx : dy);
+    for (let i = 4; i < far; i += 8) {
+      const at = sign * i;
+      if (flat) g.rect(c.x + at - 2, c.y - 1, 5, 3);
+      else g.rect(c.x - 1, c.y + at - 2, 3, 5);
+    }
+    g.rect(c.x - 4, c.y - 2, 9, 5).rect(c.x - 2, c.y - 4, 5, 9);
+    g.fill({ color: 0xf2c14e, alpha: 0.85 });
+    const beat = 0.75 + 0.25 * Math.sin(this.time * 8);
+    for (const { spec } of b.partList) {
+      const p = this.local(spec.x, spec.y);
+      for (const k of [-1, 1]) {
+        const [ox, oy] = spec.orient === 'h' ? [k, 0] : [0, k];
+        const [nx, ny] = [spec.x + ox, spec.y + oy];
+        const side = ox ? (k < 0 ? 'R' : 'L') : k < 0 ? 'B' : 'T';
+        if (!b.inBoard(nx, ny) || b.partAtCell(nx, ny) || b.wireSides(nx, ny)?.has(side)) continue;
+        const [x, y] = [p.x + ox * 46, p.y + oy * 46];
+        g.rect(x - 4, y - 5, 9, 2).rect(x - 4, y + 4, 9, 2);
+        g.rect(x - 5, y - 4, 2, 9).rect(x + 4, y - 4, 2, 9);
+        g.fill({ color: 0xf2c14e, alpha: beat });
+      }
+    }
   }
 
   /** 도트 좌표 → 칸. 판 밖이면 null */

@@ -520,10 +520,33 @@
 .phone .lobby .concept-buttons {
   margin-top: 22px;
 }
-.phone .how {
-  left: calc(60px - var(--side));
-  right: calc(60px - var(--side));
-  top: 40px;
+.phone .how-over .how {
+  width: calc(1800px + 2 * var(--side));
+  max-width: 2500px;
+}
+.phone .boss-page {
+  overflow: clip;
+  inset: 0 calc(-1 * var(--side));
+}
+.phone .boss-art {
+  left: 50%;
+  translate: -50% 0;
+  transform: scale(var(--cover));
+}
+.phone .boss-card {
+  left: 200px;
+  right: 200px;
+  bottom: 8px;
+}
+.phone .boss-card ul {
+  font-size: 34px;
+  line-height: 1.4;
+}
+.phone .boss-lead {
+  font-size: 40px;
+}
+.phone .hud .boss-alarm.in-play {
+  inset: 0 calc(-1 * var(--side));
 }
 .phone .how figure {
   max-width: 700px;

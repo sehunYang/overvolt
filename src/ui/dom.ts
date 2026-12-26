@@ -21,6 +21,11 @@ export const dom = (dots: number) => px(dots * DOM_K);
 
 const art = (name: string) => `url(${import.meta.env.BASE_URL}art/ui/${name}.png)`;
 
+/** 곧 쓸 그림을 미리 읽어 둔다 */
+export function preload(name: string): void {
+  new Image().src = `${import.meta.env.BASE_URL}art/ui/${name}.png`;
+}
+
 export interface StripOptions {
   /** 한 장의 크기(도트) */
   w: number;

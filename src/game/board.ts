@@ -192,6 +192,27 @@ export class BoardState {
     return ok(cost);
   }
 
+  /** 이웃한 두 칸 사이의 도선 한 구간만 지운다. 반환값: 도선이 없어진 칸 수 */
+  eraseSegment(from: Cell, to: Cell): BoardResult<number> {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return no('not_adjacent');
+    const side: Side = dx === 1 ? 'R' : dx === -1 ? 'L' : dy === 1 ? 'B' : 'T';
+    let gone = 0;
+    for (const [[x, y], s] of [
+      [from, side],
+      [to, OPPOSITE[side]],
+    ] as const) {
+      const k = this.key(x, y);
+      const set = this.wires.get(k);
+      if (!set || this.fixedWires.has(k) || !set.delete(s)) continue;
+      this.version++;
+      if (set.size > 0) continue;
+      this.wires.delete(k);
+      gone++;
+    }
+    return ok(gone);
+  }
+
   /** 칸의 도선을 모두 지운다. 이웃 칸에서 이 칸으로 오던 변도 지운다. 반환값: 지운 도선 칸 수. */
   eraseCell(x: number, y: number): BoardResult<number> {
     if (!this.inBoard(x, y)) return no('out_of_board');

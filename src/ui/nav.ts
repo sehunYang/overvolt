@@ -24,7 +24,8 @@ export function keyNav(root: HTMLElement, onEsc?: () => void, top = false): void
         abort.abort();
         return;
       }
-      if (top) e.stopImmediatePropagation();
+      // F(전체 화면)는 어느 화면에서나 듣는다.
+      if (top && e.code !== 'KeyF') e.stopImmediatePropagation();
       if (e.code === 'Escape' && onEsc) {
         if (!e.repeat) onEsc();
         return;

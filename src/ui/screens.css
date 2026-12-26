@@ -632,3 +632,194 @@ button {
 .how .concept-buttons {
   justify-content: center;
 }
+
+/* 조작 안내는 게임 화면 위에 */
+.how-over .how {
+  position: relative;
+  inset: auto;
+  top: auto;
+  width: 1560px;
+}
+
+/* 보스 방 */
+.boss-page {
+  overflow: clip;
+  background: #060505;
+  outline: 0;
+}
+.boss-page > * {
+  position: absolute;
+}
+.boss-alarm {
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 35%,
+    rgb(190 24 12 / 55%) 78%,
+    rgb(220 30 14 / 80%)
+  );
+  animation: alarm 0.76s steps(6) infinite alternate;
+}
+@keyframes alarm {
+  from {
+    opacity: 0;
+  }
+}
+.boss-page.ready .boss-alarm {
+  animation-duration: 1.6s;
+  filter: opacity(0.5);
+}
+.hud .boss-alarm.in-play {
+  inset: 0;
+  filter: opacity(var(--heat, 0.35));
+  animation-duration: 1.4s;
+}
+.boss-band {
+  left: 0;
+  right: 0;
+  height: 96px;
+  background: url('/art/ui/hazard.png') 0 0 / 192px 96px;
+  image-rendering: pixelated;
+  animation: hazard 0.8s steps(12) infinite;
+}
+.boss-band.top {
+  top: 250px;
+}
+.boss-band.bottom {
+  top: 734px;
+  animation-direction: reverse;
+}
+@keyframes hazard {
+  to {
+    background-position: -96px 0;
+  }
+}
+.boss-warning {
+  left: 0;
+  right: 0;
+  top: 346px;
+  height: 388px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  background: rgb(10 5 4 / 82%);
+}
+.boss-word {
+  font-size: 210px;
+  animation: warn 0.76s steps(1) infinite;
+}
+@keyframes warn {
+  50% {
+    opacity: 0.18;
+  }
+}
+.boss-warning p {
+  margin: 0;
+  font:
+    400 46px/1 'Black Han Sans',
+    sans-serif;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #f6b26a;
+}
+/* 깨어나면 띠와 글자가 양옆으로 갈라져 나간다 */
+.boss-band,
+.boss-warning {
+  transition:
+    transform 0.35s cubic-bezier(0.6, 0, 0.9, 0.4),
+    opacity 0.25s;
+}
+.boss-page.awake .boss-band.top {
+  transform: translateX(-130%);
+}
+.boss-page.awake .boss-band.bottom {
+  transform: translateX(130%);
+}
+.boss-page.awake .boss-warning {
+  opacity: 0;
+}
+.boss-page.awake .boss-art {
+  animation: quake 0.5s steps(8) 0.55s;
+}
+@keyframes quake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -14px 8px;
+  }
+  45% {
+    translate: 12px -8px;
+  }
+  70% {
+    translate: -8px 4px;
+  }
+}
+.boss-flash {
+  inset: 0;
+  background: #fff3dc;
+  opacity: 0;
+  pointer-events: none;
+}
+.boss-page.awake .boss-flash {
+  animation: boss-flash 0.5s steps(6) 0.62s both;
+}
+@keyframes boss-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.boss-card {
+  left: 360px;
+  right: 360px;
+  bottom: 28px;
+  padding: 0 34px 0;
+  text-align: center;
+  visibility: hidden;
+  background: rgb(14 11 10 / 60%);
+}
+.boss-page.ready .boss-card {
+  visibility: visible;
+  animation: boss-card 0.3s steps(6);
+}
+@keyframes boss-card {
+  from {
+    transform: translateY(110%);
+  }
+}
+.boss-card ul {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 23px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.boss-lead {
+  margin: 18px 0 0;
+  font-size: 28px;
+  color: var(--yellow);
+}
+.boss-card .concept-buttons {
+  justify-content: center;
+  margin-top: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-alarm,
+  .boss-word,
+  .boss-band,
+  .boss-page.awake .boss-art,
+  .boss-page.awake .boss-flash {
+    animation: none;
+  }
+}

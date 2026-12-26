@@ -6,6 +6,7 @@ import { AnswerPanel } from '../ui/answer';
 import { wheatstoneCutin } from '../ui/cutin';
 import { px } from '../ui/dom';
 import { niceRange, partLabel } from '../ui/format';
+import { hasLesson, howOverlay } from '../ui/howCard';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
 import { ko } from '../i18n/ko';
@@ -22,6 +23,8 @@ const GRADE: Record<StructureGrade, number> = {
 };
 
 interface PlayActions extends BoardScreenActions {
+  /** 방금 하던 스테이지를 다시 한다 */
+  again: boolean;
   next: (() => void) | null;
   debrief: (played: GameSession) => void;
   cleared: (stars: number, score: number) => void;
@@ -96,6 +99,11 @@ export class PlayScreen extends BoardScreen {
   }
 
   private async begin(): Promise<void> {
+    const { id } = this.session.stage;
+    if (hasLesson(id) && !this.on.again) {
+      await new Promise<void>((ok) => this.ui.append(howOverlay(id, ok)));
+      if (this.dead) return;
+    }
     if (this.session.stage.blackout && !(await this.flicker(false))) return;
     if (this.dead) return;
     await this.hud.countdown();
@@ -137,7 +145,7 @@ export class PlayScreen extends BoardScreen {
   protected handle(e: GameEvent): void {
     if (e.type === 'rejected') {
       const { cmd, reason } = e;
-      if (reason === 'no_ink') this.stop();
+      if (reason === 'no_ink' && cmd.type === 'wire') this.stroke?.rewind(cmd.from);
       if (cmd.type === 'put') this.handShake = 0.35;
       if (cmd.type === 'remove' && reason === 'fixed') this.board.deny(cmd.id);
       return;

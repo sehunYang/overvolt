@@ -181,6 +181,11 @@ export class GameSession {
         if (r.ok) this.ink.spend(r.value);
         return r;
       }
+      case 'unwire': {
+        const r = b.eraseSegment(cmd.from, cmd.to);
+        if (r.ok) this.ink.give(r.value);
+        return r;
+      }
       case 'erase': {
         const r = b.eraseCell(cmd.cell[0], cmd.cell[1]);
         if (r.ok) this.ink.give(r.value * this.ink.refund);

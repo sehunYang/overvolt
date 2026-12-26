@@ -2,7 +2,6 @@ import { phone } from '../app/device';
 import { settings } from '../app/settings';
 import { ko } from '../i18n/ko';
 import { button, el, strip } from './dom';
-import { dimBackdrop } from './menu';
 import { keyNav } from './nav';
 import { pixelText } from './pixelText';
 
@@ -22,7 +21,7 @@ const FRAMES = {
 } as const;
 type Demo = keyof typeof FRAMES;
 
-/** 새 조작이 처음 필요한 스테이지에서 한 번 보여 준다 */
+/** 새 조작이 나오는 스테이지. 들어갈 때마다 보여 준다 */
 const LESSONS: Record<string, Demo[] | undefined> = {
   '1-1': ['wire', 'erase'],
   '1-2': ['place', 'switch', 'hurry'],
@@ -34,16 +33,22 @@ const LESSONS: Record<string, Demo[] | undefined> = {
 
 export const hasLesson = (id: string): boolean => !!LESSONS[id];
 
-/** 조작 안내: 게임 그림으로 만든 짧은 움직임과 한 줄 설명 */
-export function howCard(id: string, on: { start: () => void; back: () => void }): HTMLElement {
+/** 조작 안내. 게임 화면 위에 뜨고, 확인을 눌러야 3·2·1이 시작된다 */
+export function howOverlay(id: string, onOk: () => void): HTMLElement {
   const t = ko.how;
   const demos = LESSONS[id]!.map((d): Demo => (d === 'place' && settings.confirm ? 'confirm' : d));
   const text = phone ? t.touch : t.pc;
-  const start = button(ko.play.start, on.start, true);
+  const ok = button(
+    t.ok,
+    () => {
+      root.remove();
+      onOk();
+    },
+    true,
+  );
   const root = el(
     'div',
-    { class: 'page' },
-    dimBackdrop(),
+    { class: 'overlay how-over' },
     el(
       'section',
       { class: 'panel how' },
@@ -71,10 +76,10 @@ export function howCard(id: string, on: { start: () => void; back: () => void })
           ),
         ),
       ),
-      el('div', { class: 'concept-buttons' }, button(ko.back, on.back), start),
+      el('div', { class: 'concept-buttons' }, ok),
     ),
   );
-  keyNav(root, on.back);
-  queueMicrotask(() => start.focus());
+  keyNav(root, undefined, true);
+  queueMicrotask(() => ok.focus());
   return root;
 }

@@ -243,6 +243,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     }
     switch (cmd.type) {
       case 'wire':
+      case 'unwire':
       case 'erase':
       case 'toggle':
       case 'rheostat':

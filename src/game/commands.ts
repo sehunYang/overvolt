@@ -8,6 +8,8 @@ import type { Cell, Orient } from './board';
 export type Command =
   /** 드래그 중 이웃한 두 칸 사이 도선 한 구간 */
   | { type: 'wire'; from: Cell; to: Cell }
+  /** 방금 그은 구간을 되짚어 지우기. 쓴 잉크를 모두 돌려받는다 */
+  | { type: 'unwire'; from: Cell; to: Cell }
   /** 칸의 도선 지우기(우클릭 드래그) */
   | { type: 'erase'; cell: Cell }
   /** 소자 놓기(샌드박스. 스테이지·아케이드는 M2에서 컨베이어 소자로 제한) */

@@ -8,7 +8,6 @@ import { PlayScreen } from '../play/playScreen';
 import type { Atlas } from '../render/atlas';
 import type { Pipeline } from '../render/pipeline';
 import { bossCard } from '../ui/bossCard';
-import { hasLesson, howCard } from '../ui/howCard';
 import { arcadeLobby } from '../ui/arcadeLobby';
 import { conceptCard } from '../ui/conceptCard';
 import { mainMenu } from '../ui/menu';
@@ -200,30 +199,13 @@ export class App {
       this.showPlay(id);
       return;
     }
-    const first = !progress.has(id);
     this.ui.append(
-      conceptCard(id, concept, first, {
-        start: () => {
-          startFullscreen();
-          if (first && hasLesson(id)) this.showHow(id);
-          else this.showPlay(id);
-        },
-        back: () => this.showSelect(),
-        how: hasLesson(id) ? () => this.showHow(id) : null,
-      }),
-    );
-  }
-
-  /** 조작 안내. 처음 하는 스테이지에서는 개념 카드 다음에 저절로 나온다 */
-  private showHow(id: string): void {
-    this.clear(`stage=${id}`);
-    this.ui.append(
-      howCard(id, {
+      conceptCard(id, concept, !progress.has(id), {
         start: () => {
           startFullscreen();
           this.showPlay(id);
         },
-        back: () => this.showStage(id),
+        back: () => this.showSelect(),
       }),
     );
   }
@@ -262,11 +244,13 @@ export class App {
     return next ? () => this.showStage(next) : null;
   }
 
-  private showPlay(id: string): void {
+  /** again: 결과나 멈춤에서 다시 할 때. 조작 안내를 또 띄우지 않는다 */
+  private showPlay(id: string, again = false): void {
     this.clear(`stage=${id}`);
     this.canvas.style.visibility = '';
     this.play = new PlayScreen(loadStage(id), this, {
-      restart: () => this.showPlay(id),
+      again,
+      restart: () => this.showPlay(id, true),
       next: this.nextOf(id),
       leave: () => this.showSelect(),
       settings: () => this.showSettings(),

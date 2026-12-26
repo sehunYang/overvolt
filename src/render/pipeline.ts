@@ -57,7 +57,7 @@ void main() {
   }
   // 정전(spec 2.3b): 손전등 둘레 약 1.2칸과 켜진 전구 둘레만 보인다
   float t0 = distance(p, uDark.xy) + (b - 7.5) * 1.2;
-  float torch = t0 < 84.0 ? 1.0 : t0 < 102.0 ? 0.68 : t0 < 118.0 ? 0.42 : 0.0;
+  float torch = t0 < 70.0 ? 1.0 : t0 < 86.0 ? 0.6 : t0 < 100.0 ? 0.28 : 0.0;
   float seen = max(torch, min(1.0, glow * 1.9)) * uDark.z;
   if (p.x >= uBoard.x && p.y >= uBoard.y && p.x < uBoard.x + uBoard.z && p.y < uBoard.y + uBoard.w) {
     vec2 q = vec2((p.x - uLamp.x) / 470.0, (p.y - 330.0) / 330.0);
@@ -68,7 +68,8 @@ void main() {
     bool warm = c.r > 0.784 && c.g > 0.667 && c.b < 0.784;
     bool white = c.r > 0.902 && c.g > 0.902;
     if ((warm || white) && uDark.z < 0.5) k = max(k, 1.0);
-    k = max(max(k, uDark.w * uDark.z), seen);
+    // 정전에는 천장 조명의 최소 밝기(0.24)가 아니라 기본 어둠이 바닥이다.
+    k = max(mix(k, uDark.w, uDark.z), seen);
     rgb = c.rgb * k + vec3(1.0, 0.84, 0.47) * glow * 0.55 * (c.rgb + vec3(0.15, 0.15, 0.1));
     float bottom = uBoard.y + uBoard.w - 20.0;
     if (p.y >= ${LAMP_Y}.0 && p.y < bottom) {

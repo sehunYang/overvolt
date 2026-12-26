@@ -15,6 +15,7 @@ import { ARCADE_SCALE, GAUGES, MINI } from '../render/layout';
 import { cellThroughput, MIN_CURRENT } from '../sim';
 import { ArcadeHud, type NamedMeter } from '../ui/arcadeHud';
 import { wheatstoneCutin } from '../ui/cutin';
+import { el } from '../ui/dom';
 import { readMeter } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
 import { arcadeResult, bossResult, clearBanner, num, overResult } from '../ui/overlays';
@@ -50,6 +51,9 @@ export class ArcadeScreen extends BoardScreen {
   private readonly view: ArcadeView;
   private meters: NamedMeter[] = [];
   private readonly told = new Set<Note>();
+  private shouted = -1;
+  /** 보스 방의 붉은 경보 빛. 게이지가 오를수록 짙다 */
+  private alarm: HTMLElement | null = null;
 
   constructor(
     config: ArcadeConfig,
@@ -75,6 +79,10 @@ export class ArcadeScreen extends BoardScreen {
     if (this.pad) this.hud.root.append(this.pad.root);
     this.ui.append(this.hud.root);
     this.hud.lightAt = (x, y) => this.lightAt(x, y);
+    if (boss) {
+      this.alarm = el('div', { class: 'boss-alarm in-play' });
+      this.hud.root.prepend(this.alarm);
+    }
     void this.begin();
   }
 
@@ -129,6 +137,11 @@ export class ArcadeScreen extends BoardScreen {
       dt,
     );
     this.panels.update(rules.danger(s.circuit), dt);
+    const last = !!rules.boss && rules.step >= rules.boss.steps.length - 1;
+    this.alarm?.style.setProperty(
+      '--heat',
+      String(0.35 + 0.65 * Math.max(rules.gauge, last ? 0.5 : 0)),
+    );
     const flow = s.wireFlow().cells;
     const flows = ([x, y]: Cell) => {
       const f = flow.get(`${x},${y}`);
@@ -182,7 +195,7 @@ export class ArcadeScreen extends BoardScreen {
   protected handle(e: GameEvent): void {
     if (e.type === 'rejected') {
       const { cmd, reason } = e;
-      if (reason === 'no_ink') this.stop();
+      if (reason === 'no_ink' && cmd.type === 'wire') this.stroke?.rewind(cmd.from);
       if (cmd.type === 'put') this.handShake = 0.35;
       if (reason === 'no_slots') this.refused();
       return;
@@ -247,6 +260,15 @@ export class ArcadeScreen extends BoardScreen {
         ].filter(Boolean);
         this.hud.float(mean('x'), mean('y'), `+${num(total)}`, extra);
         if (c.wheatstone) void wheatstoneCutin(this.ui, c.wheatstone, new Set(), true);
+        break;
+      }
+      case 'order': {
+        // 보스의 새 단계를 크게 알린다. 한 단계의 둘째 주문은 넘어간다.
+        const { boss, step } = this.session.arcade!;
+        if (!boss || step === this.shouted) break;
+        this.shouted = step;
+        const last = step === boss.steps.length - 1;
+        this.hud.shout(last ? ko.boss.last : `${step + 1} / ${boss.steps.length}`);
         break;
       }
       case 'power':

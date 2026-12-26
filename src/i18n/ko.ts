@@ -15,7 +15,7 @@ export const ko = {
   /** 새 조작이 나올 때 보여 주는 그림 안내(ui/howCard.ts) */
   how: {
     title: '조작 방법',
-    open: '조작 방법',
+    ok: '확인',
     pc: {
       wire: '왼쪽 버튼으로 끌면 도선이 그려집니다.',
       erase: '오른쪽 버튼으로 끌면 도선이 지워집니다.',
@@ -165,6 +165,8 @@ export const ko = {
   /** 챕터 끝의 보스 */
   boss: {
     name: (id: string) => `챕터 ${id.split('-')[0]} 보스`,
+    alarm: '과부하 감지',
+    last: '마지막 회로',
     lead: (n: number) => `이 챕터에서 배운 회로 ${n}가지를 이어서 만듭니다.`,
     rules: [
       '주문대로 회로를 만드세요. 다 만든 회로는 사라지고 다음 주문이 나옵니다.',

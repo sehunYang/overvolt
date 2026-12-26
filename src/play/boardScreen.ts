@@ -22,6 +22,7 @@ import { PauseMenu } from '../ui/overlays';
 import { valueOf } from '../ui/labels';
 import { RheoSlider } from '../ui/rheoSlider';
 import { TouchPad } from '../ui/touchPad';
+import { WireStroke } from './wireStroke';
 
 /** 이만큼 끌면 클릭이 아니라 끌기 (도트) */
 const DRAG = 14;
@@ -87,6 +88,8 @@ export abstract class BoardScreen {
   protected pointer = { x: BOARD_CX, y: BOARD_CY, inside: false };
   protected mode: Mode = 'idle';
   private last: Cell | null = null;
+  /** 그리는 중인 도선 한 획 */
+  protected stroke: WireStroke | null = null;
   protected down: {
     x: number;
     y: number;
@@ -186,7 +189,7 @@ export abstract class BoardScreen {
     this.power = on;
     this.pipeline.setLamp(on ? 1 : 0);
     this.panels.setLamp(on);
-    this.board.glow.alpha = on ? 1 : 0.12;
+    this.board.glow.alpha = on ? 1 : 0;
     this.belt.setDark(on ? 0 : 1);
   }
 
@@ -209,11 +212,11 @@ export abstract class BoardScreen {
   protected lightAt(x: number, y: number): number {
     if (this.power) return 1;
     if (this.held && x === this.handAt.x && Math.abs(y - this.handAt.y) < 60) return 1;
-    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) < 112) return 1;
+    if (Math.hypot(x - this.pointer.x, y - this.pointer.y) < 92) return 1;
     const near = this.board.bulbs.some(
       (b) => Math.hypot(x - b.x, y - b.y) < 100 * Math.sqrt(b.level),
     );
-    return near ? 0.9 : settings.softDark ? 0.2 : 0.05;
+    return near ? 0.9 : settings.softDark ? 0.2 : 0;
   }
 
   destroy(): void {
@@ -343,7 +346,7 @@ export abstract class BoardScreen {
       return;
     }
     this.mode = 'draw';
-    this.last = cell;
+    this.stroke = new WireStroke(this.session.board, cell);
     const part = this.session.board.partAtCell(cell[0], cell[1]);
     if (part) this.liftTimer = window.setTimeout(() => this.lift(part.spec.id), LIFT_MS);
   }
@@ -358,7 +361,7 @@ export abstract class BoardScreen {
     if (!part || !d || !this.running || this.pause || this.session.hands?.isBurnt(id)) return;
     if (Math.hypot(this.pointer.x - d.x, this.pointer.y - d.y) > DRAG) return;
     this.mode = 'idle';
-    this.last = null;
+    this.stroke = null;
     if (part.fixed) {
       this.board.deny(id);
       this.down = null;
@@ -400,6 +403,10 @@ export abstract class BoardScreen {
   protected move(): void {
     const d = this.down;
     if (d && Math.hypot(this.pointer.x - d.x, this.pointer.y - d.y) > DRAG) d.moved = true;
+    if (this.mode === 'draw') {
+      if (d?.moved) this.draw();
+      return;
+    }
     if (this.mode === 'idle' || !this.last) return;
     const cell = this.board.cellAt(this.pointer.x, this.pointer.y);
     if (!cell) return;
@@ -409,9 +416,18 @@ export abstract class BoardScreen {
       const dy = cell[1] - y;
       const next: Cell =
         Math.abs(dx) >= Math.abs(dy) ? [x + Math.sign(dx), y] : [x, y + Math.sign(dy)];
-      if (this.mode === 'draw') this.send({ type: 'wire', from: [x, y], to: next });
-      else this.send({ type: 'erase', cell: next });
+      this.send({ type: 'erase', cell: next });
       this.last = next;
+    }
+  }
+
+  /** 획을 손이 있는 곳까지 잇는다. 판 밖으로 나가도 가장자리를 따라간다 */
+  private draw(end = false): void {
+    const { rect, pitch } = this.board;
+    const { x, y } = this.pointer;
+    if (!this.running || this.pause || !this.stroke) return;
+    for (const cmd of this.stroke.aim((x - rect.x) / pitch, (y - rect.y) / pitch, end)) {
+      this.send(cmd);
     }
   }
 
@@ -419,6 +435,7 @@ export abstract class BoardScreen {
     const { x, y } = this.pointer;
     const d = this.down;
     const moved = d?.moved || (d ? Math.hypot(x - d.x, y - d.y) > DRAG : false);
+    if (this.mode === 'draw' && moved) this.draw(true);
     if (d && this.mode === 'draw' && !moved && d.cell) {
       const part = this.session.board.partAtCell(d.cell[0], d.cell[1]);
       const spec = part?.spec;
@@ -478,6 +495,7 @@ export abstract class BoardScreen {
     this.finger = null;
     this.mode = 'idle';
     this.last = null;
+    this.stroke = null;
     this.down = null;
   }
 
@@ -538,6 +556,9 @@ export abstract class BoardScreen {
     const from = this.lifted ? s.board.part(this.lifted)?.spec : undefined;
     this.board.liftedHidden =
       !!from && !!this.spot && from.x === this.spot[0] && from.y === this.spot[1];
+    // 잉크가 모자라 멈췄던 획은 잉크가 차는 대로 이어진다.
+    if (live && this.down?.moved) this.draw();
+    this.board.guide(this.stroke && this.down?.moved ? this.stroke.tip : null, this.pointer);
     this.board.update(visualDt);
     this.belt.update(visualDt, live && !s.finished);
     this.updateHand(visualDt);
@@ -560,7 +581,7 @@ export abstract class BoardScreen {
       this.power ? 0 : 1,
       this.pointer.x,
       this.pointer.y,
-      settings.softDark ? 0.24 : 0.09,
+      settings.softDark ? 0.2 : 0.08,
     );
     this.pipeline.render();
   }
