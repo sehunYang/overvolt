@@ -4,6 +4,8 @@ import {
   GameSession,
   type ArcadeConfig,
   type ArcadeEvent,
+  type BossDef,
+  type BossResult,
   type Cell,
   type GameEvent,
 } from '../game';
@@ -15,7 +17,7 @@ import { ArcadeHud, type NamedMeter } from '../ui/arcadeHud';
 import { wheatstoneCutin } from '../ui/cutin';
 import { readMeter } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
-import { arcadeResult, num } from '../ui/overlays';
+import { arcadeResult, bossResult, clearBanner, num, overResult } from '../ui/overlays';
 import { BoardScreen, type BoardScreenActions, type Stagehand } from './boardScreen';
 
 const METERS = {
@@ -29,11 +31,21 @@ interface ArcadeActions extends BoardScreenActions {
   finished: (score: number, level: number) => boolean | null;
 }
 
+/** 챕터 보스. 아케이드 규칙으로 정해진 회로들을 이어서 만든다 */
+export interface BossStage {
+  id: string;
+  def: BossDef;
+  won: (stars: number, score: number) => void;
+  next: (() => void) | null;
+}
+
 type Note = keyof typeof ko.arcade.notes;
 
 /** 아케이드 한 판(spec 4) */
 export class ArcadeScreen extends BoardScreen {
-  protected readonly leaveLabel = ko.arcade.menu;
+  protected readonly leaveLabel: string;
+  private readonly boss: BossStage | null;
+  private readonly counts = { fuse: 0, burnout: 0, short: 0, answer: 0 };
   private readonly hud: ArcadeHud;
   private readonly view: ArcadeView;
   private meters: NamedMeter[] = [];
@@ -41,18 +53,20 @@ export class ArcadeScreen extends BoardScreen {
 
   constructor(
     config: ArcadeConfig,
-    seed: number,
-    level: number,
+    { seed, level = 1, boss }: { seed: number; level?: number; boss?: BossStage },
     at: Stagehand,
     protected override readonly on: ArcadeActions,
   ) {
-    const session = new GameSession(arcadeStage(config), {
+    const session = new GameSession(arcadeStage(config, boss?.id), {
       seed,
       mode: 'arcade',
       arcade: config,
       level,
+      ...(boss ? { boss: boss.def } : {}),
     });
     super(session, at, on, { gauges: GAUGES.length, scale: ARCADE_SCALE, arcade: true });
+    this.boss = boss ?? null;
+    this.leaveLabel = boss ? ko.pause.stages : ko.arcade.menu;
     this.atlas.smooth(true);
     this.view = new ArcadeView(this.atlas, this.board, session.arcade!);
     this.hud = new ArcadeHud(session, phone);
@@ -179,6 +193,7 @@ export class ArcadeScreen extends BoardScreen {
         const c = this.board.center(p.spec.x, p.spec.y);
         this.belt.explodeAt(c.x, c.y);
       }
+      this.shake = 0.3;
       return;
     }
     if (e.type === 'arcade') this.event(e.event);
@@ -251,17 +266,49 @@ export class ArcadeScreen extends BoardScreen {
         if (e.on) this.tell('blackout');
         void this.flicker(!e.on);
         break;
+      case 'overload':
+        this.panels.bump();
+        if (e.cause === 'missed') break;
+        this.counts[e.cause === 'bulb' ? 'burnout' : e.cause]++;
+        break;
+      case 'win':
+        void this.finishWin(e.result);
+        break;
       case 'over':
         void this.finishOver();
         break;
     }
   }
 
+  private async finishWin(result: BossResult): Promise<void> {
+    const boss = this.boss!;
+    this.stop();
+    this.closeSlider();
+    boss.won(result.stars, result.total);
+    const { rect } = this.board;
+    if (!(await this.wait(1300))) return;
+    if (!this.power) void this.flicker(true);
+    this.shake = 0.4;
+    void this.big('clear_grade4', rect.x + rect.w / 2, rect.y + rect.h / 2, 14);
+    if (!(await this.wait(900))) return;
+    const banner = clearBanner(boss.id);
+    this.ui.append(banner);
+    if (!(await this.wait(2200))) return;
+    banner.remove();
+    this.ui.append(
+      bossResult(this.session, result, {
+        again: () => this.on.restart(),
+        stages: () => this.on.leave(),
+        next: boss.next,
+      }),
+    );
+  }
+
   private async finishOver(): Promise<void> {
     this.stop();
     this.closeSlider();
     const { score, level } = this.session.arcade!;
-    const isBest = this.on.finished(score, level);
+    const isBest = this.boss ? null : this.on.finished(score, level);
     this.shake = 1.2;
     const { rect } = this.board;
     if (!(await this.wait(350))) return;
@@ -270,6 +317,15 @@ export class ArcadeScreen extends BoardScreen {
     this.pipeline.setLamp(0);
     this.panels.setLamp(false);
     if (!(await this.wait(900))) return;
+    if (this.boss) {
+      this.ui.append(
+        overResult(this.session, this.counts, this.session.arcade!.cause ?? 'fuse', {
+          again: () => this.on.restart(),
+          stages: () => this.on.leave(),
+        }),
+      );
+      return;
+    }
     this.ui.append(
       arcadeResult(this.session, isBest, {
         again: () => this.on.restart(),

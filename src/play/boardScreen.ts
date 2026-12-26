@@ -186,7 +186,7 @@ export abstract class BoardScreen {
     this.power = on;
     this.pipeline.setLamp(on ? 1 : 0);
     this.panels.setLamp(on);
-    this.board.glow.alpha = on ? 1 : 0.3;
+    this.board.glow.alpha = on ? 1 : 0.12;
     this.belt.setDark(on ? 0 : 1);
   }
 
@@ -213,7 +213,7 @@ export abstract class BoardScreen {
     const near = this.board.bulbs.some(
       (b) => Math.hypot(x - b.x, y - b.y) < 100 * Math.sqrt(b.level),
     );
-    return near ? 0.9 : settings.softDark ? 0.35 : 0.16;
+    return near ? 0.9 : settings.softDark ? 0.2 : 0.05;
   }
 
   destroy(): void {
@@ -294,6 +294,10 @@ export abstract class BoardScreen {
       (e) => {
         if (e.code === 'Escape' && !e.repeat) this.togglePause();
         else if (e.code === 'KeyR' && !e.repeat) this.turn();
+        else if (e.code === 'Space' && !e.repeat && !this.pause) {
+          e.preventDefault();
+          this.send({ type: 'hurry' });
+        }
       },
       { signal },
     );
@@ -327,6 +331,10 @@ export abstract class BoardScreen {
       this.settle();
       this.send({ type: 'pick', item: item.id });
       this.down.fresh = true;
+      return;
+    }
+    if (this.belt.overPress(x, y)) {
+      this.send({ type: 'hurry' });
       return;
     }
     if (!cell) return;
@@ -552,7 +560,7 @@ export abstract class BoardScreen {
       this.power ? 0 : 1,
       this.pointer.x,
       this.pointer.y,
-      settings.softDark ? 0.42 : 0.24,
+      settings.softDark ? 0.24 : 0.09,
     );
     this.pipeline.render();
   }

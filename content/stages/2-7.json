@@ -1,7 +1,7 @@
 {
-  "id": "2-B",
+  "id": "2-7",
   "chapter": 2,
-  "title": "stage.2-B.title",
+  "title": "stage.2-7.title",
   "board": {
     "w": 8,
     "h": 5,
@@ -114,5 +114,5 @@
     "parts": 4,
     "wires": 22
   },
-  "debrief": "debrief.2-B"
+  "debrief": "debrief.2-7"
 }

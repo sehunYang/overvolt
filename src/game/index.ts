@@ -22,12 +22,14 @@ export {
   ArcadeRules,
   type ArcadeEvent,
   type ArcadeOverCause,
+  type BossResult,
   type ClearedCircuit,
   type PowerPort,
   type Tile,
   type TileKind,
 } from './arcade/arcadeRules';
 export type { ArcadeConfig } from './arcade/config';
+export type { BossDef } from './arcade/boss';
 export type { Order } from './arcade/orders';
 export { clearScore, type ClearScore } from './arcade/score';
 export { HandRules, type ExplodeReason, type HeldPart } from './hands';

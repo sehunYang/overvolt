@@ -29,6 +29,8 @@ export type Rejection =
   | 'not_balanced'
   /** 버리기·회전·옮기기 용량을 다 씀(아케이드, D35) */
   | 'no_slots'
+  /** 벨트가 가득 차서 더 받을 수 없음 */
+  | 'belt_full'
   /** 스테이지가 끝남 */
   | 'not_playing';
 

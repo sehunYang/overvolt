@@ -66,7 +66,7 @@ export const EXAMPLES: Record<string, Example> = {
     ],
     wires: [line([0, 2], [7, 2]), line([3, 2], [3, 1], [5, 1], [5, 2])],
   },
-  '1-B': {
+  '1-10': {
     parts: [
       ['bulb', [4, 2], 'v'],
       ['bulb', [4, 3], 'v'],
@@ -114,7 +114,7 @@ export const EXAMPLES: Record<string, Example> = {
     rheostats: { R3: 25 },
   },
   '2-6': { parts: [[20000, [3, 1]]], wires: [ring(5)] },
-  '2-B': {
+  '2-7': {
     parts: [
       [20, [4, 1], 'v'],
       [100, [4, 3], 'v'],

@@ -1,0 +1,19 @@
+{
+  "interval": 5.5,
+  "fuse": 22,
+  "deadline": 80,
+  "par": 240,
+  "steps": [
+    {
+      "emf": 6,
+      "orders": [
+        { "recipe": "current", "goal": 0.5, "needs": [12] },
+        { "recipe": "current", "goal": 0.3, "needs": [20] }
+      ]
+    },
+    { "emf": 12, "orders": [{ "recipe": "voltage", "goal": 4, "needs": [20, 10] }] },
+    { "emf": 6, "orders": [{ "recipe": "balance", "needs": [10, 20, 15, 30] }] },
+    { "emf": 9, "orders": [{ "recipe": "voltage", "goal": 6, "needs": [15, 30] }] },
+    { "emf": 12, "orders": [{ "recipe": "balance", "needs": [12, 12, 30, 30] }] }
+  ]
+}

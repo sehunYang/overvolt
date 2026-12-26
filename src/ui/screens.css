@@ -26,15 +26,19 @@ button {
 }
 .menu-title {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 500px;
-  text-align: center;
-  font:
-    900 136px/1 Tektur,
-    sans-serif;
-  letter-spacing: 0.08em;
-  text-indent: 0.08em;
+  left: 480px;
+  top: 476px;
+}
+.menu-keys {
+  position: absolute;
+  right: 40px;
+  bottom: 26px;
+  margin: 0;
+  padding: 8px 16px 10px;
+  background: rgb(12 11 10 / 82%);
+  border: 2px solid #4a4744;
+  font-size: 20px;
+  color: #c9c5be;
 }
 .menu-items {
   position: absolute;
@@ -295,7 +299,7 @@ button {
   left: 36px;
   top: 52px;
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 22px;
   font:
     400 30px/1 'Black Han Sans',
@@ -408,26 +412,22 @@ button {
   cursor: pointer;
 }
 .step-lamp i {
-  box-sizing: border-box;
-  width: 40px;
-  height: 40px;
-  border: 3px solid #4a4744;
-  border-radius: 50%;
-  background: #2a2826;
+  width: 44px;
+  height: 44px;
+  background: url('/art/ui/step_lamp.png') 0 0 / 200% 100%;
+  image-rendering: pixelated;
   font:
-    900 20px/34px Tektur,
+    900 20px/42px Tektur,
     sans-serif;
   text-align: center;
-  color: #8a8580;
+  color: #a4a19c;
 }
 .step-lamp.on {
   color: var(--text);
 }
 .step-lamp.on i {
-  border-color: #8a5f22;
-  background: radial-gradient(circle at 40% 38%, #fffbe9 0 18%, #f2c14e 40%, #8a5f22 100%);
-  box-shadow: 0 0 18px rgb(242 193 78 / 55%);
-  color: #141210;
+  background-position: 100% 0;
+  color: #2a1c08;
 }
 .step-lamp:focus-visible {
   outline: 2px solid var(--yellow);
@@ -591,4 +591,44 @@ button {
 
 .debrief.last .debrief-tap.next {
   visibility: hidden;
+}
+
+/* 조작 방법 */
+.how {
+  position: absolute;
+  left: 180px;
+  right: 180px;
+  top: 150px;
+  padding: 10px 30px 6px;
+  text-align: center;
+}
+.how-title {
+  font-size: 48px;
+}
+.how-row {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  margin-top: 34px;
+}
+.how figure {
+  flex: 1;
+  max-width: 620px;
+  margin: 0;
+}
+.how-view {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px;
+  background: #0b0a0a;
+  border: 3px solid #5e5c5a;
+}
+.how figcaption {
+  margin-top: 20px;
+  font-size: 26px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.how .concept-buttons {
+  justify-content: center;
 }

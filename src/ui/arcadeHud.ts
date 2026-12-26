@@ -5,9 +5,11 @@ import { dom, el, metal, playStrip, px, strip } from './dom';
 import { ohms, ohmsNow } from './format';
 import { gaugeFace, meterText, readMeter, TagLayer, type MeterInfo } from './hud';
 import { num } from './overlays';
+import { PixelText } from './pixelText';
 
 const ICON: Record<Order['kind'], string> = {
   lit: 'lit',
+  current: 'current',
   resistance: 'resistance',
   voltage: 'voltage',
   balance: 'galvo',
@@ -48,7 +50,8 @@ export class ArcadeHud extends TagLayer {
   private readonly boxes = new Map<number, OrderBox>();
   private faces: { root: HTMLElement; value: HTMLElement }[] = [];
   private faceKey = '';
-  private readonly flash = el('p', { class: 'arc-flash metal' });
+  private readonly flashText = new PixelText('arc-flash', 'LEVEL', { size: 84, dot: 3, gap: 0.06 });
+  private readonly flash = this.flashText.root;
   private readonly note = el('p', { class: 'arc-note' });
   private shown = 0;
 
@@ -92,6 +95,8 @@ export class ArcadeHud extends TagLayer {
     switch (o.kind) {
       case 'lit':
         return t.lit(this.rules.config.lit);
+      case 'current':
+        return t.current(name, `${o.goal.toFixed(2)} A`);
       case 'voltage':
         return t.voltage(name, `${o.goal} V`);
       case 'balance':
@@ -135,7 +140,13 @@ export class ArcadeHud extends TagLayer {
     // 점수는 빠르게 굴러 올라간다.
     this.shown += Math.ceil((rules.score - this.shown) * 0.2);
     set(this.score, num(this.shown));
-    set(this.level, ko.arcade.lv(rules.level));
+    const { boss } = rules;
+    set(
+      this.level,
+      boss
+        ? `${Math.min(rules.step + 1, boss.steps.length)} / ${boss.steps.length}`
+        : ko.arcade.lv(rules.level),
+    );
     const chained = rules.comboLeft > 0;
     this.comboBox.style.visibility = chained ? '' : 'hidden';
     if (chained) set(this.combo, `×${rules.comboTimes} COMBO`);
@@ -227,7 +238,7 @@ export class ArcadeHud extends TagLayer {
 
   /** 레벨이 오를 때 판 위쪽에 번쩍 */
   shout(text: string): void {
-    this.flash.replaceChildren(el('span', { text }));
+    this.flashText.set(text);
     this.blink(this.flash, 1500);
   }
 

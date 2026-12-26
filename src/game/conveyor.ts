@@ -2,6 +2,8 @@ import type { PartDef } from './stage';
 
 /** 벨트 위에 보이는 최대 소자 수 (spec 1.4) */
 export const BELT_SLOTS = 5;
+/** 재촉했을 때 도착까지 걸리는 틱 */
+const HURRY = 36;
 
 export interface BeltItem {
   /** 놓으면 이 id가 보드 소자 id가 된다 */
@@ -87,6 +89,13 @@ export class Conveyor {
     out.arrived = item;
     this.untilNext = this.intervalTicks;
     return out;
+  }
+
+  /** 다음 소자를 곧바로 부른다. 찍는 움직임만큼만 기다린다. 벨트가 가득 차면 안 된다 */
+  hurry(): boolean {
+    if (!this.running || this.belt.length >= BELT_SLOTS) return false;
+    this.untilNext = Math.min(this.untilNext, HURRY);
+    return true;
   }
 
   /** 벨트에서 집는다. 뒤 소자들이 앞으로 당겨진다. */

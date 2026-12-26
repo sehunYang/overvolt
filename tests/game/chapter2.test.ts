@@ -8,7 +8,7 @@ const files = import.meta.glob<unknown>('../../content/stages/2-*.json', {
   eager: true,
 });
 const load = (id: string): StageDef => parseStage(files[`../../content/stages/${id}.json`]);
-const ids = ['2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-B'];
+const ids = ['2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7'];
 const solution = (id: string): Solution => ({
   ...EXAMPLES[id]!,
   ...(id === '2-6' ? { toggles: 1 } : {}),

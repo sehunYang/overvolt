@@ -13,7 +13,8 @@ export function partLabel(d: PartDef): string {
     case 'resistor':
       return ohms(d.R ?? 0);
     case 'bulb':
-      return `${trim(Math.sqrt((d.R ?? 0) * (d.P ?? 0)), 1)}V`;
+      // 실제 전구에 적힌 것처럼 정격 전압과 정격 전력
+      return `${trim(Math.sqrt((d.R ?? 0) * (d.P ?? 0)), 1)}V ${trim(d.P ?? 0, 1)}W`;
     case 'rheostat':
       return `0~${ohms(d.Rmax ?? 100)}`;
     case 'capacitor':

@@ -1,0 +1,3 @@
+Hand-crafted high-resolution pixel art game title lettering for a dark industrial puzzle game about electric circuits.
+Style: detailed pixel art like the title of a high-detail classic adventure game. Clearly visible square pixels on a strict grid (the whole word is about 330 pixels wide and 60 pixels tall, scaled up with nearest neighbour), hand-placed shading with 4 to 5 tone steps per material, selective dark outline, ordered dithering, single-pixel crisp highlights. No anti-aliasing blur, no smooth gradients, no vector look, no 3D render look.
+Palette: neutral gunmetal and iron greys, worn brass, warm bulb yellow for the light. A very little rust brown. No blue, no cyan, no purple, no green.

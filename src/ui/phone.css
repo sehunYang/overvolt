@@ -520,3 +520,18 @@
 .phone .lobby .concept-buttons {
   margin-top: 22px;
 }
+.phone .how {
+  left: calc(60px - var(--side));
+  right: calc(60px - var(--side));
+  top: 40px;
+}
+.phone .how figure {
+  max-width: 700px;
+}
+.phone .how figcaption {
+  font-size: 40px;
+  line-height: 1.35;
+}
+.phone .how .concept-buttons {
+  margin-top: 26px;
+}

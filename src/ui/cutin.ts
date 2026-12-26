@@ -1,6 +1,7 @@
 import type { WheatstoneMatch } from '../sim';
 import { ko } from '../i18n/ko';
-import { el, metal, playStrip } from './dom';
+import { el, playStrip } from './dom';
+import { pixelText } from './pixelText';
 
 const ART = { w: 480, h: 150, scale: 2 };
 
@@ -19,9 +20,9 @@ export async function wheatstoneCutin(
   const root = el(
     'div',
     { class: `cutin${light ? ' light' : ''}` },
-    metal('cutin-title', ko.wheatstone, 'charged'),
+    pixelText('cutin-title', ko.wheatstone, { size: 72, dot: 3, tone: 'charged', gap: 0.06 }),
     art,
-    metal('cutin-eq', `${r1} / ${r2} = ${r3} / ${r4}`, 'charged'),
+    pixelText('cutin-eq', `${r1} / ${r2} = ${r3} / ${r4}`, { size: 56, dot: 2, tone: 'charged' }),
   );
   ui.append(root);
   try {

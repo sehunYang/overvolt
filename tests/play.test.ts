@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArcade, parseProgress, isOpen } from '../src/app/progress';
+import { parseArcade, parseProgress, isOpen, sortStages } from '../src/app/progress';
 import { parseStage } from '../src/game';
 import { exampleBoard } from '../src/play/examples';
 import { Lab } from '../src/play/lab';
@@ -28,13 +28,13 @@ describe('해설 회로', () => {
     expect(supply('1-4')).toBe('1.00');
     expect(supply('1-5')).toBe('0.50');
     expect(supply('1-6')).toBe('0.50');
-    expect(supply('1-B')).toBe('0.75');
+    expect(supply('1-10')).toBe('0.75');
     expect(supply('2-1')).toBe('0.75');
     expect(supply('2-2')).toBe('0.08');
     expect(lab('1-7').total).toBeCloseTo(30, 2);
     expect(lab('1-8').total).toBeCloseTo(5, 2);
     expect(lab('1-9').total).toBeCloseTo(15, 2);
-    const bright = lab('1-B')
+    const bright = lab('1-10')
       .circuit.elements.flatMap((e) => (e instanceof Bulb ? [Math.round(e.brightness * 100)] : []))
       .sort((a, b) => b - a);
     expect(bright).toEqual([100, 25, 25]);
@@ -51,7 +51,7 @@ describe('해설 회로', () => {
     expect(four.potential(4, 2, 'L')).toBeCloseTo(4, 1);
     expect(four.potential(4, 2, 'R')).toBeCloseTo(4, 1);
     for (const id of ['G1', 'G2']) {
-      expect(Math.abs(lab('2-B').circuit.get(id)!.current)).toBeLessThan(1e-4);
+      expect(Math.abs(lab('2-7').circuit.get(id)!.current)).toBeLessThan(1e-4);
     }
     const curve = lab('2-6').chargeCurve('C', 3);
     expect(curve[200]).toBeCloseTo(3.8, 1);
@@ -81,6 +81,17 @@ describe('해설 회로', () => {
 });
 
 describe('진행 기록', () => {
+  it('10번은 9번 다음, 보스는 챕터의 끝', () => {
+    expect(sortStages(['2-1', '1-B', '1-10', '1-2', '1-9'])).toEqual(
+      ['1-2', '1-9', '1-10', '1-B', '2-1'],
+    ); // prettier-ignore
+  });
+  it('예전 1-B 기록은 1-10으로 옮기고, 새 기록은 그대로 둔다', () => {
+    const b = { stars: 3, score: 10 };
+    expect([...parseProgress({ '1-B': b }).keys()]).toEqual(['1-10']);
+    expect([...parseProgress({ v: 2, '1-B': b }).keys()]).toEqual(['1-B']);
+  });
+
   it('아케이드 최고 기록은 점수와 레벨이 맞을 때만 읽는다', () => {
     expect(parseArcade({ score: 1200, level: 3 })).toEqual({ score: 1200, level: 3 });
     for (const bad of [null, 5, {}, { score: 0, level: 1 }, { score: 'x', level: 2 }]) {

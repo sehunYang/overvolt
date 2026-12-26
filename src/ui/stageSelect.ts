@@ -3,22 +3,25 @@ import { ko } from '../i18n/ko';
 import { button, el, metal, pic, playStrip, px, strip } from './dom';
 import { dimBackdrop } from './menu';
 import { keyNav } from './nav';
+import { pixelText } from './pixelText';
 
 const K = 1.5;
 const W = 176;
 const H = 115;
-const GAP = 44;
-const X0 = 112;
 const ROWS = [196, 430];
 /** 판 옆 도선 줄(이름 칸 가운데) */
 const WIRE_Y = 66;
-const COLS = 5;
 
-/** 뱀처럼 이어진 자리: 윗줄은 왼쪽부터, 아랫줄은 오른쪽부터 */
-function place(i: number): [number, number] {
-  const row = Math.floor(i / COLS);
-  const c = i % COLS;
-  return [X0 + (row % 2 ? COLS - 1 - c : c) * (W + GAP), ROWS[row]!];
+/** 두 줄에 뱀처럼 이어 놓는다: 윗줄은 왼쪽부터, 아랫줄은 오른쪽부터 */
+function layout(count: number): (i: number) => [number, number] {
+  const cols = Math.ceil(count / 2);
+  const gap = Math.min(60, Math.floor((1200 - cols * W) / (cols - 1)));
+  const x0 = Math.round((1280 - cols * W - (cols - 1) * gap) / 2) - 6;
+  return (i) => {
+    const row = Math.floor(i / cols);
+    const c = i % cols;
+    return [x0 + (row % 2 ? cols - 1 - c : c) * (W + gap), ROWS[row]!];
+  };
 }
 
 function wire(x0: number, y0: number, x1: number, y1: number, lit: boolean): HTMLElement {
@@ -59,6 +62,7 @@ export function stageSelect(
     root.replaceWith(stageSelect(all, best, { ...opt, focus, fresh: null }, on));
   };
   const other = all.map(chapterOf).find((c) => c !== chapter);
+  const place = layout(ids.length);
   const root = el('div', { class: 'page select' }, dimBackdrop());
   ids.slice(1).forEach((id, i) => {
     const [ax, ay] = place(i);
@@ -70,7 +74,7 @@ export function stageSelect(
         wire(fwd ? ax + W - 4 : ax + 4, ay + WIRE_Y, fwd ? bx + 4 : bx + W - 4, ay + WIRE_Y, lit),
       );
     } else {
-      const x = ax + W + 22;
+      const x = ax + W + 16;
       root.append(
         wire(ax + W - 4, ay + WIRE_Y, x + 3, ay + WIRE_Y, lit),
         wire(x, ay + WIRE_Y - 2, x, by + WIRE_Y + 3, lit),
@@ -134,7 +138,7 @@ export function stageSelect(
     el(
       'header',
       { class: 'select-head' },
-      metal('chapter', t.chapter(chapter)),
+      pixelText('chapter', t.chapter(chapter), { size: 48, dot: 2 }),
       el('p', { text: t.chapterNames[chapter - 1]! }),
     ),
     el(

@@ -9,10 +9,11 @@ import { BoardView } from '../render/boardView';
 import { DEBRIEF_CX } from '../render/layout';
 import type { Pipeline } from '../render/pipeline';
 import { Bulb, type PartSpec } from '../sim';
-import { button, dom, el, metal, playStrip, px, strip } from '../ui/dom';
+import { button, dom, el, playStrip, px, strip } from '../ui/dom';
 import { ohms } from '../ui/format';
 import { boardLabel } from '../ui/labels';
 import { keyNav } from '../ui/nav';
+import { pixelText } from '../ui/pixelText';
 import { Printout } from '../ui/printout';
 import { exampleBoard } from './examples';
 import { Lab } from './lab';
@@ -24,8 +25,11 @@ interface Step {
   show: [Show, ...Kind[]][];
   /** 이 열들에 놓인 소자만 */
   cols?: [number, number];
-  /** 회로를 건드려 보이기: 도선 끊기, 스위치 열기, 스위치를 되풀이해 여닫기, 다리 빼기, 되풀이해 충전하기 */
-  act?: 'cut' | 'open' | 'blink' | 'unbridge' | 'charge';
+  /**
+   * 회로를 건드려 보이기: 도선 끊기, 스위치 열기, 스위치를 되풀이해 여닫기, 다리 빼기, 되풀이해 충전하기,
+   * 저항 빼기, 두 저항 자리 바꾸기, 저항값을 차례로 바꾸기
+   */
+  act?: 'cut' | 'open' | 'blink' | 'unbridge' | 'charge' | 'bare' | 'swap' | 'vary';
 }
 
 const STEPS: Record<string, [Step, Step, Step]> = {
@@ -48,17 +52,17 @@ const STEPS: Record<string, [Step, Step, Step]> = {
   '1-5': [
     { show: [['R', 'resistor']] },
     { show: [['I', 'ammeter']] },
-    { show: [['R', 'resistor']] },
+    { show: [['I', 'ammeter']], act: 'vary' },
   ],
   '1-6': [
-    { show: [['V', 'battery']] },
+    { show: [['V', 'battery']], act: 'bare' },
     { show: [['R', 'resistor']] },
     { show: [['V', 'resistor', 'bulb']] },
   ],
-  '1-7': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
+  '1-7': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']], act: 'swap' }],
   '1-8': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
   '1-9': [{ show: [['R', 'resistor']] }, { show: [['T']] }, { show: [['T']] }],
-  '1-B': [
+  '1-10': [
     { show: [['R', 'bulb']] },
     { show: [['P', 'bulb']] },
     { show: [['I', 'bulb', 'battery']] },
@@ -98,7 +102,7 @@ const STEPS: Record<string, [Step, Step, Step]> = {
     { show: [['R', 'resistor', 'capacitor']], act: 'charge' },
     { show: [['V', 'capacitor']], act: 'charge' },
   ],
-  '2-B': [
+  '2-7': [
     {
       show: [
         ['R', 'resistor'],
@@ -121,6 +125,9 @@ const STEPS: Record<string, [Step, Step, Step]> = {
 const BLINK = 1.3;
 /** 충전을 처음부터 다시 보이는 간격 s */
 const RECHARGE = 6;
+/** 저항 자리를 맞바꾸거나 값을 바꾸는 간격 s */
+const CHANGE = 1.4;
+const VARY = [5, 20, 12];
 /** 계기 바늘의 눈금 끝 */
 const RANGE: Partial<Record<Kind, number>> = { ammeter: 1, voltmeter: 10, galvanometer: 0.1 };
 const NOTE = { w: 72, h: 68, scale: 1.5 };
@@ -151,6 +158,8 @@ export class DebriefScreen {
   private readonly printout: Printout | null;
   private step = 0;
   private t = 0;
+  /** 값을 몇 번 바꿨는가 */
+  private turn = 0;
   private liveNotes: { box: HTMLElement; value: () => string }[] = [];
 
   constructor(
@@ -221,10 +230,10 @@ export class DebriefScreen {
       el(
         'header',
         { class: 'debrief-head' },
-        metal('debrief-title', t.title),
+        pixelText('debrief-title', t.title, { size: 56, dot: 2 }),
         el('span', { text: ko.result.stage(stage.id) }),
       ),
-      metal('debrief-formula', copy.formula, 'charged'),
+      pixelText('debrief-formula', copy.formula, { size: 44, dot: 1, tone: 'charged' }),
       same
         ? null
         : el('p', {
@@ -252,7 +261,6 @@ export class DebriefScreen {
     ui.append(this.root);
     keyNav(this.root, on.stages);
     queueMicrotask(() => next.focus());
-    this.labels();
     this.go(0);
   }
 
@@ -273,6 +281,15 @@ export class DebriefScreen {
       this.t = 0;
       this.lab.discharge();
     }
+    const { act } = STEPS[this.stage.id]![this.step]!;
+    // 자리는 한 번만 바꾸고 그대로 둔다. 값은 차례로 되풀이해 바꾼다.
+    if (((act === 'swap' && !this.turn) || act === 'vary') && this.t > CHANGE) {
+      this.t = 0;
+      if (act === 'swap') this.lab.swap();
+      else this.lab.setOhms(VARY[this.turn % VARY.length]!);
+      this.turn++;
+      this.labels();
+    }
     this.lab.advance(dt);
     this.board.arrows = settings.arrows;
     this.board.update(dt);
@@ -289,6 +306,7 @@ export class DebriefScreen {
   private go(i: number): void {
     this.step = i;
     this.t = 0;
+    this.turn = 0;
     const copy = stageText[this.stage.id]!.steps[i]!;
     const step = STEPS[this.stage.id]![i]!;
     this.lab.reset();
@@ -297,6 +315,8 @@ export class DebriefScreen {
     if (step.act === 'cut') this.lab.cut();
     else if (step.act === 'open') this.lab.toggleSwitches();
     else if (step.act === 'unbridge') this.lab.unbridge();
+    else if (step.act === 'bare') this.lab.bare();
+    this.labels();
     this.lab.advance(0.01);
     this.printout?.show(i === 2);
     for (const p of this.bridgePlates) p.style.opacity = step.act === 'unbridge' ? '0' : '';
@@ -393,6 +413,8 @@ export class DebriefScreen {
   }
 
   private labels(): void {
+    this.plates.replaceChildren();
+    this.bridgePlates.length = 0;
     for (const { spec } of this.lab.board.partList) {
       const def = this.defs.get(spec.id) ?? defOf(spec);
       if (!def) continue;

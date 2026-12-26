@@ -33,6 +33,7 @@
 | `remove {id}` | 회수(고정 소자는 거절) |
 | `move {id, cell, orient?}` | 배치한 소자를 빈 칸으로 옮기거나 제자리에서 돌리기(D33). 온도는 그대로, 벌점 없음. 고정·소손된 소자는 거절 |
 | `rotate` | 놓을 방향(`StageRules.orient`) 바꾸기. 든 소자도 함께 돌고, 빈손이어도 된다(D34) |
+| `hurry` | 다음 소자를 바로 받기. 벨트가 가득 차면 `belt_full`로 거절 |
 | `toggle {id}` / `rheostat {id, ohms}` | 스위치, 가변저항(0~최대, 5 Ω 단위) |
 | `discharge {id}` | 축전기 방전(D36). 재던 충전 파형(`StageRules.sweeps`)도 처음부터 |
 
@@ -94,6 +95,7 @@ MNA는 도선을 한 노드로 합치므로 구간 전류가 없다. 노드마�
 | `supply.ts` | 벨트에 올릴 소자를 도착 직전에 고르는 컨베이어 |
 | `arcadeRules.ts` | 레벨, 마감, 전원 단자, 특수 칸, 정전, 용량 3칸(D35), 클리어 |
 | `score.ts` | 클리어 점수(spec 4.3) |
+| `boss.ts` | 챕터 보스의 형식(`content/boss/*.json`)과 아케이드 수치 바꾸기. 규칙은 `ArcadeRules`의 `boss` |
 
 - 틱 순서: `prepare`(판을 바꾸는 일: 지난 틱에 정한 클리어 치우기, 단자, 특수 칸) → 입력 → 회로 → `tick`(재기, 클리어 정하기). 회로를 계산한 뒤에는 판을 바꾸지 않으므로 화면이 늘 맞는 회로를 읽는다.
 - 사라지는 범위: 전기 주문은 `activeGroups`, 저항 주문은 저항계의 1 A(`ohmmeter`, `WireFlow.compute`의 `probe`)가 지나는 소자와 도선.

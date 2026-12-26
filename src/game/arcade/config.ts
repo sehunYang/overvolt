@@ -1,7 +1,8 @@
 /**
  * 아케이드 수치(content/arcade.json, spec 4). 시간은 모두 초이고, 밸런스는 이 파일만 고쳐서 맞춘다.
  */
-export type RecipeKind = 'lit' | 'series' | 'parallel' | 'mixed' | 'voltage' | 'balance';
+export type RecipeKind =
+  'lit' | 'current' | 'series' | 'parallel' | 'mixed' | 'voltage' | 'balance';
 
 export interface ArcadeLevel {
   interval: number;

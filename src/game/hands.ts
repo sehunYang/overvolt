@@ -52,6 +52,8 @@ export abstract class HandRules<E> {
         this.held = { item, orient: this.orient };
         return ok(item.id);
       }
+      case 'hurry':
+        return this.conveyor.hurry() ? ok(undefined) : { ok: false, reason: 'belt_full' };
       case 'rotate': {
         this.orient = this.orient === 'h' ? 'v' : 'h';
         if (this.held) this.held.orient = this.orient;

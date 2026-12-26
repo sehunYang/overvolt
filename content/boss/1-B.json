@@ -1,0 +1,21 @@
+{
+  "interval": 6,
+  "fuse": 24,
+  "deadline": 75,
+  "par": 210,
+  "steps": [
+    { "emf": 6, "orders": [{ "recipe": "current", "goal": 0.5, "needs": [12] }] },
+    { "emf": 9, "orders": [{ "recipe": "lit", "needs": [6] }] },
+    { "emf": 9, "orders": [{ "recipe": "series", "goal": 35, "needs": [15, 20] }] },
+    { "emf": 9, "orders": [{ "recipe": "parallel", "goal": 7.5, "needs": [15, 15] }] },
+    { "emf": 6, "orders": [{ "recipe": "mixed", "goal": 25, "needs": [15, 20, 20] }] },
+    {
+      "emf": 6,
+      "dark": true,
+      "orders": [
+        { "recipe": "lit", "needs": [] },
+        { "recipe": "lit", "needs": [] }
+      ]
+    }
+  ]
+}

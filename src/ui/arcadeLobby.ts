@@ -1,9 +1,10 @@
 import type { ArcadeBest } from '../app/progress';
 import { ko } from '../i18n/ko';
-import { button, el, metal } from './dom';
+import { button, el } from './dom';
 import { dimBackdrop } from './menu';
 import { keyNav } from './nav';
 import { num } from './overlays';
+import { pixelText } from './pixelText';
 
 /** 아케이드 시작 전: 규칙과 이 기기의 최고 기록 */
 export function arcadeLobby(
@@ -19,7 +20,7 @@ export function arcadeLobby(
     el(
       'section',
       { class: 'panel lobby' },
-      metal('lobby-title', t.title),
+      pixelText('lobby-title', t.title, { size: 76, dot: 2, gap: 0.06 }),
       el(
         'p',
         { class: 'lobby-best' },

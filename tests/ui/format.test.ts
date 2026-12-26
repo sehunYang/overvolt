@@ -6,7 +6,7 @@ describe('화면 글자', () => {
   it('소자 값 표시표', () => {
     expect(partLabel({ type: 'resistor', R: 12, P: 5 })).toBe('12Ω');
     expect(partLabel({ type: 'resistor', R: 20000 })).toBe('20kΩ');
-    expect(partLabel({ type: 'bulb', R: 12, P: 3 })).toBe('6V'); // 정격 전압 √(PR)
+    expect(partLabel({ type: 'bulb', R: 12, P: 3 })).toBe('6V 3W'); // 정격 전압 √(PR)
     expect(partLabel({ type: 'capacitor', C: 1e-4, Vmax: 10 })).toBe('100μF');
     expect(partLabel({ type: 'unknown', R: 50 })).toBe('?'); // 값을 알려 주지 않는다
   });

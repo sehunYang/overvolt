@@ -97,14 +97,16 @@ export class BeltView {
   private readonly items = new Map<string, ItemView>();
   private readonly die: Sprite;
   private readonly billet = new Graphics();
-  private readonly lamp = new Graphics();
+  private readonly lamp: Sprite;
+  /** 경고등의 밝기 0..1 */
+  private glare = 0;
   private readonly sparks = new Graphics();
   private readonly fx: { sprite: Sprite; t: number }[] = [];
   private readonly falling: { root: Container; t: number; x: number; y: number }[] = [];
   private preview: { vertical: boolean; root: Container } | null = null;
   private readonly bin: Sprite;
   /** 충전 중인 표시등 */
-  private readonly charging = new Graphics();
+  private readonly charging: Sprite;
   private refused = 0;
   private run = 0;
   private sparkT = 9;
@@ -138,20 +140,27 @@ export class BeltView {
     );
     const bin = (this.bin = atlas.sprite('bin', BIN.x, BIN.y));
     bin.tint = 0x9a9a9a;
-    this.root.addChild(bin, this.itemLayer);
+    this.charging = new Sprite();
+    this.charging.position.copyFrom(bin.position);
+    this.charging.tint = bin.tint;
+    this.charging.visible = false;
+    this.root.addChild(bin, this.charging, this.itemLayer);
     const frame = atlas.sprite('press_frame');
     this.die = atlas.sprite('press_die', PRESS.dieX, PRESS.dieY);
     const flaps = atlas.sprite('press_flaps', 4, 52);
     for (const s of [frame, this.die, flaps]) s.tint = 0x8c8c8c;
     this.root.addChild(this.billet);
-    press.addChild(frame, this.die, flaps, this.lamp);
+    press.addChild(frame, this.die, flaps);
     this.root.addChild(press);
-    this.glow.addChild(this.charging, this.fuseLayer, this.sparks, this.fxLayer);
+    // 등은 조명 위에 그려 켜졌을 때 제 밝기로 보인다.
+    this.lamp = atlas.sprite('press_lamp', PRESS.x + 148, PRESS.y - 2);
+    this.glow.addChild(this.lamp);
+    this.glow.addChild(this.fuseLayer, this.sparks, this.fxLayer);
   }
 
   /** 정전에는 퓨즈 불꽃도 아주 약하게만 보인다 */
   setDark(level: number): void {
-    this.fuseLayer.alpha = 1 - 0.55 * level;
+    this.fuseLayer.alpha = 1 - 0.7 * level;
   }
 
   /** 도트 좌표에 있는 벨트 소자 */
@@ -163,6 +172,11 @@ export class BeltView {
 
   positionOf(id: string): number | null {
     return this.items.get(id)?.x ?? null;
+  }
+
+  /** 찍는 기계 위인가(누르면 다음 부품이 바로 온다) */
+  overPress(x: number, y: number): boolean {
+    return x > PRESS.x && y > PRESS.y - 4;
   }
 
   overBin(x: number, y: number): boolean {
@@ -192,8 +206,8 @@ export class BeltView {
   private slots(dt: number): void {
     const left = this.session.arcade?.slots;
     if (left === undefined) return;
-    const g = this.charging.clear();
     this.refused = Math.max(0, this.refused - dt);
+    this.charging.visible = false;
     const full = Math.floor(left + 1e-9);
     if (this.refused > 0) {
       this.atlas.show(this.bin, 'trash_empty', Math.floor((0.8 - this.refused) * 12));
@@ -201,11 +215,10 @@ export class BeltView {
     }
     this.atlas.show(this.bin, 'trash_count', 3 - full);
     if (full >= 3) return;
-    const beat = 0.5 + 0.5 * Math.sin(this.run * 5);
-    const x = BIN.x + 22 + 15 * full;
-    const y = BIN.y + 72;
-    g.rect(x - 3, y - 4, 7, 9).rect(x - 4, y - 3, 9, 7);
-    g.fill({ color: 0xf2c14e, alpha: 0.15 + 0.35 * (left - full) * (0.6 + 0.4 * beat) });
+    // 다음 등이 켜진 그림을 옅게 겹쳐, 유리 모양 그대로 숨 쉬듯 차오르게 한다.
+    this.atlas.show(this.charging, 'trash_count', 2 - full);
+    this.charging.visible = true;
+    this.charging.alpha = (0.12 + 0.6 * (left - full)) * (0.7 + 0.3 * Math.sin(this.run * 4));
   }
 
   /** 버린 소자가 통 속으로 돌며 떨어진다 */
@@ -309,9 +322,11 @@ export class BeltView {
       this.preview = null;
     }
     this.die.y = PRESS.dieY + Math.round(die);
-    const blink = (t > 0.35 || feeding) && Math.floor(this.run * 6) % 2 === 0;
-    this.lamp.clear();
-    if (blink) this.lamp.rect(151, 4, 9, 8).fill({ color: 0xffb040, alpha: 0.75 });
+    // 찍는 동안 켜졌다 꺼지기를 되풀이한다. 실제 등처럼 서서히 밝아지고 서서히 식는다.
+    const on = (t > 0.2 || feeding) && (this.run * 2.2) % 1 < 0.5;
+    this.glare = Math.max(0, Math.min(1, this.glare + (on ? dt * 9 : -dt * 5)));
+    this.atlas.show(this.lamp, 'press_lamp', Math.round(this.glare * 5));
+    this.lamp.visible = this.glare > 0.05;
     this.sparkT += dt;
     this.sparks.clear();
     if (this.sparkT < 0.45) {

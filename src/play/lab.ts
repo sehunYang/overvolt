@@ -44,7 +44,42 @@ export class Lab implements BoardSource {
   /** 처음 회로로 되돌린다 */
   reset(): void {
     this.board = this.base.clone();
+    // 앞 단계에서 끊어진 전구나 달궈진 저항이 남지 않게 새 회로로 시작한다.
+    this.circuit = new Circuit(this.spec());
     this.version = -1;
+  }
+
+  private get resistors() {
+    return this.board.partList.filter((p) => p.spec.kind === 'resistor');
+  }
+
+  /** 두 저항의 자리를 맞바꾼다 */
+  swap(): void {
+    const [a, b] = this.resistors.map((p) => p.spec);
+    if (!a || !b) return;
+    for (const s of [a, b]) this.board.detach(s.id);
+    this.board.place({ ...a, x: b.x, y: b.y, orient: b.orient });
+    this.board.place({ ...b, x: a.x, y: a.y, orient: a.orient });
+  }
+
+  /** 하나뿐인 저항의 값을 바꾼다 */
+  setOhms(ohms: number): void {
+    const p = this.resistors[0];
+    if (!p || p.spec.kind !== 'resistor') return;
+    this.board.detach(p.spec.id);
+    // 새 소자로 놓아야 색 띠 그림도 바뀐다.
+    this.board.place({ ...p.spec, id: `R${ohms}`, ohms }, p.fixed);
+  }
+
+  /** 저항을 빼고 그 자리를 도선으로 잇는다 */
+  bare(): void {
+    const p = this.resistors[0]?.spec;
+    if (!p) return;
+    this.board.detach(p.id);
+    const [dx, dy] = p.orient === 'h' ? [1, 0] : [0, 1];
+    for (const k of [-1, 1]) {
+      this.board.drawSegment([p.x, p.y], [p.x + k * dx, p.y + k * dy], Infinity);
+    }
   }
 
   /** 전류가 흐르는 곧은 도선 칸 하나를 지운다 */

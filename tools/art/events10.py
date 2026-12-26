@@ -4,7 +4,7 @@
 #   btn_menu states and motions (112x32 dots, saved x4): btn_menu_on (selected: lamp and light strip lit),
 #             btn_menu_down (pressed), btn_select (12, selected loop), btn_press (6, once),
 #             btn_light (8, off -> selected, once), btn_unlight (6, selected -> off, once).
-#   menu_loop (24, 480x270 dots, saved x1): current pulses run along the glowing traces toward the horizon, a few
+#   menu_loop: replaced by events33.py (run it after this file). (24, 480x270 dots, saved x1): current pulses run along the glowing traces toward the horizon, a few
 #             windows switch on and off, red warning lamps blink.
 import math
 from PIL import Image

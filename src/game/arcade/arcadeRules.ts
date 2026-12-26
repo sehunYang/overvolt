@@ -27,9 +27,10 @@ import { HandRules, type ExplodeReason } from '../hands';
 import type { Rng } from '../rng';
 import { toPartSpec, type PartDef } from '../stage';
 import { TICK_HZ } from '../ticker';
+import { bossConfig, bossRecipe, type BossDef, type BossStep } from './boss';
 import { levelRow, type ArcadeConfig, type ArcadeLevel } from './config';
 import { check, closeOrder, measure, openOrder, Placer, probePort, type Order } from './orders';
-import { pickRecipe, weighted } from './recipes';
+import { pickRecipe, weighted, type Recipe } from './recipes';
 import { clearScore, isHigh, POINTS, type ClearScore } from './score';
 import { SupplyConveyor } from './supply';
 
@@ -38,7 +39,11 @@ const WHEATSTONE_BONUS = 1500;
 const PERFECT = 0.005;
 /** 이만큼 남았을 때 놓으면 QUICK PLACE */
 const QUICK = 0.7;
-const ORDER_KINDS_EXACT = ['resistance', 'voltage'];
+const ORDER_KINDS_EXACT = ['resistance', 'voltage', 'current'];
+/** 보스: 사건마다 오르는 과부하 게이지 */
+const BOSS_OVERLOAD = { fuse: 0.35, burnout: 0.25, bulb: 0.25, short: 0.4, missed: 0.2 } as const;
+/** 보스: 단락된 전지가 되살아나는 시간 s */
+const BOSS_REVIVE = 3;
 
 export type ArcadeOverCause = 'fuse' | 'burnout' | 'bulb' | 'short';
 export type TileKind = 'bonus' | 'forbidden' | 'hot';
@@ -83,7 +88,19 @@ export type ArcadeEvent =
   | { type: 'tile'; tile: Tile; state: 'warn' | 'on' | 'off' }
   | { type: 'level'; level: number }
   | { type: 'blackout'; on: boolean }
+  | { type: 'overload'; cause: keyof typeof BOSS_OVERLOAD; gauge: number }
+  | { type: 'win'; result: BossResult }
   | { type: 'over'; cause: ArcadeOverCause };
+
+export interface BossResult {
+  time: number;
+  stars: 1 | 2 | 3;
+  /** 회로 점수 합계, 남은 시간, 게이지 */
+  circuits: number;
+  timeBonus: number;
+  gaugeBonus: number;
+  total: number;
+}
 
 const ticks = (s: number) => Math.round(s * TICK_HZ);
 const no = (reason: 'not_allowed' | 'not_playing' | 'no_slots' | 'empty_hand') =>
@@ -94,7 +111,13 @@ const no = (reason: 'not_allowed' | 'not_playing' | 'no_slots' | 'empty_hand') =
  * 세션이 틱마다 prepare(판을 바꾼다) → 입력 → 회로 → tick(잰다)의 순서로 부른다.
  */
 export class ArcadeRules extends HandRules<ArcadeEvent> {
-  status: 'playing' | 'over' = 'playing';
+  status: 'playing' | 'cleared' | 'over' = 'playing';
+  /** 과부하 게이지 0..1. 보스에서만 쓴다(아케이드는 한 번에 끝난다) */
+  gauge = 0;
+  explosions = 0;
+  /** 보스의 지금 단계(0부터) */
+  step = 0;
+  readonly config: ArcadeConfig;
   readonly conveyor: SupplyConveyor;
   score = 0;
   level = 1;
@@ -129,16 +152,22 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
   private dead: string[] = [];
   private measured = -1;
   private hotPart: string | null = null;
+  private readonly revive = new Map<string, number>();
+  private broken: Order[] = [];
+  /** 보스: 이 단계에서 아직 꽂지 못한 주문 */
+  private waiting: Recipe[] = [];
 
   constructor(
-    readonly config: ArcadeConfig,
+    config: ArcadeConfig,
     rng: Rng,
     private readonly board: BoardState,
     private readonly ink: Ink,
     /** 검토용: 이 레벨부터 시작한다 */
     private readonly from = 1,
+    readonly boss: BossDef | null = null,
   ) {
     super();
+    this.config = config = boss ? bossConfig(config, boss) : config;
     this.orderRng = rng.fork();
     this.supplyRng = rng.fork();
     this.tileRng = rng.fork();
@@ -151,8 +180,9 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     const at = (level: number) => ticks(config.levelSeconds * Math.max(0, level - from));
     this.nextTile = at(config.tiles.bonus.level);
     this.blackoutAt = at(config.blackout.level) + this.gap();
+    this.waiting = (boss?.steps[0]?.orders ?? []).map(bossRecipe);
     // 3·2·1을 세는 동안 첫 주문을 읽을 수 있게 미리 놓는다.
-    this.addPower(this.orderRng.pick(config.battery.emf));
+    this.addPower(boss ? boss.steps[0]!.emf : this.orderRng.pick(config.battery.emf));
     this.addOrders();
   }
 
@@ -160,12 +190,17 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     return levelRow(this.config, this.level);
   }
 
+  /** 보스의 지금 단계 */
+  private get bossStep(): BossStep | null {
+    return this.boss?.steps[this.step] ?? null;
+  }
+
   get seconds(): number {
     return this.now / TICK_HZ;
   }
 
   override get canEdit(): boolean {
-    return this.slots >= 1;
+    return !!this.boss || this.slots >= 1;
   }
 
   /** 다음 클리어에 붙을 콤보 배율 */
@@ -180,6 +215,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
 
   /** 가장 급한 것이 터지기까지 얼마나 가까운가 0..1 (화면의 과부하 게이지) */
   danger(circuit: Circuit): number {
+    if (this.boss) return this.gauge;
     if (this.status === 'over') return 1;
     let d = 0;
     const items = this.held ? [this.held.item, ...this.conveyor.belt] : this.conveyor.belt;
@@ -221,14 +257,16 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       case 'remove': {
         if (!this.canEdit) return no('no_slots');
         const r = this.board.remove(cmd.id);
-        if (r.ok) this.discard(cmd.id);
+        // 타 버린 소자를 치우는 것은 버리기로 치지 않는다.
+        if (r.ok && !this.burnt.delete(cmd.id)) this.discard(cmd.id);
         return r;
       }
       case 'move': {
+        if (this.isBurnt(cmd.id)) return no('not_allowed');
         const before = this.board.version;
         if (!this.canEdit) return no('no_slots');
         const r = this.board.move(cmd.id, cmd.cell[0], cmd.cell[1], cmd.orient);
-        if (r.ok && this.board.version !== before) this.slots--;
+        if (r.ok && this.board.version !== before) this.spend();
         return r;
       }
       default:
@@ -236,8 +274,12 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     }
   }
 
+  private spend(): void {
+    if (!this.boss) this.slots--;
+  }
+
   private discard(id: string): void {
-    this.slots--;
+    this.spend();
     this.out.push({ type: 'discard', id });
   }
 
@@ -248,8 +290,30 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     this.out.push({ type: 'over', cause });
   }
 
+  /** 무엇인가 터졌다. 아케이드는 끝나고, 보스는 게이지가 오른다 */
+  private blow(cause: ArcadeOverCause | 'missed'): void {
+    if (this.status !== 'playing') return;
+    if (!this.boss) {
+      if (cause !== 'missed') this.end(cause);
+      return;
+    }
+    if (cause !== 'missed') this.explosions++;
+    this.gauge = Math.min(1, this.gauge + BOSS_OVERLOAD[cause]);
+    this.out.push({ type: 'overload', cause, gauge: this.gauge });
+    if (this.gauge >= 1 - 1e-9) this.end(cause === 'missed' ? 'fuse' : cause);
+  }
+
   onSimEvent(e: SimEvent): void {
-    this.end(e.kind === 'battery' ? 'short' : e.kind === 'bulb' ? 'bulb' : 'burnout');
+    this.blow(e.kind === 'battery' ? 'short' : e.kind === 'bulb' ? 'bulb' : 'burnout');
+    if (!this.boss) return;
+    if (e.kind === 'battery') {
+      this.revive.set(e.id, this.now + ticks(BOSS_REVIVE));
+      return;
+    }
+    // 주문에 꽂힌 전구가 끊어지면 그 주문을 새로 꽂는다.
+    const order = this.orders.find((o) => o.target === e.id);
+    if (order) this.broken.push(order);
+    else this.burnt.add(e.id);
   }
 
   // ── 틱 앞: 판을 바꾸는 일 ─────────────────────────────
@@ -257,6 +321,13 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
   prepare(tick: number, circuit: Circuit): void {
     this.now = tick;
     this.sweepCleared(circuit);
+    if (this.status !== 'playing') return;
+    for (const [id, at] of [...this.revive]) {
+      if (tick < at) continue;
+      this.revive.delete(id);
+      circuit.revive(id);
+    }
+    for (const o of this.broken.splice(0)) this.retry(o);
     for (const id of this.dead) this.killPower(id);
     this.dead = [];
     const level = this.from + Math.floor(this.seconds / this.config.levelSeconds);
@@ -269,11 +340,10 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     for (const o of [...this.orders]) {
       // 다 맞춘 회로는 마감이 되어도 클리어까지 기다려 준다.
       if (--o.left > 0 || o.met) continue;
-      this.orders.splice(this.orders.indexOf(o), 1);
-      closeOrder(o, this.board);
       this.streak = 0;
       this.comboLeft = 0;
-      this.nextOrder = tick + ticks(this.config.gap);
+      this.retry(o);
+      this.blow('missed');
       this.out.push({ type: 'missed', order: o });
     }
     this.updatePower();
@@ -283,11 +353,21 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     this.conveyor.decide();
   }
 
+  /** 주문을 거둔다. 보스에서는 같은 주문을 잠시 뒤 다시 꽂는다 */
+  private retry(o: Order): void {
+    const i = this.orders.indexOf(o);
+    if (i < 0) return;
+    this.orders.splice(i, 1);
+    closeOrder(o, this.board);
+    if (this.boss) this.waiting.push(o);
+    this.nextOrder = this.now + ticks(this.config.gap);
+  }
+
   private updatePower(): void {
     const i = this.respawns.findIndex((r) => this.now >= r.at);
     if (i >= 0 && this.addPower(this.respawns[i]!.emf)) this.respawns.splice(i, 1);
     const want = this.level >= this.config.battery.second ? 2 : 1;
-    if (this.powers.length + this.respawns.length < want && this.now % 30 === 0) {
+    if (!this.boss && this.powers.length + this.respawns.length < want && this.now % 30 === 0) {
       const used = this.powers.map((p) => p.emf);
       this.addPower(this.orderRng.pick(this.config.battery.emf.filter((v) => !used.includes(v))));
     }
@@ -318,13 +398,64 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     this.out.push({ type: 'power', port, state: 'dead' });
   }
 
+  /** 보스: 단계의 전압이 다르면 전원 단자를 바꾸고, 주문을 모두 꽂는다 */
+  private addBossOrders(step: BossStep): void {
+    this.nextOrder = this.now + 15;
+    const port = this.powers[0];
+    if (port && port.emf !== step.emf) {
+      this.powers.splice(0, 1);
+      this.board.detach(port.id);
+      this.out.push({ type: 'power', port, state: 'dead' });
+      this.nextOrder = this.now + ticks(1.2);
+      return;
+    }
+    if (!port && !this.addPower(step.emf)) return;
+    const left: Recipe[] = [];
+    for (const { recipe, kind, grade, goal, needs } of this.waiting) {
+      const r = { recipe, kind, grade, goal, needs };
+      const order = openOrder(
+        ++this.seq,
+        r,
+        ticks(this.row.deadline),
+        this.board,
+        this.placer,
+        this.plugged,
+      );
+      if (!order) left.push(r);
+      else {
+        this.orders.push(order);
+        this.out.push({ type: 'order', order });
+      }
+    }
+    this.waiting = left;
+    if (!!step.dark !== this.blackout) {
+      this.blackout = !!step.dark;
+      this.out.push({ type: 'blackout', on: this.blackout });
+    }
+  }
+
+  private get plugged(): boolean {
+    return this.orders.some((o) => o.target !== null);
+  }
+
   private addOrders(): void {
+    if (this.bossStep) {
+      if (this.waiting.length) this.addBossOrders(this.bossStep);
+      return;
+    }
     const { row, config } = this;
     if (this.orders.length >= (row.count ?? 1) || !this.powers.length) return;
     const kind = weighted(row.orders, this.orderRng);
     const { emf } = this.orderRng.pick(this.powers);
     const recipe = pickRecipe(config, kind, emf, this.orderRng);
-    const order = openOrder(++this.seq, recipe, ticks(row.deadline), this.board, this.placer);
+    const order = openOrder(
+      ++this.seq,
+      recipe,
+      ticks(row.deadline),
+      this.board,
+      this.placer,
+      this.plugged,
+    );
     // 자리가 없으면 조금 뒤에 다시 찾는다.
     this.nextOrder = this.now + 30;
     if (!order) return;
@@ -377,7 +508,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
   }
 
   private updateBlackout(): void {
-    if (this.now < this.blackoutAt) return;
+    if (this.boss || this.now < this.blackoutAt) return;
     this.blackout = !this.blackout;
     this.blackoutAt = this.now + (this.blackout ? ticks(this.config.blackout.seconds) : this.gap());
     this.out.push({ type: 'blackout', on: this.blackout });
@@ -471,7 +602,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
   tick(circuit: Circuit, wireFlow: () => WireFlowResult): void {
     if (this.status !== 'playing') return;
     const { slots } = this.config;
-    this.slots = Math.min(slots.max, this.slots + 1 / ticks(slots.recharge));
+    if (!this.boss) this.slots = Math.min(slots.max, this.slots + 1 / ticks(slots.recharge));
     if (this.comboLeft > 0 && --this.comboLeft === 0) this.streak = 0;
 
     const ct = this.conveyor.tick();
@@ -498,16 +629,17 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       o.held = o.met ? o.held + 1 : 0;
     }
     const { hold } = this.config;
-    const done = this.orders.find(
-      (o) => o.held >= ticks(o.kind === 'balance' ? hold.balance : hold.normal),
-    );
-    if (done) this.cleared = this.collect(done, circuit, wireFlow);
+    const held = (o: Order) => o.held >= ticks(o.kind === 'balance' ? hold.balance : hold.normal);
+    const done = this.orders.find(held);
+    // 보스는 한 단계의 주문을 함께 맞춰야 한다.
+    if (done && (!this.boss || this.orders.every(held)))
+      this.cleared = this.collect(done, circuit, wireFlow);
   }
 
   private explode(item: BeltItem, reason: ExplodeReason): void {
     if (this.status !== 'playing') return;
     this.out.push({ type: 'explode', item, reason });
-    this.end('fuse');
+    this.blow('fuse');
   }
 
   /** 주문의 목표를 지나 실제로 전류가 흐르는 소자와 도선을 모으고 점수를 매긴다(spec 4.1, 4.3) */
@@ -621,6 +753,27 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     this.chain = isHigh(c.score.grade, !!c.wheatstone);
     this.nextOrder = this.now + ticks(this.config.gap);
     this.out.push({ type: 'clear', clear: c });
+    if (this.boss && !this.orders.length && !this.waiting.length) this.advance(this.boss);
+  }
+
+  /** 보스의 다음 단계로. 마지막이면 이긴다 */
+  private advance(boss: BossDef): void {
+    this.step++;
+    const next = this.bossStep;
+    if (next) {
+      this.waiting = next.orders.map(bossRecipe);
+      return;
+    }
+    const time = this.seconds;
+    const inPar = time <= boss.par;
+    const timeBonus = Math.round(Math.max(0, boss.par - time) * 20);
+    const gaugeBonus = Math.round((1 - this.gauge) * 500);
+    const circuits = this.score;
+    this.score += timeBonus + gaugeBonus;
+    this.status = 'cleared';
+    const stars = !inPar ? 1 : this.explosions || this.gauge > 0.3 + 1e-9 ? 2 : 3;
+    const result = { time, stars, circuits, timeBonus, gaugeBonus, total: this.score } as const;
+    this.out.push({ type: 'win', result });
   }
 
   snapshot(): unknown {
@@ -633,6 +786,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       this.comboLeft,
       this.chain,
       this.blackout,
+      [this.gauge, this.step, this.waiting, [...this.revive]],
       this.orient,
       this.handSnapshot(),
       this.orders.map((o) => [o.id, o.left, o.held]),

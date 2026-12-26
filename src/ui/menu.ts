@@ -1,6 +1,6 @@
 import { canFullscreen, isFullscreen, phone, toggleFullscreen } from '../app/device';
 import { ko } from '../i18n/ko';
-import { button, el, metal, pic, strip } from './dom';
+import { button, el, pic, strip } from './dom';
 import { keyNav } from './nav';
 
 function item(label: string, onClick: (() => void) | null): HTMLButtonElement {
@@ -29,6 +29,15 @@ function fullscreenButton(): HTMLButtonElement {
   return b;
 }
 
+/** 간판 글씨. 배경과 같은 도트(1도트 = 4 px) */
+function title(): HTMLElement {
+  const s = strip('title_idle', { w: 240, h: 43, n: 24, fps: 8, scale: 4, loop: true });
+  s.classList.add('menu-title');
+  s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', 'OVERVOLT');
+  return s;
+}
+
 /** 메인 메뉴 */
 export function mainMenu(on: {
   start: () => void;
@@ -39,9 +48,9 @@ export function mainMenu(on: {
   const root = el(
     'div',
     { class: 'page menu-page' },
-    strip('menu_loop', { w: 480, h: 270, n: 24, fps: 7.5, scale: 4, loop: true }),
+    strip('menu_loop', { w: 480, h: 270, n: 32, fps: 7.5, scale: 4, loop: true }),
     strip('logo_idle', { w: 256, h: 256, n: 16, fps: 6.7, scale: 2, loop: true }),
-    metal('menu-title', 'OVERVOLT', 'charged'),
+    title(),
     el(
       'div',
       { class: 'menu-items' },
@@ -50,6 +59,7 @@ export function mainMenu(on: {
       item(ko.menu.settings, on.settings),
     ),
     phone && canFullscreen() ? fullscreenButton() : null,
+    !phone && canFullscreen() ? el('p', { class: 'menu-keys', text: ko.menu.keys }) : null,
   );
   root.children[1]!.classList.add('menu-logo');
   keyNav(root);

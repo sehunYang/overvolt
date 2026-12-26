@@ -56,6 +56,13 @@
 - 해설: `N`(다리 양 끝의 전위), `unbridge`(다리 빼기), `charge`(되풀이해 충전), 계산 칸 대신 파형 인쇄지 `ui/printout.ts`(2-6).
 - 스테이지 선택은 챕터마다 한 장이고 오른쪽 아래 버튼으로 넘긴다.
 
+## 조작 방법과 보스
+- `ui/howCard.ts` 조작 방법 카드. 그림은 `tools/art/howto.py`가 실제 게임 그림으로 만든 `how_<이름>_<pc|touch>.png`. 어느 스테이지에서 무엇을 보일지는 `LESSONS`.
+- 챕터 보스는 `ArcadeScreen`에 `boss`를 넘겨 연다(`App.showBoss`, `ui/bossCard.ts`, 결과 `bossResult`).
+- 해설의 `swap`(두 저항 자리 바꾸기), `vary`(저항값 차례로 바꾸기), `bare`(저항 없이 바로 잇기)는 `Lab`이 회로를 실제로 고쳐 보인다.
+- F는 전체 화면. 지원하는 브라우저에서는 전체 화면에서도 Esc가 멈춤으로 듣는다(`navigator.keyboard.lock`).
+- 기록의 이름이 바뀌었다: 예전 1-B, 2-B는 1-10, 2-7(`progress.ts`가 옮긴다).
+
 ## 아케이드에서만 쓰는 화면
 - 판은 10×7칸이라 0.75배(`ARCADE_SCALE`)로 줄인다. `BoardView`는 안쪽을 늘 칸 96도트로 그리고 `scale`로 줄이며, 그동안 `Atlas.smooth`로 도트가 빠지지 않게 섞는다.
 - `render/arcadeView.ts` 전원·주문·측정 단자, 특수 칸, 클리어 연출(빛 → 흩어짐 → 도선 사라짐, 약 1.2초). 그림은 `public/art/arcade.png`에 따로 묶어 아케이드를 열 때 읽는다(`Atlas.extend`).

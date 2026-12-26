@@ -1,8 +1,9 @@
-import type { GameSession } from '../game';
+import type { BossResult, GameSession } from '../game';
 import { ko } from '../i18n/ko';
 import { button, el, metal, playStrip, px, strip } from './dom';
 import { clock } from './format';
 import { keyNav } from './nav';
+import { pixelText } from './pixelText';
 
 export type FailCause = keyof typeof ko.over.hint;
 
@@ -23,13 +24,73 @@ export function clearBanner(stageId: string): HTMLElement {
   const text = el(
     'div',
     { class: 'banner-text' },
-    metal('no', `STAGE ${stageId}`),
-    metal('word', 'CLEAR', 'charged'),
+    pixelText('no', `STAGE ${stageId}`, { size: 44, dot: 2 }),
+    pixelText('word', 'CLEAR', { size: 84, dot: 3, tone: 'charged', gap: 0.06 }),
   );
   root.append(art, text);
   window.setTimeout(() => {
     playStrip(art, 'banner_hot', { w: 256, h: 169, n: 8, fps: 8, scale: 3, loop: true });
   }, 1200);
+  return root;
+}
+
+/** 별 셋과 저마다의 조건 */
+function starRow(stars: number, conditions: string[]): HTMLElement {
+  const slots = [0, 1, 2].map((i) =>
+    i < stars
+      ? strip('star_earn', { w: 180, h: 177, n: 16, fps: 14, scale: 1.5, delay: 300 + i * 450 })
+      : el('div', { class: 'star-off' }),
+  );
+  return el(
+    'div',
+    { class: 'stars' },
+    ...slots.map((slot, i) =>
+      el(
+        'div',
+        { class: 'star' },
+        slot,
+        el('p', { class: i < stars ? 'on' : '', text: conditions[i]! }),
+      ),
+    ),
+  );
+}
+
+/** 보스를 깬 결과 */
+export function bossResult(
+  s: GameSession,
+  r: BossResult,
+  on: { again: () => void; stages: () => void; next: (() => void) | null },
+): HTMLElement {
+  const t = ko.result;
+  const a = s.arcade!;
+  const gauge = Math.round(a.gauge * 100);
+  const root = el(
+    'div',
+    { class: 'overlay' },
+    el(
+      'section',
+      { class: 'panel result' },
+      pixelText('title', 'STAGE CLEAR', { size: 68, dot: 2, tone: 'charged' }),
+      metal('sub', ko.boss.name(s.stage.id)),
+      starRow(r.stars, [
+        t.clear,
+        t.inTime(Math.ceil(r.time), a.boss!.par),
+        gauge > 30 ? `${t.gauge} ${t.gaugeNow(gauge)}` : t.gauge,
+      ]),
+      row(ko.boss.circuits(a.clears), num(r.circuits)),
+      row(t.time(Math.max(0, Math.round(a.boss!.par - r.time))), num(r.timeBonus), !r.timeBonus),
+      row(t.gaugeScore(gauge), num(r.gaugeBonus), !r.gaugeBonus),
+      el('div', { class: 'total' }, metal('label', t.total), metal('sum', num(r.total), 'charged')),
+      el(
+        'div',
+        { class: 'buttons' },
+        button(t.again, on.again, !on.next),
+        button(ko.pause.stages, on.stages),
+        on.next ? button(t.next, on.next, true) : null,
+      ),
+    ),
+  );
+  keyNav(root, on.stages);
   return root;
 }
 
@@ -42,11 +103,6 @@ export function clearResult(
   const { score, stars, clearTime } = s.rules!.result!;
   const { par, objectives, id } = s.stage;
   const gauge = Math.round(s.rules!.gauge * 100);
-  const slots = [0, 1, 2].map((i) =>
-    i < stars
-      ? strip('star_earn', { w: 180, h: 177, n: 16, fps: 14, scale: 1.5, delay: 300 + i * 450 })
-      : el('div', { class: 'star-off' }),
-  );
   const conditions = [
     t.clear,
     t.inTime(Math.ceil(clearTime), par.time),
@@ -58,20 +114,9 @@ export function clearResult(
     el(
       'section',
       { class: 'panel result' },
-      metal('title', 'STAGE CLEAR', 'charged'),
+      pixelText('title', 'STAGE CLEAR', { size: 68, dot: 2, tone: 'charged' }),
       metal('sub', t.stage(id)),
-      el(
-        'div',
-        { class: 'stars' },
-        ...slots.map((slot, i) =>
-          el(
-            'div',
-            { class: 'star' },
-            slot,
-            el('p', { class: i < stars ? 'on' : '', text: conditions[i]! }),
-          ),
-        ),
-      ),
+      starRow(stars, conditions),
       row(t.objectives(objectives.length), num(score.objectives)),
       row(
         t.time(Math.max(0, Number((par.time - clearTime).toFixed(1)))),
@@ -117,11 +162,11 @@ export function overResult(
     el(
       'section',
       { class: 'panel result over' },
-      metal('title', 'OVERLOAD'),
-      metal('sub', ko.result.stage(s.stage.id)),
+      pixelText('title', 'OVERLOAD', { size: 68, dot: 2, tone: 'hot' }),
+      metal('sub', s.arcade ? ko.boss.name(s.stage.id) : ko.result.stage(s.stage.id)),
       el('p', { class: 'hint', text: t.hint[cause] }),
       ...lines,
-      row(t.discards, t.times(s.rules!.discards), !s.rules!.discards),
+      s.rules ? row(t.discards, t.times(s.rules.discards), !s.rules.discards) : null,
       el(
         'div',
         { class: 'buttons' },
@@ -149,7 +194,7 @@ export function arcadeResult(
     el(
       'section',
       { class: 'panel result over' },
-      metal('title', 'OVERLOAD'),
+      pixelText('title', 'OVERLOAD', { size: 68, dot: 2, tone: 'hot' }),
       metal('sub', sub, isBest ? 'charged' : 'metal'),
       el('p', { class: 'hint', text: ko.over.hint[a.cause ?? 'fuse'] }),
       row(t.result.level, String(a.level)),

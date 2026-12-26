@@ -35,7 +35,8 @@ const PAIRS: [string, string][] = [
   ['S', 'T'],
 ];
 
-const PLUG: Record<'lit' | 'voltage' | 'balance', PartDef> = {
+const PLUG: Record<'lit' | 'current' | 'voltage' | 'balance', PartDef> = {
+  current: { type: 'ammeter' },
   lit: { type: 'bulb', ...ORDER_BULB },
   voltage: { type: 'voltmeter' },
   balance: { type: 'galvanometer' },
@@ -128,6 +129,8 @@ export function openOrder(
   ticks: number,
   board: BoardState,
   placer: Placer,
+  /** 단자에 꽂힌 다른 주문이 이미 있다 */
+  second = false,
 ): Order | null {
   const base = { ...recipe, id, left: ticks, total: ticks, met: false, held: 0, value: null };
   if (recipe.kind === 'resistance') {
@@ -137,7 +140,8 @@ export function openOrder(
     cells.forEach(([x, y], i) => board.addTerminal(names[i]!, x, y));
     return { ...base, target: null, probes: names, cells };
   }
-  const cell = placer.port(recipe.kind === 'balance');
+  // 전지와 단자 둘이 모두 가장자리에 있으면 셋을 나란히(병렬로) 이을 수 없어, 둘째는 안쪽에 둔다.
+  const cell = placer.port(second || recipe.kind === 'balance');
   if (!cell) return null;
   const target = `O${id}`;
   board.place(toPartSpec(PLUG[recipe.kind], target, cell[0], cell[1]), true);
@@ -172,6 +176,11 @@ export function check(o: Order, c: ArcadeConfig, board: BoardState, circuit: Cir
       const b = circuit.get(o.target!);
       o.value = b instanceof Bulb ? b.brightness : null;
       o.met = b instanceof Bulb && !b.failed && b.brightness >= c.lit;
+      break;
+    }
+    case 'current': {
+      o.value = Math.abs(circuit.get(o.target!)?.current ?? 0);
+      o.met = close(o.value);
       break;
     }
     case 'voltage': {

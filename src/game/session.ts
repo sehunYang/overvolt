@@ -1,5 +1,6 @@
 import { Circuit, DT, WireFlow, type SimEvent, type WireFlowResult } from '../sim';
 import { ArcadeRules, type ArcadeEvent } from './arcade/arcadeRules';
+import type { BossDef } from './arcade/boss';
 import type { ArcadeConfig } from './arcade/config';
 import type { BoardResult, BoardState, Rejection } from './board';
 import { Ink } from './board';
@@ -29,12 +30,14 @@ export interface SessionOptions {
   arcade?: ArcadeConfig;
   /** 검토용: 아케이드를 이 레벨부터 */
   level?: number;
+  /** 아케이드 규칙으로 하는 챕터 보스 */
+  boss?: BossDef;
 }
 
 /** 아케이드의 빈 판. 세션이 받는 스테이지 모양에 맞춘다 */
-export function arcadeStage(c: ArcadeConfig): StageDef {
+export function arcadeStage(c: ArcadeConfig, id = 'arcade'): StageDef {
   return {
-    id: 'arcade',
+    id,
     chapter: 0,
     title: 'arcade',
     board: { ...c.board, blocked: [] },
@@ -85,7 +88,7 @@ export class GameSession {
     this.ink = new Ink(stage.ink.max, stage.ink.regen);
     this.arcade =
       this.mode === 'arcade' && opts.arcade
-        ? new ArcadeRules(opts.arcade, this.rng, this.board, this.ink, opts.level)
+        ? new ArcadeRules(opts.arcade, this.rng, this.board, this.ink, opts.level, opts.boss)
         : null;
     this.circuit = new Circuit(this.board.toSpec());
     this.boardVersion = this.board.version;

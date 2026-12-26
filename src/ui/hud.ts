@@ -1,9 +1,9 @@
-import { settings } from '../app/settings';
 import type { GameSession } from '../game';
 import { ko } from '../i18n/ko';
 import { BELT_PART_Y, BOARD_CX, GAUGE, GAUGES, GOALS, PHONE } from '../render/layout';
 import { Meter } from '../sim';
 import { dom, el, playStrip, strip } from './dom';
+import { PixelText } from './pixelText';
 import { clock, objectiveIcon, ohmsNow, objectiveText, ohms } from './format';
 
 export interface MeterInfo {
@@ -97,10 +97,11 @@ export class TagLayer {
 
   /** 3·2·1. 끝나면 resolve */
   async countdown(): Promise<void> {
-    const n = el('div', { class: 'count charged' }, el('span'));
+    const face = new PixelText('count', '3', { size: 240, dot: 6, tone: 'charged' });
+    const n = face.root;
     this.root.append(n);
     for (const t of ['3', '2', '1']) {
-      n.firstElementChild!.textContent = t;
+      face.set(t);
       await n.animate(
         [
           { transform: 'scale(1.7)', opacity: 0 },
@@ -143,7 +144,7 @@ export class Hud extends TagLayer {
     );
     // 계기가 없는 스테이지는 빈 왼쪽 콘솔에 조작 안내를 적는다.
     if (phone && meters.length === 0 && !stage.objectives.some((o) => o.kind === 'waveform')) {
-      const lines = ko.howTouch(settings.confirm)[stage.id] ?? ko.howTouchDefault;
+      const lines = ko.howTouchDefault;
       this.root.append(
         el('ul', { class: 'touch-how' }, ...lines.map((text) => el('li', { text }))),
       );

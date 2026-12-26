@@ -1,5 +1,5 @@
 import arcadeJson from '../../content/arcade.json';
-import { parseStage, type GameSession, type StageDef } from '../game';
+import { parseStage, type BossDef, type GameSession, type StageDef } from '../game';
 import { stageText } from '../i18n/stages';
 import { DebriefScreen } from '../play/debriefScreen';
 import { ArcadeScreen } from '../play/arcadeScreen';
@@ -7,22 +7,31 @@ import type { BoardScreen } from '../play/boardScreen';
 import { PlayScreen } from '../play/playScreen';
 import type { Atlas } from '../render/atlas';
 import type { Pipeline } from '../render/pipeline';
+import { bossCard } from '../ui/bossCard';
+import { hasLesson, howCard } from '../ui/howCard';
 import { arcadeLobby } from '../ui/arcadeLobby';
 import { conceptCard } from '../ui/conceptCard';
 import { mainMenu } from '../ui/menu';
 import { settingsPanel } from '../ui/settingsPanel';
 import { stageSelect } from '../ui/stageSelect';
-import { phoneQuery, startFullscreen } from './device';
-import { arcadeBest, isOpen, progress, record, recordArcade } from './progress';
+import { phoneQuery, startFullscreen, toggleFullscreen } from './device';
+import { arcadeBest, isOpen, progress, record, recordArcade, sortStages } from './progress';
 
 const stageFiles = import.meta.glob<unknown>('../../content/stages/*.json', {
   import: 'default',
   eager: true,
 });
-/** 1-1 … 1-9, 1-B, 2-1 … 순서 */
-const stageIds = Object.keys(stageFiles)
-  .map((p) => p.slice(p.lastIndexOf('/') + 1, -'.json'.length))
-  .sort();
+const bossFiles = import.meta.glob<BossDef>('../../content/boss/*.json', {
+  import: 'default',
+  eager: true,
+});
+const named = <T>(files: Record<string, T>) =>
+  new Map(
+    Object.entries(files).map(([p, v]) => [p.slice(p.lastIndexOf('/') + 1, -'.json'.length), v]),
+  );
+const bosses = named(bossFiles);
+/** 1-1 … 1-10, 1-B, 2-1 … 순서(챕터의 끝이 보스) */
+const stageIds = sortStages([...named(stageFiles).keys(), ...bosses.keys()]);
 
 function loadStage(id: string): StageDef {
   return parseStage(stageFiles[`../../content/stages/${id}.json`]);
@@ -45,6 +54,10 @@ export class App {
     readonly pipeline: Pipeline,
     readonly atlas: Atlas,
   ) {
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+        toggleFullscreen();
+    });
     const q = new URLSearchParams(location.search);
     this.all = q.get('open') === 'all';
     const id = q.get('stage');
@@ -123,7 +136,7 @@ export class App {
     this.clear(this.arcadeQuery);
     this.canvas.style.visibility = '';
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    this.play = new ArcadeScreen(arcadeJson, seed, this.trial, this, {
+    this.play = new ArcadeScreen(arcadeJson, { seed, level: this.trial }, this, {
       restart: () => this.showArcade(),
       leave: () => this.showMenu(),
       settings: () => this.showSettings(),
@@ -169,20 +182,79 @@ export class App {
     this.clear(`stage=${id}`);
     this.last = id;
     this.fresh = null;
+    const boss = bosses.get(id);
+    if (boss) {
+      this.ui.append(
+        bossCard(id, boss, {
+          start: () => {
+            startFullscreen();
+            this.showBoss(id, boss);
+          },
+          back: () => this.showSelect(),
+        }),
+      );
+      return;
+    }
     const concept = stageText[id]?.concept;
     if (!concept) {
       this.showPlay(id);
       return;
     }
+    const first = !progress.has(id);
     this.ui.append(
-      conceptCard(id, concept, !progress.has(id), {
+      conceptCard(id, concept, first, {
+        start: () => {
+          startFullscreen();
+          if (first && hasLesson(id)) this.showHow(id);
+          else this.showPlay(id);
+        },
+        back: () => this.showSelect(),
+        how: hasLesson(id) ? () => this.showHow(id) : null,
+      }),
+    );
+  }
+
+  /** 조작 안내. 처음 하는 스테이지에서는 개념 카드 다음에 저절로 나온다 */
+  private showHow(id: string): void {
+    this.clear(`stage=${id}`);
+    this.ui.append(
+      howCard(id, {
         start: () => {
           startFullscreen();
           this.showPlay(id);
         },
-        back: () => this.showSelect(),
+        back: () => this.showStage(id),
       }),
     );
+  }
+
+  private showBoss(id: string, def: BossDef): void {
+    void this.atlas.extend('arcade').then(() => {
+      this.clear(`stage=${id}`);
+      this.canvas.style.visibility = '';
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      const won = (stars: number, score: number) => this.finish(id, stars, score);
+      this.play = new ArcadeScreen(
+        arcadeJson,
+        { seed, boss: { id, def, won, next: this.nextOf(id) } },
+        this,
+        {
+          restart: () => this.showBoss(id, def),
+          leave: () => this.showSelect(),
+          settings: () => this.showSettings(),
+          finished: () => null,
+        },
+      );
+      this.expose();
+    });
+  }
+
+  /** 별과 점수를 남기고, 새로 열린 스테이지를 기억한다 */
+  private finish(id: string, stars: number, score: number): void {
+    const next = stageIds[stageIds.indexOf(id) + 1];
+    const closed = !!next && !isOpen(stageIds, next, progress);
+    record(id, stars, score);
+    if (closed) this.fresh = next;
   }
 
   private nextOf(id: string): (() => void) | null {
@@ -199,12 +271,7 @@ export class App {
       leave: () => this.showSelect(),
       settings: () => this.showSettings(),
       debrief: (s) => this.showDebrief(id, s),
-      cleared: (stars, score) => {
-        const next = stageIds[stageIds.indexOf(id) + 1];
-        const closed = !!next && !isOpen(stageIds, next, progress);
-        record(id, stars, score);
-        if (closed) this.fresh = next;
-      },
+      cleared: (stars, score) => this.finish(id, stars, score),
     });
     this.expose();
   }

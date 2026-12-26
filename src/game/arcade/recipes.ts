@@ -4,10 +4,10 @@ import type { ArcadeConfig, RecipeKind } from './config';
 /** 주문 하나의 목표와, 풀 수 있음이 보장된 모범 소자 */
 export interface Recipe {
   recipe: RecipeKind;
-  kind: 'lit' | 'resistance' | 'voltage' | 'balance';
+  kind: 'lit' | 'current' | 'resistance' | 'voltage' | 'balance';
   /** 주문 등급 1~5 (spec 4.3 ①) */
   grade: number;
-  /** 저항 Ω 또는 전압 V 목표. 점등·평형은 0 */
+  /** 저항 Ω, 전압 V, 전류 A 목표. 점등·평형은 0 */
   goal: number;
   /** 모범 풀이에 드는 저항값들 */
   needs: number[];
@@ -64,6 +64,17 @@ export function voltageRecipes(c: ArcadeConfig, emf: number): Recipe[] {
     .map(({ needs, goal }) => ({ needs, goal, recipe: 'voltage', kind: 'voltage', grade: 3 }));
 }
 
+export function currentRecipes(c: ArcadeConfig, emf: number): Recipe[] {
+  const { values, P } = c.resistors;
+  return values
+    .map((r) => ({ needs: [r], goal: emf / r }))
+    .filter(
+      ({ goal, needs }) =>
+        near(goal * 20, Math.round(goal * 20)) && goal ** 2 * needs[0]! <= SAFE * P,
+    )
+    .map((r) => ({ ...r, recipe: 'current', kind: 'current', grade: 2 }));
+}
+
 export function balanceRecipes(c: ArcadeConfig, emf: number): Recipe[] {
   const { values, P } = c.resistors;
   const sides = values
@@ -95,6 +106,8 @@ export function pickRecipe(c: ArcadeConfig, kind: RecipeKind, emf: number, rng: 
   switch (kind) {
     case 'lit':
       return litRecipe(c, emf);
+    case 'current':
+      return rng.pick(currentRecipes(c, emf));
     case 'series':
       return rng.pick(seriesRecipes(c));
     case 'parallel':

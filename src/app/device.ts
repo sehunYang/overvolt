@@ -29,6 +29,9 @@ export async function enterFullscreen(): Promise<void> {
     if (!isFullscreen()) {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     }
+    // 전체 화면에서도 Esc가 멈춤으로 듣게 한다(지원하는 브라우저만). 나갈 때는 F나 Esc를 길게
+    const kb = (navigator as { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
+    void kb?.lock?.(['Escape']).catch(() => undefined);
     const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
     await o.lock?.('landscape');
   } catch {
