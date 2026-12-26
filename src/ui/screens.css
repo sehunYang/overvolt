@@ -725,7 +725,7 @@ button {
   text-indent: 0.5em;
   color: #f6b26a;
 }
-/* 깨어나면 띠와 글자가 양옆으로 갈라져 나간다 */
+/* 경보가 끝나면 띠와 글자가 양옆으로 갈라져 나간다 */
 .boss-band,
 .boss-warning {
   transition:
@@ -741,48 +741,10 @@ button {
 .boss-page.awake .boss-warning {
   opacity: 0;
 }
-.boss-page.awake .boss-art {
-  animation: quake 0.5s steps(8) 0.55s;
-}
-@keyframes quake {
-  0%,
-  100% {
-    translate: 0;
-  }
-  20% {
-    translate: -14px 8px;
-  }
-  45% {
-    translate: 12px -8px;
-  }
-  70% {
-    translate: -8px 4px;
-  }
-}
-.boss-flash {
-  inset: 0;
-  background: #fff3dc;
-  opacity: 0;
-  pointer-events: none;
-}
-.boss-page.awake .boss-flash {
-  animation: boss-flash 0.5s steps(6) 0.62s both;
-}
-@keyframes boss-flash {
-  0% {
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-  }
-}
 .boss-card {
   left: 520px;
   right: 520px;
-  bottom: 28px;
+  top: 330px;
   padding: 0 20px;
   text-align: center;
   visibility: hidden;
@@ -809,47 +771,7 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .boss-alarm,
   .boss-word,
-  .boss-band,
-  .boss-page.awake .boss-art,
-  .boss-page.awake .boss-flash {
+  .boss-band {
     animation: none;
   }
-}
-
-/* 플레이 중의 보스 */
-.boss-foe {
-  left: 1601px;
-  top: 640px;
-  width: 242px;
-}
-.boss-view {
-  width: 242px;
-  border: 4px solid #5e5c5a;
-  outline: 2px solid #0b0a0a;
-}
-.boss-pips {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
-}
-.boss-pips i {
-  width: 22px;
-  height: 22px;
-  background: url('/art/ui/step_lamp.png') 0 0 / 200% 100%;
-  image-rendering: pixelated;
-}
-.boss-pips i.on {
-  background-position: 100% 0;
-  filter: hue-rotate(-34deg) saturate(1.8);
-}
-.boss .arc-note {
-  z-index: 1;
-  padding: 10px 6px 12px;
-  background: rgb(12 11 10 / 88%);
-}
-.boss-death {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
 }

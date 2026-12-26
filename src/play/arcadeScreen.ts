@@ -14,7 +14,6 @@ import { ArcadeView } from '../render/arcadeView';
 import { ARCADE_SCALE, GAUGES, MINI } from '../render/layout';
 import { cellThroughput, MIN_CURRENT } from '../sim';
 import { ArcadeHud, type NamedMeter } from '../ui/arcadeHud';
-import { BossFoe, bossDeath } from '../ui/bossFoe';
 import { wheatstoneCutin } from '../ui/cutin';
 import { el } from '../ui/dom';
 import { readMeter } from '../ui/hud';
@@ -53,9 +52,6 @@ export class ArcadeScreen extends BoardScreen {
   private meters: NamedMeter[] = [];
   private readonly told = new Set<Note>();
   private shouted = -1;
-  /** 보스가 맞은 단계 */
-  private beaten = 0;
-  private foe: BossFoe | null = null;
   /** 보스 방의 붉은 경보 빛. 게이지가 오를수록 짙다 */
   private alarm: HTMLElement | null = null;
 
@@ -86,9 +82,7 @@ export class ArcadeScreen extends BoardScreen {
     if (boss) {
       this.alarm = el('div', { class: 'boss-alarm in-play' });
       this.hud.root.prepend(this.alarm);
-      this.foe = new BossFoe(boss.id.split('-')[0]!, boss.def.steps.length);
       this.hud.root.classList.add('boss');
-      this.hud.root.append(this.foe.root);
     }
     void this.begin();
   }
@@ -158,8 +152,6 @@ export class ArcadeScreen extends BoardScreen {
     };
     this.view.update(s.circuit, flows, dt);
     this.tags();
-    // 휴대폰에서는 작은 계기가 보스의 자리를 쓴다.
-    this.foe?.root.classList.toggle('tucked', phone && shown.length > GAUGES.length);
     this.hud.update(
       shown,
       (i) => this.panels.gauges[i]!.root,
@@ -256,9 +248,6 @@ export class ArcadeScreen extends BoardScreen {
       }
       case 'clear': {
         const { clear: c } = e;
-        const { boss, step } = this.session.arcade!;
-        if (boss && step !== this.beaten) this.foe?.hit(boss.steps.length - step);
-        this.beaten = step;
         this.view.clear(c);
         this.shake = Math.max(this.shake, 0.15);
         const cells = [...c.parts, ...c.wires].map(({ x, y }) => at([x, y]));
@@ -304,7 +293,6 @@ export class ArcadeScreen extends BoardScreen {
         break;
       case 'overload':
         this.panels.bump();
-        this.foe?.rage();
         if (e.cause === 'missed') break;
         this.counts[e.cause === 'bulb' ? 'burnout' : e.cause]++;
         break;
@@ -323,8 +311,10 @@ export class ArcadeScreen extends BoardScreen {
     this.closeSlider();
     boss.won(result.stars, result.total);
     if (!(await this.wait(1100))) return;
-    await bossDeath(this.ui, boss.id.split('-')[0]!);
-    if (this.dead) return;
+    this.shake = 0.4;
+    const { rect } = this.board;
+    void this.big('clear_grade4', rect.x + rect.w / 2, rect.y + rect.h / 2, 14);
+    if (!(await this.wait(900))) return;
     const banner = clearBanner(boss.id);
     this.ui.append(banner);
     if (!(await this.wait(2200))) return;

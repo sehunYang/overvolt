@@ -1,30 +1,22 @@
 import type { BossDef } from '../game';
 import { ko } from '../i18n/ko';
-import { button, el, playStrip, preload, strip } from './dom';
+import { button, el } from './dom';
+import { dimBackdrop } from './menu';
 import { keyNav } from './nav';
 import { pixelText } from './pixelText';
 
-const ART = { w: 480, h: 270, scale: 4 };
-/** 잠든 기계 앞에서 경보가 울리는 시간, 깨어난 뒤 안내가 뜨기까지 ms */
-const ALARM = 2300;
-const AWAKE = 1150;
+/** 경보가 울리는 시간, 띠가 걷힌 뒤 안내가 뜨기까지 ms */
+const ALARM = 2000;
+const OPEN = 350;
 
-/**
- * 보스 방에 들어선다: 어둠 속의 기계 → WARNING 경보 → 기계가 깨어남 → 안내와 시작 버튼.
- * 경보 중에 누르거나 Enter를 치면 바로 넘어간다.
- */
+/** 보스 앞: WARNING 경보가 울린 뒤 안내와 시작 버튼. 경보 중에 누르거나 Enter를 치면 바로 넘어간다. */
 export function bossCard(
   id: string,
   def: BossDef,
   on: { start: () => void; back: () => void },
 ): HTMLElement {
   const t = ko.boss;
-  const chapter = id.split('-')[0]!;
   const start = button(ko.play.start, on.start, true);
-  const art = strip(`boss_${chapter}_dark`, { ...ART, n: 1, fps: 1 });
-  art.classList.add('boss-art');
-  // 깨어나는 순간에 그림이 비지 않게 미리 읽는다.
-  for (const k of ['wake', 'loop']) preload(`boss_${chapter}_${k}`);
   const band = (where: string) => el('div', { class: `boss-band ${where}` });
   const warning = el(
     'div',
@@ -33,7 +25,6 @@ export function bossCard(
     el('p', { text: t.alarm }),
   );
   const alarm = el('div', { class: 'boss-alarm' });
-  const flash = el('div', { class: 'boss-flash' });
   const card = el(
     'section',
     { class: 'panel boss-card' },
@@ -44,13 +35,12 @@ export function bossCard(
   const root = el(
     'div',
     { class: 'page boss-page alarmed' },
-    art,
+    dimBackdrop(),
     alarm,
     band('top'),
     band('bottom'),
     warning,
     card,
-    flash,
   );
 
   let stage: 'alarm' | 'wake' | 'ready' = 'alarm';
@@ -61,7 +51,6 @@ export function bossCard(
     window.clearTimeout(timer);
     root.classList.remove('alarmed');
     root.classList.add('ready');
-    playStrip(art, `boss_${chapter}_loop`, { ...ART, n: 16, fps: 9, loop: true });
     // 아래에서 올라오는 중인 버튼을 따라 화면이 밀려 올라가지 않게 한다.
     start.focus({ preventScroll: true });
   };
@@ -70,8 +59,7 @@ export function bossCard(
     stage = 'wake';
     window.clearTimeout(timer);
     root.classList.add('awake');
-    playStrip(art, `boss_${chapter}_wake`, { ...ART, n: 10, fps: 10 });
-    timer = window.setTimeout(ready, AWAKE);
+    timer = window.setTimeout(ready, OPEN);
   };
   timer = window.setTimeout(wake, ALARM);
   // 화면을 떠나면 남은 시계가 저절로 헛돈다(이미 떨어진 요소만 건드린다).

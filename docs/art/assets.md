@@ -207,3 +207,4 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 2026-12-26 조작 방법 그림 `how_*`(11종 × PC·터치, 288×192 도트): `tools/art/howto.py`.
 - 2026-12-26 보스 방: Codex로 보스마다 2장(`prompts/c/boss_common.txt` + `boss_1·2.txt`)을 그려 모두 첫 장 채택 → `b/boss_1.png`(발전기 괴물), `b/boss_2.png`(저울 계기), 480×270 도트. 움직임 `boss_*_dark`(잠듦)·`wake`(10장, 눈이나 계기부터 켜짐)·`loop`(16장, 경보 빛·번개·열기), 경고 띠 `hazard`. `tools/art/events35.py`.
 - 2026-12-26 셋째 피드백: 클리어 고리(`clear_grade2~4`)가 끊어지며 사라질 때 왼쪽 아래가 크게 비어 그림이 잘린 듯 보여, 고리 전체가 고르게 옅어지게 고침(`events17.py`). 깨진 천장 전구 `c/lamp_ceiling_broken.png`, 터짐 `lamp_burst`(22장), 불티 `lamp_spark`(`events33.py`). 플레이 중의 보스 `boss_*_face`·`weak`·`hit`(156×134 도트)와 폭발 `boss_*_die`(24장, `events35.py`).
+- 2026-12-26 보스 기계 그림(`boss_1`, `boss_2`와 거기서 만든 움직임 전부)은 선생님이 폐기해 저장소에서 지움. 경고 띠 `hazard`만 남김.

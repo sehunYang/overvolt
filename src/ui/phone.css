@@ -528,15 +528,10 @@
   overflow: clip;
   inset: 0 calc(-1 * var(--side));
 }
-.phone .boss-art {
-  left: 50%;
-  translate: -50% 0;
-  transform: scale(var(--cover));
-}
 .phone .boss-card {
   left: 420px;
   right: 420px;
-  bottom: 8px;
+  top: 300px;
 }
 .phone .boss-lead {
   font-size: 40px;
@@ -554,16 +549,6 @@
 .phone .how .concept-buttons {
   margin-top: 26px;
 }
-
-/* 플레이 중의 보스: 왼쪽 콘솔의 계기 아래 */
-.phone .boss-foe {
-  zoom: 0.62;
-  left: calc((96px - var(--side)) / 0.62);
-  top: calc(756px / 0.62);
-}
-.phone .boss-foe.tucked {
-  display: none;
-}
-.phone .boss .arc-note {
-  padding: 10px 14px 14px;
+.phone .boss-page .backdrop {
+  left: var(--side);
 }

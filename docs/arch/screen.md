@@ -59,8 +59,8 @@
 ## 조작 방법과 보스
 - 도선 그리기는 `play/wireStroke.ts`가 손의 자리를 명령(`wire`, `unwire`)으로 바꾼다. 화면의 길잡이는 `BoardView.guide`.
 - 정전의 밝기는 `BoardScreen.frame`의 `setDark`(기본 0.08)가 정한다. 셰이더는 판 안팎에 같은 값을 쓴다(전에는 판 안쪽이 0.24 아래로 내려가지 않는 잘못이 있었다).
-- 플레이 중의 보스 얼굴과 마지막 폭발은 `ui/bossFoe.ts`. 정전의 전구 깨짐은 `BoardScreen.burstLamp`.
-- 보스 등장은 `ui/bossCard.ts`(그림 `boss_<챕터>_dark·wake·loop`).
+- 정전의 전구 깨짐은 `BoardScreen.burstLamp`.
+- 보스 등장은 `ui/bossCard.ts`(WARNING 경보와 한 줄 안내).
 - `ui/howCard.ts` 게임 화면 위의 조작 안내(`PlayScreen.begin`에서 띄움). 그림은 `tools/art/howto.py`가 실제 게임 그림으로 만든 `how_<이름>_<pc|touch>.png`. 어느 스테이지에서 무엇을 보일지는 `LESSONS`.
 - 챕터 보스는 `ArcadeScreen`에 `boss`를 넘겨 연다(`App.showBoss`, `ui/bossCard.ts`, 결과 `bossResult`).
 - 해설의 `swap`(두 저항 자리 바꾸기), `vary`(저항값 차례로 바꾸기), `bare`(저항 없이 바로 잇기)는 `Lab`이 회로를 실제로 고쳐 보인다.

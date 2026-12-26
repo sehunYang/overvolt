@@ -167,9 +167,8 @@ export const ko = {
     name: (id: string) => `챕터 ${id.split('-')[0]} 보스`,
     alarm: '과부하 감지',
     last: '마지막 회로',
-    lead: (n: number) => `회로 ${n}개를 완성해 기계를 멈추세요.`,
+    lead: (n: number) => `회로 ${n}개를 차례로 완성하세요.`,
     together: '주문 두 개를 함께 맞추세요.',
-    power: (n: number) => `보스의 남은 힘 ${n}`,
     circuits: (n: number) => `완성한 회로 ${n}개`,
   },
   pause: {
