@@ -133,6 +133,7 @@ ui('menu_loop', Image.open(AN + 'menu_loop.png').convert('RGBA'), 96)
 ui('title_idle', small(AN + 'title_idle.png'), 96); ui('step_lamp', small(AN + 'step_lamp.png'))
 for n in ('wire', 'erase', 'place', 'confirm', 'switch', 'discard', 'hurry', 'rotate', 'move', 'rheo', 'cap'):
     for k in ('pc', 'touch'): ui(f'how_{n}_{k}', small(AN + f'how_{n}_{k}.png'), 48)
+for n in ('city_dark', 'city_zone'): ui(n, Image.open(AN + n + '.png').convert('RGB'))
 ui('hazard', Image.open(AN + 'hazard.png').convert('RGBA'))
 for n in ('logo_idle', 'btn_select', 'plate_states', 'plate_select', 'plate_unlock', 'note_pop', 'note_idle', 'set_panel_idle', 'set_key_glow',
           'set_fader_lit', 'set_fader_cap_hold', 'set_toggle_turn_on', 'set_toggle_turn_off', 'set_toggle_glow'): ui(n, small(AN + n + '.png'), 128 if n == 'logo_idle' else 0)

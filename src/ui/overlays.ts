@@ -71,7 +71,7 @@ export function bossResult(
       'section',
       { class: 'panel result' },
       pixelText('title', 'STAGE CLEAR', { size: 68, dot: 2, tone: 'charged' }),
-      metal('sub', ko.boss.name(s.stage.id)),
+      metal('sub', ko.boss.name),
       starRow(r.stars, [
         t.clear,
         t.inTime(Math.ceil(r.time), a.boss!.par),
@@ -163,7 +163,7 @@ export function overResult(
       'section',
       { class: 'panel result over' },
       pixelText('title', 'OVERLOAD', { size: 68, dot: 2, tone: 'hot' }),
-      metal('sub', s.arcade ? ko.boss.name(s.stage.id) : ko.result.stage(s.stage.id)),
+      metal('sub', s.arcade ? ko.boss.name : ko.result.stage(s.stage.id)),
       el('p', { class: 'hint', text: t.hint[cause] }),
       ...lines,
       s.rules ? row(t.discards, t.times(s.rules.discards), !s.rules.discards) : null,

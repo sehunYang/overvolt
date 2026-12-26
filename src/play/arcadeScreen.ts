@@ -14,11 +14,12 @@ import { ArcadeView } from '../render/arcadeView';
 import { ARCADE_SCALE, GAUGES, MINI } from '../render/layout';
 import { cellThroughput, MIN_CURRENT } from '../sim';
 import { ArcadeHud, type NamedMeter } from '../ui/arcadeHud';
+import { cityLeft, cityRelit } from '../ui/city';
 import { wheatstoneCutin } from '../ui/cutin';
 import { el } from '../ui/dom';
 import { readMeter } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
-import { arcadeResult, bossResult, clearBanner, num, overResult } from '../ui/overlays';
+import { arcadeResult, bossResult, num, overResult } from '../ui/overlays';
 import { BoardScreen, type BoardScreenActions, type Stagehand } from './boardScreen';
 
 const METERS = {
@@ -52,6 +53,8 @@ export class ArcadeScreen extends BoardScreen {
   private meters: NamedMeter[] = [];
   private readonly told = new Set<Note>();
   private shouted = -1;
+  /** 불을 켠 구역 수 */
+  private restored = 0;
   /** 보스 방의 붉은 경보 빛. 게이지가 오를수록 짙다 */
   private alarm: HTMLElement | null = null;
 
@@ -248,6 +251,12 @@ export class ArcadeScreen extends BoardScreen {
       }
       case 'clear': {
         const { clear: c } = e;
+        const { boss, step } = this.session.arcade!;
+        // 마지막 구역은 도시가 켜지는 장면이 대신한다.
+        if (boss && step > this.restored && step < boss.steps.length) {
+          this.restored = step;
+          this.hud.shout(ko.boss.zone(step));
+        }
         this.view.clear(c);
         this.shake = Math.max(this.shake, 0.15);
         const cells = [...c.parts, ...c.wires].map(({ x, y }) => at([x, y]));
@@ -264,12 +273,10 @@ export class ArcadeScreen extends BoardScreen {
         break;
       }
       case 'order': {
-        // 보스의 새 단계를 크게 알린다. 한 단계의 둘째 주문은 넘어간다.
+        // 주문이 둘인 단계는 함께 맞춰야 한다고 한 번 알린다.
         const { boss, step } = this.session.arcade!;
         if (!boss || step === this.shouted) break;
         this.shouted = step;
-        const last = step === boss.steps.length - 1;
-        this.hud.shout(last ? ko.boss.last : `${step + 1} / ${boss.steps.length}`);
         if (boss.steps[step]!.orders.length > 1) this.hud.say(ko.boss.together);
         break;
       }
@@ -310,15 +317,9 @@ export class ArcadeScreen extends BoardScreen {
     this.stop();
     this.closeSlider();
     boss.won(result.stars, result.total);
-    if (!(await this.wait(1100))) return;
-    this.shake = 0.4;
-    const { rect } = this.board;
-    void this.big('clear_grade4', rect.x + rect.w / 2, rect.y + rect.h / 2, 14);
-    if (!(await this.wait(900))) return;
-    const banner = clearBanner(boss.id);
-    this.ui.append(banner);
-    if (!(await this.wait(2200))) return;
-    banner.remove();
+    if (!(await this.wait(1200))) return;
+    await cityRelit(this.ui, boss.def.steps.length);
+    if (this.dead) return;
     this.ui.append(
       bossResult(this.session, result, {
         again: () => this.on.restart(),
@@ -342,6 +343,9 @@ export class ArcadeScreen extends BoardScreen {
     this.panels.setLamp(false);
     if (!(await this.wait(900))) return;
     if (this.boss) {
+      const count = this.boss.def.steps.length;
+      await cityLeft(this.ui, count, this.session.arcade!.step);
+      if (this.dead) return;
       this.ui.append(
         overResult(this.session, this.counts, this.session.arcade!.cause ?? 'fuse', {
           again: () => this.on.restart(),

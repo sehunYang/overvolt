@@ -367,6 +367,10 @@
   font-size: 50px;
   top: 58px;
 }
+.phone .plate .no.boss {
+  top: 66px;
+  font-size: 34px;
+}
 .phone .concept {
   left: calc(60px - var(--side));
   right: calc(60px - var(--side));
@@ -549,6 +553,7 @@
 .phone .how .concept-buttons {
   margin-top: 26px;
 }
-.phone .boss-page .backdrop {
+.phone .boss-page > .city {
   left: var(--side);
+  transform: scale(var(--cover));
 }

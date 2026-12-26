@@ -164,10 +164,11 @@ export const ko = {
   },
   /** 챕터 끝의 보스 */
   boss: {
-    name: (id: string) => `챕터 ${id.split('-')[0]} 보스`,
-    alarm: '과부하 감지',
-    last: '마지막 회로',
-    lead: (n: number) => `회로 ${n}개를 차례로 완성하세요.`,
+    name: 'Boss Stage',
+    lead: (n: number) => `회로 ${n}개를 완성해 도시에 불을 켜세요.`,
+    /** 플레이 중에 회로를 완성할 때마다 */
+    zone: (n: number) => `${n}구역 복구`,
+    left: (n: number, all: number) => `${n} / ${all} 구역`,
     together: '주문 두 개를 함께 맞추세요.',
     circuits: (n: number) => `완성한 회로 ${n}개`,
   },

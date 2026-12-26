@@ -1,4 +1,4 @@
-# The city of the title menu without power (mock for the chapter boss "light the city", 2026-12-26). From c/bg_menu.png:
+# The city of the title menu without power (Boss Stage, 2026-12-26). From c/bg_menu.png:
 #   city_dark.png   every window, trace, beacon and warm reflection out; the city is only a cold outline under the haze
 #   city_zone.png   which of the six districts a dot belongs to (see below)
 # The code shows the lit picture where a district has power and the dark one elsewhere. Saved x1. Deterministic: no random.

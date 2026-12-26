@@ -85,6 +85,7 @@ export function stageSelect(
   const plates = ids.map((id, i) => {
     const [x, y] = place(i);
     const boss = id.endsWith('B');
+    const name = boss ? ko.boss.name : id;
     const can = open(id);
     const stars = best.get(id)?.stars ?? 0;
     const face = pic('plate_states', W, H, K, 'face');
@@ -99,7 +100,7 @@ export function stageSelect(
     keep.style.clipPath = `inset(${top * K}px ${8 * K}px ${bottom * K}px)`;
     const b = el('button', { class: 'plate' }, face, glow, keep);
     b.type = 'button';
-    b.setAttribute('aria-label', can ? id : `${id} ${t.locked}`);
+    b.setAttribute('aria-label', can ? name : `${name} ${t.locked}`);
     Object.assign(b.style, {
       left: px(x * K),
       top: px(y * K),
@@ -107,7 +108,7 @@ export function stageSelect(
       height: px(H * K),
     });
     if (can) {
-      b.append(metal('no', id));
+      b.append(metal(boss ? 'no boss' : 'no', name));
       b.addEventListener('click', () => on.pick(id));
       b.addEventListener('pointerenter', () => b.focus());
     } else {

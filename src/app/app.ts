@@ -184,7 +184,7 @@ export class App {
     const boss = bosses.get(id);
     if (boss) {
       this.ui.append(
-        bossCard(id, boss, {
+        bossCard(boss, {
           start: () => {
             startFullscreen();
             this.showBoss(id, boss);

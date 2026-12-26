@@ -1,75 +1,74 @@
 import type { BossDef } from '../game';
 import { ko } from '../i18n/ko';
+import { City } from './city';
 import { button, el } from './dom';
-import { dimBackdrop } from './menu';
 import { keyNav } from './nav';
 import { pixelText } from './pixelText';
 
-/** 경보가 울리는 시간, 띠가 걷힌 뒤 안내가 뜨기까지 ms */
-const ALARM = 2000;
+/** 경보가 울리고 첫 구역이 꺼지기까지, 다 꺼진 뒤 띠가 걷히기까지, 그 뒤 안내가 뜨기까지 ms */
+const ALARM = 900;
+const DARK = 500;
 const OPEN = 350;
 
-/** 보스 앞: WARNING 경보가 울린 뒤 안내와 시작 버튼. 경보 중에 누르거나 Enter를 치면 바로 넘어간다. */
-export function bossCard(
-  id: string,
-  def: BossDef,
-  on: { start: () => void; back: () => void },
-): HTMLElement {
+/**
+ * Boss Stage 앞: WARNING 경보 속에서 도시가 구역마다 꺼지고, 캄캄해지면 안내와 시작 버튼이 나온다.
+ * 경보 중에 누르거나 Enter를 치면 바로 넘어간다.
+ */
+export function bossCard(def: BossDef, on: { start: () => void; back: () => void }): HTMLElement {
   const t = ko.boss;
+  const count = def.steps.length;
   const start = button(ko.play.start, on.start, true);
+  const city = new City(count, count);
   const band = (where: string) => el('div', { class: `boss-band ${where}` });
-  const warning = el(
-    'div',
-    { class: 'boss-warning' },
-    pixelText('boss-word', 'WARNING', { size: 210, dot: 5, tone: 'hot', gap: 0.08 }),
-    el('p', { text: t.alarm }),
-  );
-  const alarm = el('div', { class: 'boss-alarm' });
   const card = el(
     'section',
     { class: 'panel boss-card' },
-    pixelText('lobby-title', t.name(id), { size: 76, dot: 2, tone: 'hot', gap: 0.06 }),
-    el('p', { class: 'boss-lead', text: t.lead(def.steps.length) }),
+    pixelText('lobby-title', t.name, { size: 76, dot: 2, tone: 'hot', gap: 0.05 }),
+    el('p', { class: 'boss-lead', text: t.lead(count) }),
     el('div', { class: 'concept-buttons' }, button(ko.back, on.back), start),
   );
   const root = el(
     'div',
-    { class: 'page boss-page alarmed' },
-    dimBackdrop(),
-    alarm,
+    { class: 'page boss-page' },
+    city.root,
+    el('div', { class: 'boss-alarm' }),
     band('top'),
     band('bottom'),
-    warning,
+    el(
+      'div',
+      { class: 'boss-warning' },
+      pixelText('boss-word', 'WARNING', { size: 210, dot: 5, tone: 'hot', gap: 0.08 }),
+    ),
     card,
   );
 
-  let stage: 'alarm' | 'wake' | 'ready' = 'alarm';
-  let timer = 0;
-  const ready = () => {
-    if (stage === 'ready') return;
-    stage = 'ready';
-    window.clearTimeout(timer);
-    root.classList.remove('alarmed');
-    root.classList.add('ready');
-    // 아래에서 올라오는 중인 버튼을 따라 화면이 밀려 올라가지 않게 한다.
-    start.focus({ preventScroll: true });
-  };
-  const wake = () => {
-    if (stage !== 'alarm') return;
-    stage = 'wake';
-    window.clearTimeout(timer);
+  let open = false;
+  /** 띠를 걷고 안내를 띄운다. 남은 불도 이때 모두 꺼진다 */
+  const reveal = () => {
+    if (open) return;
+    open = true;
+    city.all(0);
     root.classList.add('awake');
-    timer = window.setTimeout(ready, OPEN);
+    window.setTimeout(() => {
+      root.classList.add('ready');
+      // 아래에서 올라오는 중인 버튼을 따라 화면이 밀려 올라가지 않게 한다.
+      if (root.isConnected) start.focus({ preventScroll: true });
+    }, OPEN);
   };
-  timer = window.setTimeout(wake, ALARM);
-  // 화면을 떠나면 남은 시계가 저절로 헛돈다(이미 떨어진 요소만 건드린다).
-  root.addEventListener('pointerdown', () => (stage === 'alarm' ? wake() : undefined));
+  const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+  void (async () => {
+    await city.ready.catch(() => undefined);
+    await wait(ALARM);
+    // 멀리서부터 가까이로 어둠이 다가온다.
+    for (let i = count - 1; i >= 0 && !open && root.isConnected; i--) await city.turn(i, false);
+    if (!open) await wait(DARK);
+    reveal();
+  })();
+  root.addEventListener('pointerdown', reveal);
   root.addEventListener('keydown', (e) => {
-    if (e.code === 'Enter' && stage !== 'ready') {
-      e.preventDefault();
-      if (stage === 'alarm') wake();
-      else ready();
-    }
+    if (e.code !== 'Enter' || open) return;
+    e.preventDefault();
+    reveal();
   });
   root.tabIndex = -1;
   keyNav(root, on.back);

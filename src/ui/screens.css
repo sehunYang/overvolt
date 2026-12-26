@@ -183,6 +183,11 @@ button {
     900 40px/1 Tektur,
     sans-serif;
 }
+.plate .no.boss {
+  top: 69px;
+  font-size: 27px;
+  white-space: nowrap;
+}
 .plate:focus .no > span {
   background-image: var(--charge);
 }
@@ -666,9 +671,8 @@ button {
     opacity: 0;
   }
 }
-.boss-page.ready .boss-alarm {
-  animation-duration: 1.6s;
-  filter: opacity(0.5);
+.boss-page.awake .boss-alarm {
+  display: none;
 }
 .hud .boss-alarm.in-play {
   inset: 0;
@@ -715,15 +719,6 @@ button {
   50% {
     opacity: 0.18;
   }
-}
-.boss-warning p {
-  margin: 0;
-  font:
-    400 46px/1 'Black Han Sans',
-    sans-serif;
-  letter-spacing: 0.5em;
-  text-indent: 0.5em;
-  color: #f6b26a;
 }
 /* 경보가 끝나면 띠와 글자가 양옆으로 갈라져 나간다 */
 .boss-band,
@@ -774,4 +769,38 @@ button {
   .boss-band {
     animation: none;
   }
+}
+
+/* 불이 꺼지고 켜지는 도시 */
+.boss-page > .city {
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  image-rendering: pixelated;
+}
+.city-page {
+  position: absolute;
+  inset: 0;
+}
+.city-sign {
+  left: 0;
+  right: 0;
+  top: 370px;
+  text-align: center;
+}
+.city-clear {
+  font-size: 172px;
+}
+.city-name {
+  margin-top: 40px;
+  font-size: 60px;
+}
+.city-name.big {
+  margin-top: 60px;
+  font-size: 100px;
+}
+/* 도시가 나오면 플레이 중의 안내 쪽지는 거둔다 */
+:has(> .city-page) .arc-note {
+  display: none;
 }
