@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Circuit } from '../../src/sim';
 import { resistorMesh } from './mesh';
 
-/** 성능 측정 (M1 12/25): 노드 150개 회로. 크롬북 실측은 M2. */
+/**
+ * 성능 측정 (M1 12/25): 노드 150개 회로. 크롬북 실측은 M2.
+ * 시간을 재므로 다른 검사와 함께 돌리지 않는다(`npm test`가 마지막에 따로 돌린다).
+ */
 describe('성능: 노드 150개', () => {
   const board = resistorMesh(15, 10);
 

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/sim/perf.test.ts && npm run perf",
     "test:watch": "vitest",
     "perf": "vitest run tests/sim/perf.test.ts",
     "lint": "eslint .",
