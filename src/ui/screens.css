@@ -780,10 +780,10 @@ button {
   }
 }
 .boss-card {
-  left: 360px;
-  right: 360px;
+  left: 520px;
+  right: 520px;
   bottom: 28px;
-  padding: 0 34px 0;
+  padding: 0 20px;
   text-align: center;
   visibility: hidden;
   background: rgb(14 11 10 / 60%);
@@ -796,14 +796,6 @@ button {
   from {
     transform: translateY(110%);
   }
-}
-.boss-card ul {
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 23px;
-  line-height: 1.6;
-  word-break: keep-all;
 }
 .boss-lead {
   margin: 18px 0 0;
@@ -822,4 +814,42 @@ button {
   .boss-page.awake .boss-flash {
     animation: none;
   }
+}
+
+/* 플레이 중의 보스 */
+.boss-foe {
+  left: 1601px;
+  top: 640px;
+  width: 242px;
+}
+.boss-view {
+  width: 242px;
+  border: 4px solid #5e5c5a;
+  outline: 2px solid #0b0a0a;
+}
+.boss-pips {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.boss-pips i {
+  width: 22px;
+  height: 22px;
+  background: url('/art/ui/step_lamp.png') 0 0 / 200% 100%;
+  image-rendering: pixelated;
+}
+.boss-pips i.on {
+  background-position: 100% 0;
+  filter: hue-rotate(-34deg) saturate(1.8);
+}
+.boss .arc-note {
+  z-index: 1;
+  padding: 10px 6px 12px;
+  background: rgb(12 11 10 / 88%);
+}
+.boss-death {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
 }

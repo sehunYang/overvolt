@@ -15,7 +15,16 @@ import type { Atlas, Strip } from '../render/atlas';
 import { showStrip } from '../render/atlas';
 import { BeltView, FuseView, partSprite } from '../render/beltView';
 import { BoardView, type BoardLook } from '../render/boardView';
-import { BELT_PART_Y, BOARD_CX, BOARD_CY, DOM_K, PHONE, WORLD_H, WORLD_W } from '../render/layout';
+import {
+  BELT_PART_Y,
+  BOARD_CX,
+  BOARD_CY,
+  DOM_K,
+  LAMP_BULB_Y,
+  PHONE,
+  WORLD_H,
+  WORLD_W,
+} from '../render/layout';
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { PauseMenu } from '../ui/overlays';
@@ -206,6 +215,39 @@ export abstract class BoardScreen {
     }
     this.setPower(on);
     return this.wait(on ? 0 : 500);
+  }
+
+  /** 정전 스테이지: 천장 전구가 점점 급하게 깜빡이다가 터진다. 다시 켜지지 않는다 */
+  protected async burstLamp(): Promise<boolean> {
+    const { rect } = this.board;
+    const x = rect.x + rect.w / 2;
+    // 휴대폰은 전등이 위 띠에 가려 있어, 판 바로 위에서 조각이 쏟아진다.
+    const y = phone ? rect.y - 6 : LAMP_BULB_Y;
+    if (!settings.reduceMotion) {
+      if (!(await this.wait(600))) return false;
+      for (const ms of [90, 260, 60, 340, 70, 150, 50, 200, 40, 90, 40, 60, 40, 50]) {
+        this.setPower(!this.power);
+        if (!(await this.wait(ms))) return false;
+      }
+      // 마지막으로 지나치게 밝아졌다가
+      this.setPower(true);
+      this.pipeline.setLamp(1.7);
+      if (!(await this.wait(170))) return false;
+      this.shake = 0.3;
+    }
+    this.panels.broken = true;
+    this.setPower(false);
+    this.flare(this.atlas.get('lamp_burst'), x, y, 15);
+    void this.sputter(x, y);
+    return this.wait(1100);
+  }
+
+  /** 깨진 소켓에서 이따금 불티가 튄다 */
+  private async sputter(x: number, y: number): Promise<void> {
+    for (const ms of [2600, 4100, 6800]) {
+      if (!(await this.wait(ms))) return;
+      this.flare(this.atlas.get('lamp_spark'), x, y, 13);
+    }
   }
 
   /** 도트 좌표가 얼마나 보이는가. 셰이더의 손전등·전구 반경과 맞춘다. */
@@ -678,7 +720,11 @@ export abstract class BoardScreen {
 
   protected async big(name: string, x: number, y: number, fps: number, scale = 1): Promise<void> {
     const s = await this.atlas.fx(name);
-    if (this.dead) return;
+    if (!this.dead) this.flare(s, x, y, fps, scale);
+  }
+
+  /** 조명 위에서 한 번 보이고 사라지는 연출 */
+  private flare(s: Strip, x: number, y: number, fps: number, scale = 1): void {
     const sprite = new Sprite();
     showStrip(sprite, s, 0);
     sprite.position.set(x, y);

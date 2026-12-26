@@ -182,8 +182,11 @@ export class PanelsView {
     this.meterAt = { x: right - PHONE.overvolt.right, y: PHONE.overvolt.y };
   }
 
+  /** 깨진 전구는 다시 켜지지 않는다 */
+  broken = false;
+
   setLamp(on: boolean): void {
-    this.atlas.show(this.lamp, on ? 'lamp' : 'lamp_off');
+    this.atlas.show(this.lamp, this.broken ? 'lamp_broken' : on ? 'lamp' : 'lamp_off');
   }
 
   bump(): void {

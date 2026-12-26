@@ -3,6 +3,7 @@
 #             their glass, filament and glow together; current pulses only run on the traces; only real windows switch.
 #   press_lamp (6, 11x12 dots): the beacon on the part feeder, dark -> lit, painted on its own glass, with a small glow.
 #   lamp_off  (assets/px/c/lamp_ceiling_off.png): the dead ceiling bulb keeps no white core.
+#   lamp_broken (assets/px/c), lamp_burst (22), lamp_spark (8): the ceiling bulb bursts when a blackout stage starts.
 #   step_lamp (2, 20x20 dots): round numbered lamp of the explanation steps (off, lit).
 # Deterministic: no random.
 import math
@@ -114,6 +115,49 @@ for y in range(int(L0.height * 0.72), L0.height):
         p = L0.getpixel((x, y))
         if p[3] and lum(p) > 120: put(im, x, y, mix((52, 49, 46), (118, 112, 104), (lum(p) - 120) / 135))
 im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(PX + 'c/lamp_ceiling_off.png')
+
+# ================= THE CEILING BULB BURSTS (blackout stages): lamp_broken, lamp_burst (22), lamp_spark (8)
+# Both strips cover 176x150 dots below row 60 of the lamp picture; the bulb is centred on (88, 17) there.
+D0 = small('c/lamp_ceiling_off.png'); BR = D0.copy(); bx, by = 88, 77
+JAG = [3, 5, 2, 6, 4, 1, 3, 7, 5, 2, 4, 6, 3, 1, 4, 5, 2]                    # the glass left in the socket
+for y in range(72, D0.height):
+    for x in range(74, 103):
+        if math.hypot(x - bx, (y - by)) > 13.6 or y < 73: continue
+        keep = y < 73 + JAG[(x - 74) // 2 % len(JAG)] and abs(x - bx) > 4
+        if keep: put(BR, x, y, (128, 122, 114) if y == 72 + JAG[(x - 74) // 2 % len(JAG)] else (58, 54, 50))
+        else: BR.putpixel((x, y), (0, 0, 0, 0) if y > 79 else (20, 18, 17, 255))
+for x0, dx in ((85, -1), (91, 1)):                                            # two bent filament posts
+    for k in range(7): put(BR, x0 + (dx if k > 4 else 0), 73 + k, (150, 140, 126) if k < 6 else AMB)
+BR.resize((BR.width * 4, BR.height * 4), Image.NEAREST).save(PX + 'c/lamp_ceiling_broken.png')
+def shard(i):
+    a = math.radians(200 - 220 * ((i * 37) % 30) / 29); sp = 3.2 + ((i * 53) % 17) / 17 * 5.5
+    return math.cos(a) * sp, -abs(math.sin(a)) * sp * 0.35 + 0.6 + (i % 5) * 0.35
+def burst_at(f):
+    im = Image.new('RGBA', (176, 150)); cx, cy = 88, 17
+    if f < 4:
+        R = [18, 30, 24, 14][f]
+        for y in range(150):
+            for x in range(176):
+                d = math.hypot(x - cx, y - cy) / R
+                if d < 1 and dith(x, y, (1 - d) * 1.9): put(im, x, y, HEAD if d < 0.45 else HOT if d < 0.7 else YEL)
+    if 1 <= f < 4:
+        for k in range(12):
+            a = math.radians(k * 30 + 8); L = [0, 46, 38, 22][f]
+            line(im, cx + math.cos(a) * 14, cy + math.sin(a) * 14, cx + math.cos(a) * L, cy + math.sin(a) * L, HEAD if f < 3 else YEL)
+    if f >= 1:
+        t = f - 1
+        for i in range(30):                                                    # glass: bright splinters that tumble and fall
+            vx, vy = shard(i); x = cx + vx * t * 0.82; y = cy + 4 + vy * t + 0.42 * t * t; life = 10 + (i * 7) % 11
+            if t > life or y > 148: continue
+            c = HEAD if (t + i) % 3 == 0 else (206, 200, 190) if t < life - 4 else (120, 114, 106)
+            for a, b in [((0, 0), (1, 0), (2, 1)), ((0, 0), (1, 1)), ((0, 0), (0, 1), (1, 2)), ((0, 0), (-1, 1))][(t + i) % 4]: put(im, x + a, y + b, c)
+    if 2 <= f < 12: burst(im, cx, cy, f - 2, 22, 5, spread=(-30, 210), sp0=2.6, grav=0.42, life0=6)
+    if f >= 4: puff(im, cx - 3, cy + 2 - (f - 4) * 1.2, 5 + (f - 4) * 0.55, (f - 4) / 18, f)
+    return im
+save('lamp_burst', [burst_at(f) for f in range(22)])
+def spark_at(f):
+    im = Image.new('RGBA', (176, 150)); burst(im, 91, 19, f, 7, 11, spread=(20, 160), sp0=1.4, grav=0.4, life0=4); return im
+save('lamp_spark', [spark_at(f) for f in range(8)])
 
 # ================= STEP LAMP
 def step(on):

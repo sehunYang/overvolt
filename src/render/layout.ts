@@ -12,6 +12,8 @@ export const CELL = 96;
 export const BOARD_CX = 624;
 export const BOARD_CY = 354;
 export const LAMP_Y = 90;
+/** 천장 전구의 가운데 */
+export const LAMP_BULB_Y = 79;
 
 export const GAUGES = [
   { x: 16, y: 94 },

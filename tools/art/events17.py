@@ -110,15 +110,16 @@ def glint(im, L, v0, w=1):                                        # four-point s
         k = (1 - abs(s_) / (L * 0.4)) ** 2 * v0 * 0.6
         glow_put(im, C + s_, C + s_ * SQ, k); glow_put(im, C + s_, C - s_ * SQ, k)
 def shock(im, r, v0, width, seed, broken=0.0):
-    """A ring of light: hot leading edge, trailing glow inside it, brightness varies round it, breaks into arcs as it ages."""
+    """A ring of light: hot leading edge, trailing glow inside it. It fades evenly all the way round: when it broke
+    into arcs, the empty lower left read as if the picture were cut off (play test, 2026-12-26)."""
     n = int(2 * math.pi * r * 1.3) + 1
     for i in range(n):
         t = 2 * math.pi * i / n
-        var = 0.65 + 0.35 * vnoise(i / n * 14, seed, seed)
-        if broken and vnoise(i / n * 9, seed * 3, seed + 1) < broken: continue
+        var = 0.88 + 0.12 * vnoise(i / n * 14, seed, seed)
         for k in range(int(width)):
             v = v0 * var * (1 - k / width) ** 1.3 * (1.15 if k == 0 else 1)
-            glow_put(im, C + math.cos(t) * (r - k), C + math.sin(t) * (r - k) * SQ, v)
+            x, y = C + math.cos(t) * (r - k), C + math.sin(t) * (r - k) * SQ
+            if dith(x, y, 1 - broken): glow_put(im, x, y, max(v, 0.16))
 def bolt(im, ang, r0, r1, seed, f, v0, branch=True):
     pts = []; n = 10
     for i in range(n + 1):

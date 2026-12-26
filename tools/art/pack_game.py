@@ -55,6 +55,7 @@ add('belt', anim('conveyor', 48), 0, 0); add('belt_divider', [small(PX + 'c/belt
 add('bin', anim('trash_count', 73)[:1], 0, 0); add('bin_dispose', anim('trash_dispose', 73), 0, 0)
 for n in ('frame', 'die', 'flaps'): add('press_' + n, [small(PX + f'c/feeder_{n}.png')], 0, 0)
 add('lamp', [small(PX + 'c/lamp_ceiling.png')], 88, 0); add('lamp_off', [small(PX + 'c/lamp_ceiling_off.png')], 88, 0)
+add('lamp_broken', [small(PX + 'c/lamp_ceiling_broken.png')], 88, 0); add('lamp_burst', anim('lamp_burst', 176), 88, 17); add('lamp_spark', anim('lamp_spark', 176), 88, 17)
 add('gauge', [small(PX + 'c/gauge_meter.png')], 0, 0); add('overvolt', [small(PX + 'c/overvolt_meter.png')], 0, 0)
 add('panel', [small(PX + 'c/ui_panel.png')], 0, 0); add('screen', [small(PX + 'c/ui_screen.png')], 0, 0)
 add('ink_draw', anim('ink_draw', 35)); add('ink_empty', anim('ink_empty', 35))
@@ -133,7 +134,7 @@ ui('title_idle', small(AN + 'title_idle.png'), 96); ui('step_lamp', small(AN + '
 for n in ('wire', 'erase', 'place', 'confirm', 'switch', 'discard', 'hurry', 'rotate', 'move', 'rheo', 'cap'):
     for k in ('pc', 'touch'): ui(f'how_{n}_{k}', small(AN + f'how_{n}_{k}.png'), 48)
 for n in ('boss_1', 'boss_2'):
-    for k in ('dark', 'wake', 'loop'): ui(f'{n}_{k}', Image.open(AN + f'{n}_{k}.png').convert('RGBA'), 96)
+    for k in ('dark', 'wake', 'loop', 'face', 'weak', 'hit', 'die'): ui(f'{n}_{k}', Image.open(AN + f'{n}_{k}.png').convert('RGBA'), 96)
 ui('hazard', Image.open(AN + 'hazard.png').convert('RGBA'))
 for n in ('logo_idle', 'btn_select', 'plate_states', 'plate_select', 'plate_unlock', 'note_pop', 'note_idle', 'set_panel_idle', 'set_key_glow',
           'set_fader_lit', 'set_fader_cap_hold', 'set_toggle_turn_on', 'set_toggle_turn_off', 'set_toggle_glow'): ui(n, small(AN + n + '.png'), 128 if n == 'logo_idle' else 0)

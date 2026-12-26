@@ -104,7 +104,7 @@ export class PlayScreen extends BoardScreen {
       await new Promise<void>((ok) => this.ui.append(howOverlay(id, ok)));
       if (this.dead) return;
     }
-    if (this.session.stage.blackout && !(await this.flicker(false))) return;
+    if (this.session.stage.blackout && !(await this.burstLamp())) return;
     if (this.dead) return;
     await this.hud.countdown();
     this.running = !this.dead;
@@ -260,7 +260,6 @@ export class PlayScreen extends BoardScreen {
     this.ui.append(banner);
     if (!(await this.wait(2200))) return;
     banner.remove();
-    if (!this.power) void this.flicker(true);
     this.ui.append(
       clearResult(this.session, {
         again: () => this.on.restart(),

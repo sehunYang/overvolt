@@ -39,7 +39,6 @@ export function bossCard(
     { class: 'panel boss-card' },
     pixelText('lobby-title', t.name(id), { size: 76, dot: 2, tone: 'hot', gap: 0.06 }),
     el('p', { class: 'boss-lead', text: t.lead(def.steps.length) }),
-    el('ul', {}, ...t.rules.map((text) => el('li', { text }))),
     el('div', { class: 'concept-buttons' }, button(ko.back, on.back), start),
   );
   const root = el(

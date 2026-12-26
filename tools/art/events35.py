@@ -3,6 +3,8 @@
 #   boss_<n>_dark (1)    the machine asleep: lamps, coils and arcs out, only a cold outline
 #   boss_<n>_wake (10)   it wakes: the eyes (or the dial) catch, flicker, then coils and furnace, then the arcs
 #   boss_<n>_loop (16)   awake: the alarm light swells, arcs strike in turn, the heat shimmers
+#   boss_<n>_face, weak (16), hit (6)   156x134 dots: its face on the order panel during the fight
+#   boss_<n>_die (24)    it breaks down
 #   hazard (48x24)       worn caution stripes for the WARNING bands
 # Saved x1. Deterministic: no random.
 import os, sys, math, subprocess
@@ -17,9 +19,10 @@ def inside(x, y, boxes): return any(a <= x < c and b <= y < d for a, b, c, d in 
 def coil(x, y, n):                                              # the glowing coils stay as they are
     if n == 1: return y > 60 and (x < 142 or x > 342)
     u, v = abs(x - 240), abs(y - 113); return abs(u + v - 82) < 17
+ASH = [(58, 52, 50), (44, 40, 38), (34, 31, 30), (24, 22, 21)]         # smoke with no light left on it
 def noise(x, y, f): return ((x * 73 + y * 151 + f * 97) ^ (x * y * 31 + f * 57)) % 97 / 96
 
-for n in (1, 2):
+for n in [int(a) for a in sys.argv[1:]] or (1, 2):            # events35.py 1 & events35.py 2 & wait: both at once
     im = Image.open(G + f'boss_{n}_1.png').convert('RGB'); w, h = im.size; ch = round(w * 9 / 16)
     im.crop((0, 0, w, ch)).save(OUT + f'boss_{n}_src.png')
     subprocess.run([sys.executable, H + '/pixelize.py', OUT + f'boss_{n}_src.png', PX + f'b/boss_{n}.png', '480', '4', '128', 'accent'], check=True)
@@ -71,6 +74,41 @@ for n in (1, 2):
     strip(f'boss_{n}_wake', [frame(c, b, (l, r), 1, i) for i, (c, b, l, r) in enumerate(WAKE)])
     L = [1, 1, 1.5, 0.6, 0, 0, 0.4, 1.5, 1, 0.7, 1, 1.5, 1, 0, 0, 0.5]
     strip(f'boss_{n}_loop', [frame(1, 1, tuple(max(L[g % 16], 0 if n == 1 else 0.6) for g in (f, f + 6)), 1 + 0.22 * math.sin(2 * math.pi * f / 16), f) for f in range(16)])
+
+    # in play: the machine's face on the order panel, and its end over the whole screen
+    fx, fy = (164, 76) if n == 1 else (162, 46); FW, FH = 156, 134
+    face = lambda im: im.crop((fx, fy, fx + FW, fy + FH))
+    def fstrip(name, frames):
+        s = Image.new('RGB', (FW * len(frames), FH))
+        for i, fr in enumerate(frames): s.paste(fr, (i * FW, 0))
+        s.save(OUT + f'anim/{name}.png'); print(name, len(frames))
+    arcs = lambda f: tuple(max(L[g % 16], 0 if n == 1 else 0.6) for g in (f, f + 6))
+    fstrip(f'boss_{n}_face', [face(frame(1, 1, arcs(f), 1 + 0.22 * math.sin(2 * math.pi * f / 16), f)) for f in range(16)])
+    DIM = [.75, .7, .8, .3, .75, .8, .7, .75, .2, .6, .8, .75, .7, .35, .75, .8]        # worn down: it flickers
+    fstrip(f'boss_{n}_weak', [face(frame(DIM[f], DIM[f] * 0.6, (0, 0), 1, f)) for f in range(16)])
+    hits = []
+    for f in range(6):
+        im = face(frame([1, 1, .3, .9, .2, .8][f], [1, .8, .3, .6, .3, .6][f], (0, 0), 1.2, f)).convert('RGBA')
+        im = im.transform(im.size, Image.AFFINE, (1, 0, [0, 5, -4, 3, -2, 0][f], 0, 1, [0, -2, 2, -1, 1, 0][f]))
+        bg = Image.new('RGBA', im.size, (8, 7, 7, 255)); bg.alpha_composite(im); im = bg
+        k = [0.75, 0.45, 0.1, 0, 0, 0][f]
+        if k: im = Image.blend(im, Image.new('RGBA', im.size, HEAD + (255,)), k)
+        for j in range(3): burst(im, 40 + j * 38, 44 + (j * 29) % 50, f, 12, j * 5 + 2, spread=(-180, 180), sp0=2.4, grav=0.3, life0=4)
+        hits.append(im.convert('RGB'))
+    fstrip(f'boss_{n}_hit', hits)
+    EX = frames_of('explode', 144); SPOTS = [(150, 90, 1), (330, 150, 3), (240, 110, 5), (120, 190, 7), (370, 80, 8), (240, 190, 10), (200, 60, 11)]
+    die = []
+    for f in range(24):
+        c = [1, .2, 1, .4, 1, .1, .8, .9, .2, .7, .1, .5, .3, .1][f] if f < 14 else 0
+        b = max(0, 1 - f / 13); im = frame(c, b, ((1.5, 0), (0, 1.5))[f % 2] if f < 8 else (0, 0), 1.25 if f < 12 else 1, f).convert('RGBA')
+        for x, y, t in SPOTS:
+            if 0 <= f - t < len(EX): im.alpha_composite(EX[f - t], (max(0, x - 72), max(0, y - 72)))
+        if f in (12, 13): im = Image.blend(im, Image.new('RGBA', im.size, HEAD + (255,)), 0.8 if f == 12 else 0.4)
+        if f >= 13:
+            for j, (x, y) in enumerate(((190, 100), (292, 100), (240, 170), (130, 90), (350, 90))): puff(im, x, y - (f - 13) * 2.2, 9 + (f - 13) * 0.9, (f - 13) / 14, f + j, ASH)
+        dx, dy = [(0, 0), (5, -3), (-5, 3), (3, 2)][f % 4] if f < 15 else (0, 0)
+        o_ = Image.new('RGB', (W, HH), (6, 5, 5)); o_.paste(im.convert('RGB'), (dx, dy)); die.append(o_)
+    strip(f'boss_{n}_die', die)
 
 hz = Image.new('RGB', (48, 24))
 for y in range(24):
