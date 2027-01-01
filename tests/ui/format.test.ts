@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clock, niceRange, objectiveText, partLabel } from '../../src/ui/format';
+import { clock, niceRange, objectiveText, partLabel, partRating } from '../../src/ui/format';
 import { boardRect } from '../../src/render/layout';
 
 describe('화면 글자', () => {
   it('소자 값 표시표', () => {
     expect(partLabel({ type: 'resistor', R: 12, P: 5 })).toBe('12Ω');
     expect(partLabel({ type: 'resistor', R: 20000 })).toBe('20kΩ');
-    expect(partLabel({ type: 'bulb', R: 12, P: 3 })).toBe('6V 3W'); // 정격 전압 √(PR)
+    expect(partLabel({ type: 'bulb', R: 12, P: 3 })).toBe('12Ω');
+    expect(partRating({ type: 'bulb', R: 12, P: 3 })).toBe('6V 3W'); // 정격 전압 √(PR)
+    expect(partRating({ type: 'resistor', R: 12, P: 5 })).toBe('');
     expect(partLabel({ type: 'capacitor', C: 1e-4, Vmax: 10 })).toBe('100μF');
     expect(partLabel({ type: 'unknown', R: 50 })).toBe('?'); // 값을 알려 주지 않는다
   });

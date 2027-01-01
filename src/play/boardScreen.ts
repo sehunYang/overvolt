@@ -28,7 +28,7 @@ import {
 import { CursorView, PanelsView, type CursorKind } from '../render/panels';
 import type { Pipeline } from '../render/pipeline';
 import { PauseMenu } from '../ui/overlays';
-import { valueOf } from '../ui/labels';
+import { looseLabel, type LooseLabel } from '../ui/labels';
 import { RheoSlider } from '../ui/rheoSlider';
 import { TouchPad } from '../ui/touchPad';
 import { WireStroke } from './wireStroke';
@@ -690,14 +690,17 @@ export abstract class BoardScreen {
   }
 
   /** 벨트와 손의 소자 값 */
-  protected looseTags(tag: (id: string, text: string, x: number, y: number) => void): void {
+  protected looseTags(tag: (id: string, label: LooseLabel, x: number, y: number) => void): void {
     for (const item of this.session.hands?.conveyor.belt ?? []) {
       const x = this.belt.positionOf(item.id);
-      if (x !== null) tag(item.id, valueOf(item.def), x, BELT_PART_Y + 30);
+      if (x === null) continue;
+      // 두 줄 이름표는 화면 아래로 잘리지 않게 올린다.
+      const label = looseLabel(item.def);
+      tag(item.id, label, x, BELT_PART_Y + (label.sub ? 22 : 30));
     }
     const h = this.held;
     if (h && this.hand.visible) {
-      tag(h.item.id, valueOf(h.item.def), this.handAt.x, this.handAt.y + 40 * this.hand.scale.y);
+      tag(h.item.id, looseLabel(h.item.def), this.handAt.x, this.handAt.y + 40 * this.hand.scale.y);
     }
   }
 

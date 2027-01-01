@@ -108,6 +108,12 @@
 .phone .goal .now {
   display: block;
 }
+.phone .goal-steps {
+  display: flex;
+  gap: 22px;
+  font-size: 26px;
+  white-space: nowrap;
+}
 .phone .hold {
   position: absolute;
   left: 0;

@@ -11,10 +11,8 @@ export function partLabel(d: PartDef): string {
     case 'battery':
       return `${trim(d.V ?? 0, 1)}V`;
     case 'resistor':
-      return ohms(d.R ?? 0);
     case 'bulb':
-      // 실제 전구에 적힌 것처럼 정격 전압과 정격 전력
-      return `${trim(Math.sqrt((d.R ?? 0) * (d.P ?? 0)), 1)}V ${trim(d.P ?? 0, 1)}W`;
+      return ohms(d.R ?? 0);
     case 'rheostat':
       return `0~${ohms(d.Rmax ?? 100)}`;
     case 'capacitor':
@@ -31,6 +29,10 @@ export function partLabel(d: PartDef): string {
       return '';
   }
 }
+
+/** 값 아래에 작게 적는 것: 전구의 정격 전압과 정격 전력 */
+export const partRating = (d: PartDef): string =>
+  d.type === 'bulb' ? `${trim(Math.sqrt((d.R ?? 0) * (d.P ?? 0)), 1)}V ${trim(d.P ?? 0, 1)}W` : '';
 
 /** 이름표를 달 전구인가: id가 대문자 한 글자(A, B…)일 때만 이름을 보인다. */
 export const bulbName = (id: string) => (/^[A-Z]$/.test(id) ? id : '');

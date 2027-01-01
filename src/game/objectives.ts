@@ -25,7 +25,7 @@ export interface ObjectiveContext {
 /** 목표의 현재 값(화면 표시용)과 달성 여부 */
 export interface ObjectiveStatus {
   met: boolean;
-  /** 비교한 값. 없으면 null(측정 불가, 미구현) */
+  /** 비교한 값. 없으면 null(측정 불가, 미구현). switch는 해낸 순서의 수 0..3(켜기, 끄기, 다시 켜기) */
   value: number | null;
 }
 
@@ -56,7 +56,9 @@ export function evaluate(obj: ObjectiveDef, index: number, ctx: ObjectiveContext
     case 'switch': {
       const lit = isLit(c, obj.target, obj.min);
       const closed = ctx.board.partList.some((p) => p.spec.kind === 'switch' && p.spec.closed);
-      return { met: ctx.switchedOff.has(index) && lit && closed, value: null };
+      const on = lit && closed;
+      const off = ctx.switchedOff.has(index);
+      return { met: off && on, value: (off ? 2 : 0) + (on ? 1 : 0) };
     }
     case 'current': {
       const m = c.get(obj.target);

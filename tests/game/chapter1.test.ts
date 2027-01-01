@@ -47,6 +47,14 @@ describe('챕터 1 스테이지', () => {
     expect(once.rules!.status).toBe('playing');
   });
 
+  it('1-2: 켜기, 끄기, 다시 켜기를 차례로 센다', () => {
+    const done = [0, 1, 2, 3].map((toggles) => {
+      const s = solve(load('1-2'), { ...SOLUTIONS['1-2']!, toggles });
+      return s.rules!.objectives[0]!.value;
+    });
+    expect(done).toEqual([0, 1, 2, 3]);
+  });
+
   it('1-3: 전구를 나란히 연결하면, 1-4: 한 줄로 연결하면 클리어가 아니다', () => {
     const wide = solve(load('1-3'), {
       parts: [['bulb', [4, 2], 'v']],

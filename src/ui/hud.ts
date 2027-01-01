@@ -57,6 +57,9 @@ export function gaugeFace(m: MeterInfo, i: number, phone: boolean, name = m.id) 
   return { root, value };
 }
 
+/** 이름표의 글. sub는 아래에 작고 흐리게 적는다 */
+type TagText = string | { text: string; sub?: string };
+
 /** 판 위 글자 층: 이름표와 3·2·1. 스테이지와 아케이드가 함께 쓴다 */
 export class TagLayer {
   readonly root = el('div', { class: 'hud' });
@@ -65,7 +68,8 @@ export class TagLayer {
   private readonly tags = new Map<string, HTMLElement>();
 
   /** 판·벨트 위 이름표. 매 프레임 자리를 옮긴다. */
-  tag(id: string, text: string, x: number, y: number, look = ''): void {
+  tag(id: string, label: TagText, x: number, y: number, look = ''): void {
+    const { text, sub = '' } = typeof label === 'string' ? { text: label } : label;
     if (!text) return;
     let t = this.tags.get(id);
     if (!t) {
@@ -73,7 +77,10 @@ export class TagLayer {
       this.tags.set(id, t);
       this.root.append(t);
     }
-    if (t.textContent !== text) t.textContent = text;
+    if (t.dataset.text !== `${text}|${sub}`) {
+      t.dataset.text = `${text}|${sub}`;
+      t.replaceChildren(text, ...(sub ? [el('small', { text: sub })] : []));
+    }
     t.className = `tag-plate ${look}`;
     t.style.transform = `translate(${x * 1.5}px, ${y * 1.5}px) translate(-50%, -50%)`;
     t.style.opacity = String(this.lightAt(x, y));
@@ -126,6 +133,8 @@ export class Hud extends TagLayer {
     kind: string;
     met: boolean;
     now: HTMLElement | null;
+    /** switch 목표의 순서 */
+    steps: HTMLElement[];
   }[] = [];
   private readonly hold = el('i');
   /** 목표 칸. PC의 3지선다가 이 아래에 붙는다 */
@@ -166,12 +175,16 @@ export class Hud extends TagLayer {
       const icon = strip(`goal_idle_${kind}`, { w: 64, h: 64, n: 1, fps: 1, scale: 1.5 });
       // 합성저항은 잴 계측기가 판에 없으므로 목표 칸에서 지금 값을 보여 준다.
       const now = o.kind === 'resistance' ? el('span', { class: 'now' }) : null;
+      // 스위치 목표는 눌러야 할 순서를 모두 적고 해낸 것을 켠다.
+      const steps =
+        o.kind === 'switch' ? ko.goal.switchSteps.map((text) => el('li', { text })) : [];
+      const order = steps.length ? el('ol', { class: 'goal-steps' }, ...steps) : null;
       const many = stage.objectives.filter((p) => p.kind === o.kind).length > 1;
       const text = el('span', { text: objectiveText(o, many) });
       const box = phone
-        ? el('div', { class: 'goal' }, icon, el('div', {}, text, now))
-        : el('div', { class: 'goal' }, icon, text, now);
-      this.goals.push({ box, icon, kind, met: false, now });
+        ? el('div', { class: 'goal' }, icon, el('div', {}, text, now, order))
+        : el('div', { class: 'goal' }, icon, text, now, order);
+      this.goals.push({ box, icon, kind, met: false, now, steps });
       list.append(box);
     }
     list.append(el('div', { class: 'hold' }, this.hold));
@@ -200,6 +213,10 @@ export class Hud extends TagLayer {
           const text = ohmsNow(o.value);
           if (g.now.textContent !== text) g.now.textContent = text;
         }
+        g.steps.forEach((s, k) => {
+          s.classList.toggle('done', k < (o.value ?? 0));
+          s.classList.toggle('next', k === (o.value ?? 0));
+        });
         if (g.met === o.met) return;
         g.met = o.met;
         g.box.classList.toggle('met', o.met);

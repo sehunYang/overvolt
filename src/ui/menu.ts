@@ -29,9 +29,9 @@ function fullscreenButton(): HTMLButtonElement {
   return b;
 }
 
-/** 간판 글씨. 배경과 같은 도트(1도트 = 4 px) */
+/** 간판 글씨. 글자의 결이 보이게 배경보다 두 배 촘촘하다(1도트 = 2 px) */
 function title(): HTMLElement {
-  const s = strip('title_idle', { w: 240, h: 43, n: 24, fps: 8, scale: 4, loop: true });
+  const s = strip('title_idle', { w: 480, h: 87, n: 24, fps: 8, scale: 2, loop: true });
   s.classList.add('menu-title');
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'OVERVOLT');

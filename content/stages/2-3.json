@@ -32,17 +32,17 @@
       },
       {
         "type": "resistor",
+        "R": 60,
+        "P": 5
+      },
+      {
+        "type": "resistor",
         "R": 20,
         "P": 5
       },
       {
         "type": "resistor",
-        "R": 10,
-        "P": 5
-      },
-      {
-        "type": "resistor",
-        "R": 50,
+        "R": 30,
         "P": 5
       }
     ],
@@ -52,7 +52,7 @@
   },
   "objectives": [
     {
-      "kind": "bridge",
+      "kind": "galvanometer_zero",
       "target": "G"
     }
   ],

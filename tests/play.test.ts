@@ -42,11 +42,11 @@ describe('해설 회로', () => {
 
   it('챕터 2: 다리 양 끝의 전위, 검류계 전류, 충전 곡선', () => {
     const three = lab('2-3');
-    expect(three.circuit.get('G')!.current * -1000).toBeCloseTo(66.7, 0);
+    expect(Math.abs(three.circuit.get('G')!.current)).toBeLessThan(1e-4);
     three.unbridge();
     three.advance(0.01);
     expect(three.potential(4, 2, 'L')).toBeCloseTo(4, 1);
-    expect(three.potential(4, 2, 'R')).toBeCloseTo(5, 1);
+    expect(three.potential(4, 2, 'R')).toBeCloseTo(4, 1);
     const four = lab('2-4');
     expect(four.potential(4, 2, 'L')).toBeCloseTo(4, 1);
     expect(four.potential(4, 2, 'R')).toBeCloseTo(4, 1);

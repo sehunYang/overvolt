@@ -209,3 +209,4 @@ High contrast, readable at small size. Centered, no text, no letters, no numbers
 - 2026-12-26 셋째 피드백: 클리어 고리(`clear_grade2~4`)가 끊어지며 사라질 때 왼쪽 아래가 크게 비어 그림이 잘린 듯 보여, 고리 전체가 고르게 옅어지게 고침(`events17.py`). 깨진 천장 전구 `c/lamp_ceiling_broken.png`, 터짐 `lamp_burst`(22장), 불티 `lamp_spark`(`events33.py`). 플레이 중의 보스 `boss_*_face`·`weak`·`hit`(156×134 도트)와 폭발 `boss_*_die`(24장, `events35.py`).
 - 2026-12-26 보스 기계 그림(`boss_1`, `boss_2`와 거기서 만든 움직임 전부)은 선생님이 폐기해 저장소에서 지움. 경고 띠 `hazard`만 남김.
 - 2026-12-26 Boss Stage의 도시: 새 그림 없이 `c/bg_menu.png`에서 불 꺼진 도시 `city_dark`와 구역 지도 `city_zone`(6구역)을 만듦. `tools/art/events36.py`.
+- 메인 제목 `c/title.png`를 같은 원화에서 480 도트로 다시 뽑음(전에는 240). 화면에서 1도트 = 2 px로, 배경보다 두 배 촘촘하다. `tools/art/events34.py`.

@@ -184,6 +184,26 @@ body {
 .goal .now {
   color: #f6e3a6;
 }
+.goal-steps {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  text-align: left;
+  color: #7d7872;
+}
+.goal-steps li {
+  counter-increment: step;
+}
+.goal-steps li::before {
+  content: counter(step) '. ';
+}
+.goal-steps .next {
+  color: #fbfaf6;
+}
+.goal-steps .done {
+  color: var(--yellow);
+}
 .hold {
   height: 14px;
   padding: 2px;
@@ -208,6 +228,14 @@ body {
   letter-spacing: 0.03em;
   color: #c9c5be;
   white-space: nowrap;
+}
+.tag-plate small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.7em;
+  font-weight: 500;
+  text-align: center;
+  color: #8f8a83;
 }
 .tag-plate.hot {
   border-color: #8a5f22;

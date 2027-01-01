@@ -179,7 +179,7 @@ export class ArcadeScreen extends BoardScreen {
         const def = this.defs.get(spec.id);
         if (!def) continue;
         const l = boardLabel(spec, def, { x: 0, y: 0 });
-        this.hud.tag(spec.id, l.text, c.x + l.x * k, c.y + l.y * k);
+        this.hud.tag(spec.id, l, c.x + l.x * k, c.y + l.y * k);
       }
     }
     for (const [id, [x, y]] of board.terminals) {

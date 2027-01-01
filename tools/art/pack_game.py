@@ -130,7 +130,7 @@ def ui(n, im, colors=0):
     if colors: im = im.quantize(colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     im.save(OUT + f'ui/{n}.png', optimize=True)
 ui('menu_loop', Image.open(AN + 'menu_loop.png').convert('RGBA'), 96)
-ui('title_idle', small(AN + 'title_idle.png'), 96); ui('step_lamp', small(AN + 'step_lamp.png'))
+ui('title_idle', small(AN + 'title_idle.png'), 192); ui('step_lamp', small(AN + 'step_lamp.png'))
 for n in ('wire', 'erase', 'place', 'confirm', 'switch', 'discard', 'hurry', 'rotate', 'move', 'rheo', 'cap'):
     for k in ('pc', 'touch'): ui(f'how_{n}_{k}', small(AN + f'how_{n}_{k}.png'), 48)
 for n in ('city_dark', 'city_zone'): ui(n, Image.open(AN + n + '.png').convert('RGB'))

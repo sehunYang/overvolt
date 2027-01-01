@@ -91,8 +91,8 @@ export const EXAMPLES: Record<string, Example> = {
     parts: [
       [10, [3, 1], 'v'],
       [20, [3, 3], 'v'],
-      [10, [5, 1], 'v'],
-      [50, [5, 3], 'v'],
+      [30, [5, 1], 'v'],
+      [60, [5, 3], 'v'],
     ],
     wires: bridge(5, [3, 5]),
   },

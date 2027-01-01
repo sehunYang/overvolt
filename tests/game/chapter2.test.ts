@@ -50,6 +50,19 @@ describe('챕터 2 스테이지', () => {
     expect(s.rules!.status).toBe('playing');
   });
 
+  it('2-3: 다리를 놓아도 저항의 비가 다르면 클리어가 아니다', () => {
+    const [a, b, c, d] = EXAMPLES['2-3']!.parts;
+    const swapped = [
+      a!,
+      b!,
+      [60, c![1], c![2]],
+      [30, d![1], d![2]],
+    ] as (typeof EXAMPLES)[string]['parts'];
+    const s = play('2-3', { ...solution('2-3'), parts: swapped });
+    expect(s.rules!.objectives[0]!.value).toBeGreaterThan(0.01);
+    expect(s.rules!.status).toBe('playing');
+  });
+
   it('2-4: 가변저항이 한 칸만 어긋나도 평형이 아니다', () => {
     for (const r of [35, 45]) {
       const s = play('2-4', { ...solution('2-4'), rheostats: { R4: r } });

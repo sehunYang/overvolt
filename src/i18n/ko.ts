@@ -99,17 +99,19 @@ export const ko = {
     /** who: 전구 이름표나 개수("A", "2개"). 하나뿐이면 비운다. */
     lit: (who: string, min: number, max: number) =>
       `전구 ${who ? `${who} ` : ''}밝기 ${Math.round(min * 100)}~${Math.round(max * 100)}%`,
-    switch: '스위치로 전구를 껐다 켜기',
+    switch: '전구 켜고 끄기',
+    /** 처음에 스위치가 열려 있으므로 세 번 누른다 */
+    switchSteps: ['닫아서 켜기', '열어서 끄기', '다시 닫아서 켜기'],
     now: (v: string) => `지금 ${v}`,
     open: '끊김',
     current: (v: string) => `전류 ${v}`,
     voltage: (v: string) => `전압 ${v}`,
     resistance: (a: string, b: string, v: string) => `${a}-${b} 사이 ${v}`,
     bridge: '검류계로 다리 완성하기',
-    galvanometer_zero: '검류계 0',
+    galvanometer_zero: '다리를 놓아 검류계 전류를 0으로 만들기',
     /** 같은 종류의 목표가 둘일 때 계기 이름을 앞에 붙인다 */
     named: (id: string, text: string) => `${id} ${text}`,
-    needle: '바늘 0',
+    needle: '전류를 0으로 만들기',
     answer: '숨은 저항 맞히기',
     waveform: (t: number, v: string) => `충전 ${t}초 뒤 ${v}`,
   },

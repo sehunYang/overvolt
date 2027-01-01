@@ -232,7 +232,7 @@ export class PlayScreen extends BoardScreen {
         this.hud.tag(spec.id, partLabel(def), c.x, c.y, 'bare');
       } else {
         const l = boardLabel(spec, def, c);
-        this.hud.tag(spec.id, l.text, l.x, l.y);
+        this.hud.tag(spec.id, l, l.x, l.y);
       }
     }
     for (const [id, [cx, cy]] of this.session.board.terminals) {

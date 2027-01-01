@@ -1,6 +1,6 @@
 # Title lettering and input icons (first play test, 2026-12-26). Codex: prompts/c/title_b.txt candidate 1 (filament sign,
 # uneven dirty light) and prompts/c/input_icons.txt candidate 1, snapped to the dot grid of the menu picture.
-#   title.png        OVERVOLT, 240 dots wide (the menu shows 1 dot = 4 px, the same as its background)
+#   title.png        OVERVOLT, 480 dots wide (the menu shows 1 dot = 2 px, twice as fine as its background)
 #   title_idle (24)  the filaments breathe a little, each letter on its own; two worn letters flicker once in the loop
 #   in_mouse, in_mouse_l, in_mouse_r (24x38), in_hand (30x46): icons for the how-to pictures
 # Deterministic: no random.
@@ -19,7 +19,7 @@ def runs(im):                                                  # columns with pa
             if x - s > 20: out.append((s, x))
             s = None
     return out
-grid(G + 'title_b_1.png', PX + 'c/title.png', 240)
+grid(G + 'title_b_1.png', PX + 'c/title.png', 480, 96)
 T = small('c/title.png'); W, HH = T.size
 EDGES = [0] + [round(W * k) for k in (0.128, 0.262, 0.386, 0.514, 0.643, 0.776, 0.862)] + [W]
 def light(p): h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in p[:3])); return p[3] and (0.04 < h < 0.18) and v > 0.55 and (s > 0.25 or v > 0.85)

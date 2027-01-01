@@ -11,7 +11,7 @@ import type { Pipeline } from '../render/pipeline';
 import { Bulb, type PartSpec } from '../sim';
 import { button, dom, el, playStrip, px, strip } from '../ui/dom';
 import { ohms } from '../ui/format';
-import { boardLabel } from '../ui/labels';
+import { boardLabel, type LooseLabel } from '../ui/labels';
 import { keyNav } from '../ui/nav';
 import { pixelText } from '../ui/pixelText';
 import { Printout } from '../ui/printout';
@@ -423,28 +423,28 @@ export class DebriefScreen {
       if (spec.kind === 'rheostat') l.text = ohms(spec.ohms);
       if (def.type === 'unknown') {
         const c = this.board.center(spec.x, spec.y);
-        this.plates.append(plate(l.text, c.x, c.y, 'bare'));
+        this.plates.append(plate(l, c.x, c.y, 'bare'));
       } else if (l.text) {
-        const p = plate(l.text, l.x, l.y);
+        const p = plate(l, l.x, l.y);
         if (spec.kind === 'galvanometer') this.bridgePlates.push(p);
         this.plates.append(p);
       }
     }
     for (const [id, [cx, cy]] of this.lab.board.terminals) {
       const c = this.board.center(cx, cy);
-      this.plates.append(plate(id, c.x, c.y, 'bare'));
+      this.plates.append(plate({ text: id, sub: '' }, c.x, c.y, 'bare'));
     }
   }
 }
 
 const ohmText = (r: number) => ohms(r).replace(/k?Ω/, ' $&');
 
-const plate = (text: string, x: number, y: number, look = '') =>
-  el('span', {
-    class: `tag-plate still ${look}`,
-    text,
-    style: { left: dom(x), top: dom(y) },
-  });
+const plate = ({ text, sub }: LooseLabel, x: number, y: number, look = '') =>
+  el(
+    'span',
+    { class: `tag-plate still ${look}`, text, style: { left: dom(x), top: dom(y) } },
+    sub ? el('small', { text: sub }) : null,
+  );
 
 /** 놓은 소자의 값 표시표에 필요한 만큼만 되돌린다 */
 function defOf(spec: PartSpec): PartDef | null {
