@@ -247,7 +247,7 @@ it('검토용으로 높은 레벨부터 시작할 수 있다', () => {
 describe('한 번 터지면 끝', () => {
   it('퓨즈가 다 타면 게임 오버', () => {
     const s = start(config);
-    s.run(60 * 9);
+    s.run(60 * 19);
     expect(s.finished).toBe(false);
     s.run(120);
     expect(s.finished).toBe(true);
@@ -264,7 +264,7 @@ describe('한 번 터지면 끝', () => {
   });
 });
 
-describe('용량 3칸(D35)', () => {
+describe('용량 5칸(D35, D44)', () => {
   it('버리기·옮기기·돌리기가 함께 쓰고, 8초에 한 칸 찬다', () => {
     const s = start(quiet());
     const free: Cell[] = [];
@@ -273,12 +273,14 @@ describe('용량 3칸(D35)', () => {
     s.advance();
     s.input({ type: 'move', id: 'X', cell: free[1]! });
     s.advance();
-    expect(Math.floor(s.arcade!.slots)).toBe(2);
+    expect(Math.floor(s.arcade!.slots)).toBe(4);
     // 바뀐 것이 없으면 쓰지 않는다
     s.input({ type: 'move', id: 'X', cell: free[1]!, orient: 'h' });
     s.advance();
-    expect(Math.floor(s.arcade!.slots)).toBe(2);
+    expect(Math.floor(s.arcade!.slots)).toBe(4);
     s.input({ type: 'move', id: 'X', cell: free[2]!, orient: 'v' });
+    s.input({ type: 'move', id: 'X', cell: free[3]! });
+    s.input({ type: 'move', id: 'X', cell: free[4]! });
     s.input({ type: 'pick', item: s.arcade!.conveyor.belt[0]!.id });
     s.input({ type: 'discard' });
     s.advance();

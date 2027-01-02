@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import raw from '../../content/arcade.json';
 import boss1 from '../../content/boss/1-B.json';
 import boss2 from '../../content/boss/2-B.json';
+import { closeOrder } from '../../src/game/arcade/orders';
 import {
   arcadeStage,
   GameSession,
@@ -212,11 +213,79 @@ describe('챕터 보스', () => {
 
   it('터져도 바로 끝나지 않고 게이지가 오르며, 가득 차면 끝난다', () => {
     const s = new GameSession(arcadeStage(config), { seed: 1, mode: 'arcade', arcade: config, boss: boss1 as BossDef }); // prettier-ignore
-    s.run(60 * 25);
+    s.run(60 * 37);
     expect(s.finished).toBe(false);
     expect(s.arcade!.gauge).toBeCloseTo(0.35, 5);
-    s.run(60 * 13);
+    s.run(60 * 16);
     expect(s.arcade!.status).toBe('over');
+  });
+
+  describe('판이 가득 차도 주문이 사라진 채로 멈추지 않는다', () => {
+    /** 2-B의 한 단계만 하는 판. 벨트는 비워 둔다 */
+    const only = (def: BossDef, step: number) => {
+      const s = new GameSession(arcadeStage(config), { seed: 1, mode: 'arcade', arcade: config, boss: { ...def, steps: [def.steps[step]!, def.steps[step]!] } }); // prettier-ignore
+      const run = (ticks: number) => {
+        for (let i = 0; i < ticks; i++) {
+          for (const item of [...s.arcade!.conveyor.belt]) s.arcade!.conveyor.take(item.id);
+          s.advance();
+        }
+      };
+      let seq = 0;
+      const fill = () => {
+        for (let y = 0; y < s.board.height; y++) {
+          for (let x = y % 2; x < s.board.width; x += 2) {
+            const def = { type: 'resistor', R: 10, P: 5 } as const;
+            if (s.board.isEmpty(x, y)) s.board.place(toPartSpec(def, `X${seq++}`, x, y));
+          }
+        }
+      };
+      return { s, run, fill };
+    };
+
+    it('마감을 놓치면 검류계와 놓은 소자는 그대로이고 시간만 다시 센다', () => {
+      const def = boss2 as BossDef;
+      const { s, run, fill } = only(def, 2);
+      run(1);
+      fill();
+      const [order] = s.arcade!.orders;
+      const parts = s.board.partList.map((p) => p.spec.id);
+      run(60 * def.deadline);
+      expect(s.arcade!.gauge).toBeCloseTo(0.2, 5);
+      expect(s.arcade!.orders).toEqual([order]);
+      expect(order!.left).toBeGreaterThan(60 * def.deadline - 60);
+      expect(s.board.partList.map((p) => p.spec.id)).toEqual(parts);
+      run(60 * def.deadline * 4);
+      expect(s.arcade!.status).toBe('over');
+    });
+
+    it.each([
+      ['검류계', boss2 as BossDef, 2],
+      ['측정 단자', boss1 as BossDef, 2],
+    ])('%s: 새 주문을 꽂을 자리가 없으면 남은 소자를 치우고 꽂는다', (_, def, step) => {
+      const { s, run, fill } = only(def, step);
+      run(1);
+      const { arcade } = s;
+      const first = arcade!.orders[0]!;
+      // 첫 주문을 마친 것처럼 거두고, 남은 소자로 판을 채운다.
+      closeOrder(first, s.board);
+      fill();
+      arcade!.orders.length = 0;
+      (arcade as unknown as { waiting: unknown[] }).waiting = [first];
+      run(120);
+      expect(arcade!.orders).toHaveLength(1);
+    });
+
+    it('전원 단자가 다 닳아도 같은 단계의 전압으로 하나만 다시 생긴다', () => {
+      const { s, run, fill } = only(boss2 as BossDef, 2);
+      run(1);
+      const rules = s.arcade as unknown as { dead: string[] };
+      rules.dead = [s.arcade!.powers[0]!.id];
+      run(1);
+      fill();
+      run(60 * 6);
+      expect(s.arcade!.powers).toHaveLength(1);
+      expect(s.arcade!.powers[0]!.emf).toBe(6);
+    });
   });
 
   it('버리기 횟수를 세지 않는다', () => {

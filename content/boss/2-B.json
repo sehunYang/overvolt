@@ -1,8 +1,8 @@
 {
-  "interval": 5.5,
-  "fuse": 22,
-  "deadline": 80,
-  "par": 240,
+  "interval": 7,
+  "fuse": 34,
+  "deadline": 120,
+  "par": 300,
   "steps": [
     {
       "emf": 6,

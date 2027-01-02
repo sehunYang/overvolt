@@ -45,7 +45,7 @@
     "regen": 0.5
   },
   "par": {
-    "time": 40,
+    "time": 50,
     "parts": 0,
     "wires": 12
   },

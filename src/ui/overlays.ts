@@ -1,6 +1,6 @@
 import type { BossResult, GameSession } from '../game';
 import { ko } from '../i18n/ko';
-import { button, el, metal, playStrip, px, strip } from './dom';
+import { button, el, metal, playStrip, preload, px, strip } from './dom';
 import { clock } from './format';
 import { keyNav } from './nav';
 import { pixelText } from './pixelText';
@@ -17,6 +17,18 @@ export const row = (label: string, value: string, dim = false) =>
 
 export const num = (n: number) => n.toLocaleString('ko-KR').replace('-', '−');
 
+/** 끝날 때 갑자기 뜨는 그림을 플레이하는 동안 미리 불러 둔다 */
+export const preloadResults = () =>
+  preload(
+    'banner_drop',
+    'banner_hot',
+    'star_earn',
+    'star_off',
+    'ui_panel',
+    'btn_menu',
+    'btn_menu_on',
+  );
+
 /** 스테이지 클리어 띠 */
 export function clearBanner(stageId: string): HTMLElement {
   const root = el('div', { class: 'banner' });
@@ -27,10 +39,10 @@ export function clearBanner(stageId: string): HTMLElement {
     pixelText('no', `STAGE ${stageId}`, { size: 44, dot: 2 }),
     pixelText('word', 'CLEAR', { size: 84, dot: 3, tone: 'charged', gap: 0.06 }),
   );
-  root.append(art, text);
-  window.setTimeout(() => {
-    playStrip(art, 'banner_hot', { w: 256, h: 169, n: 8, fps: 8, scale: 3, loop: true });
-  }, 1200);
+  // 반짝이는 그림은 내려온 판 위에 겹친다. 바꿔 끼우면 새 그림을 그리는 사이 판이 사라져 보인다.
+  const hot = strip('banner_hot', { w: 256, h: 169, n: 8, fps: 8, scale: 3, loop: true });
+  hot.classList.add('banner-hot');
+  root.append(art, hot, text);
   return root;
 }
 

@@ -1,7 +1,7 @@
 {
   "board": { "w": 10, "h": 7 },
   "ink": { "max": 20, "regen": 0.8, "clear": 5 },
-  "slots": { "max": 3, "recharge": 8 },
+  "slots": { "max": 5, "recharge": 8 },
   "battery": {
     "emf": [6, 9, 12],
     "r": 0.1,
@@ -28,42 +28,42 @@
   },
   "blackout": { "level": 6, "seconds": 10, "every": [25, 45] },
   "levels": [
-    { "interval": 4.0, "fuse": 10, "deadline": 60, "orders": { "lit": 2, "series": 3 } },
-    { "interval": 3.5, "fuse": 9, "deadline": 55, "orders": { "lit": 1, "series": 3 } },
+    { "interval": 5, "fuse": 20, "deadline": 75, "orders": { "lit": 2, "series": 3 } },
+    { "interval": 4.5, "fuse": 18, "deadline": 70, "orders": { "lit": 1, "series": 3 } },
     {
-      "interval": 3.0,
-      "fuse": 8,
-      "deadline": 50,
+      "interval": 4,
+      "fuse": 16,
+      "deadline": 65,
       "orders": { "lit": 1, "series": 2, "parallel": 3, "mixed": 2, "voltage": 3 }
     },
     {
-      "interval": 2.6,
-      "fuse": 7,
-      "deadline": 46,
+      "interval": 3.6,
+      "fuse": 15,
+      "deadline": 60,
       "orders": { "lit": 1, "series": 1, "parallel": 3, "mixed": 3, "voltage": 3 }
     },
     {
-      "interval": 2.2,
-      "fuse": 6,
-      "deadline": 42,
+      "interval": 3.2,
+      "fuse": 13,
+      "deadline": 56,
       "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
     },
     {
-      "interval": 1.9,
-      "fuse": 5,
-      "deadline": 40,
+      "interval": 2.9,
+      "fuse": 12,
+      "deadline": 52,
       "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
     },
     {
-      "interval": 1.5,
-      "fuse": 4,
-      "deadline": 40,
+      "interval": 2.6,
+      "fuse": 11,
+      "deadline": 50,
       "orders": { "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 }
     },
     {
-      "interval": 1.2,
-      "fuse": 3,
-      "deadline": 40,
+      "interval": 2.3,
+      "fuse": 10,
+      "deadline": 50,
       "orders": { "lit": 1, "series": 1, "parallel": 2, "mixed": 3, "voltage": 3, "balance": 3 },
       "count": 2
     }

@@ -19,7 +19,7 @@ import { wheatstoneCutin } from '../ui/cutin';
 import { el } from '../ui/dom';
 import { readMeter } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
-import { arcadeResult, bossResult, num, overResult } from '../ui/overlays';
+import { arcadeResult, bossResult, num, overResult, preloadResults } from '../ui/overlays';
 import { BoardScreen, type BoardScreenActions, type Stagehand } from './boardScreen';
 
 const METERS = {
@@ -81,6 +81,7 @@ export class ArcadeScreen extends BoardScreen {
     this.hud.place(rect.x + rect.w / 2, rect.y + 70);
     if (this.pad) this.hud.root.append(this.pad.root);
     this.ui.append(this.hud.root);
+    preloadResults();
     this.hud.lightAt = (x, y) => this.lightAt(x, y);
     if (boss) {
       this.alarm = el('div', { class: 'boss-alarm in-play' });
@@ -244,8 +245,13 @@ export class ArcadeScreen extends BoardScreen {
       }
       case 'missed': {
         const { cells, probes } = e.order;
-        for (const cell of cells) this.view.play([probes ? 'probe_vanish' : 'order_miss'], cell);
         const c = at(cells[0]!);
+        // 보스의 주문은 그대로 남고 시간만 다시 센다.
+        if (this.boss) {
+          this.hud.float(c.x, c.y, ko.boss.late, [], 'miss');
+          break;
+        }
+        for (const cell of cells) this.view.play([probes ? 'probe_vanish' : 'order_miss'], cell);
         this.hud.float(c.x, c.y, t.missed, [], 'miss');
         break;
       }
@@ -302,6 +308,9 @@ export class ArcadeScreen extends BoardScreen {
         this.panels.bump();
         if (e.cause === 'missed') break;
         this.counts[e.cause === 'bulb' ? 'burnout' : e.cause]++;
+        break;
+      case 'swept':
+        this.hud.say(ko.boss.swept);
         break;
       case 'win':
         void this.finishWin(e.result);

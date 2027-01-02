@@ -89,6 +89,8 @@ export type ArcadeEvent =
   | { type: 'level'; level: number }
   | { type: 'blackout'; on: boolean }
   | { type: 'overload'; cause: keyof typeof BOSS_OVERLOAD; gauge: number }
+  /** 보스: 단자를 꽂을 자리가 없어 남은 소자와 도선을 치웠다 */
+  | { type: 'swept' }
   | { type: 'win'; result: BossResult }
   | { type: 'over'; cause: ArcadeOverCause };
 
@@ -343,7 +345,9 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       if (--o.left > 0 || o.met) continue;
       this.streak = 0;
       this.comboLeft = 0;
-      this.retry(o);
+      // 보스의 주문은 자리에 그대로 두고 시간만 다시 센다. 뽑았다 꽂으면 짓던 회로를 버리게 된다.
+      if (this.boss) o.left = o.total;
+      else this.retry(o);
       this.blow('missed');
       this.out.push({ type: 'missed', order: o });
     }
@@ -364,9 +368,27 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
     this.nextOrder = this.now + ticks(this.config.gap);
   }
 
+  /** 보스: 단자를 꽂을 자리가 없으면 남은 소자와 도선을 치운다. 주문 없이 멈추는 일을 막는다 */
+  private makeRoom(): void {
+    const { board } = this;
+    for (const { spec, fixed } of [...board.partList]) {
+      if (fixed) continue;
+      board.detach(spec.id);
+      this.burnt.delete(spec.id);
+    }
+    for (let y = 0; y < board.height; y++) {
+      for (let x = 0; x < board.width; x++) board.eraseCell(x, y);
+    }
+    this.out.push({ type: 'swept' });
+  }
+
   private updatePower(): void {
     const i = this.respawns.findIndex((r) => this.now >= r.at);
-    if (i >= 0 && this.addPower(this.respawns[i]!.emf)) this.respawns.splice(i, 1);
+    if (i >= 0) {
+      const emf = this.bossStep?.emf ?? this.respawns[i]!.emf;
+      if (this.addPower(emf)) this.respawns.splice(i, 1);
+      else if (this.boss) this.makeRoom();
+    }
     const want = this.level >= this.config.battery.second ? 2 : 1;
     if (!this.boss && this.powers.length + this.respawns.length < want && this.now % 30 === 0) {
       const used = this.powers.map((p) => p.emf);
@@ -410,7 +432,14 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       this.nextOrder = this.now + ticks(1.2);
       return;
     }
-    if (!port && !this.addPower(step.emf)) return;
+    if (!port) {
+      // 다 닳은 단자는 updatePower가 다시 꽂는다.
+      if (this.respawns.length) return;
+      if (!this.addPower(step.emf)) {
+        this.makeRoom();
+        return;
+      }
+    }
     const left: Recipe[] = [];
     for (const { recipe, kind, grade, goal, needs } of this.waiting) {
       const r = { recipe, kind, grade, goal, needs };
@@ -429,6 +458,7 @@ export class ArcadeRules extends HandRules<ArcadeEvent> {
       }
     }
     this.waiting = left;
+    if (left.length) this.makeRoom();
     if (!!step.dark !== this.blackout) {
       this.blackout = !!step.dark;
       this.out.push({ type: 'blackout', on: this.blackout });

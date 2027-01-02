@@ -41,8 +41,8 @@
         "P": 5
       }
     ],
-    "interval": 8,
-    "fuse": 32,
+    "interval": 10,
+    "fuse": 48,
     "loop": true
   },
   "objectives": [
@@ -59,7 +59,7 @@
     "regen": 0.5
   },
   "par": {
-    "time": 60,
+    "time": 75,
     "parts": 1,
     "wires": 13
   },

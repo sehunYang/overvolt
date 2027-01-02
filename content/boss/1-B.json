@@ -1,8 +1,8 @@
 {
-  "interval": 6,
-  "fuse": 24,
-  "deadline": 75,
-  "par": 210,
+  "interval": 7.5,
+  "fuse": 36,
+  "deadline": 110,
+  "par": 260,
   "steps": [
     { "emf": 6, "orders": [{ "recipe": "current", "goal": 0.5, "needs": [12] }] },
     { "emf": 9, "orders": [{ "recipe": "lit", "needs": [6] }] },

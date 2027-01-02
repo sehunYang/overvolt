@@ -197,7 +197,7 @@ export class BeltView {
     this.fx.push({ sprite, t: 0 });
   }
 
-  /** 용량이 없어 거절: 표시등 셋이 붉게 깜빡인다 */
+  /** 용량이 없어 거절: 표시등이 모두 붉게 깜빡인다 */
   refuse(): void {
     this.refused = 0.8;
   }
@@ -208,15 +208,16 @@ export class BeltView {
     if (left === undefined) return;
     this.refused = Math.max(0, this.refused - dt);
     this.charging.visible = false;
+    const all = this.session.arcade!.config.slots.max;
     const full = Math.floor(left + 1e-9);
     if (this.refused > 0) {
       this.atlas.show(this.bin, 'trash_empty', Math.floor((0.8 - this.refused) * 12));
       return;
     }
-    this.atlas.show(this.bin, 'trash_count', 3 - full);
-    if (full >= 3) return;
+    this.atlas.show(this.bin, 'trash_count', all - full);
+    if (full >= all) return;
     // 다음 등이 켜진 그림을 옅게 겹쳐, 유리 모양 그대로 숨 쉬듯 차오르게 한다.
-    this.atlas.show(this.charging, 'trash_count', 2 - full);
+    this.atlas.show(this.charging, 'trash_count', all - 1 - full);
     this.charging.visible = true;
     this.charging.alpha = (0.12 + 0.6 * (left - full)) * (0.7 + 0.3 * Math.sin(this.run * 4));
   }

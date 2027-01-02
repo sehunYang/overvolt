@@ -588,6 +588,12 @@ body {
   left: 552px;
   top: 40px;
 }
+.banner-hot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: banner-in 0.01s 1.2s both;
+}
 .banner-text {
   position: absolute;
   top: 252px;

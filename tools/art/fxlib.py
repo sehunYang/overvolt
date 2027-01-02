@@ -155,13 +155,13 @@ def clear_pop(part, pad=24):
 
 
 # ground-bin discard lamps (events13): three round lamps on the bin's front panel (bin 73x84 dots)
-BIN_LAMPS = [(21, 72), (36, 72), (51, 72)]
+BIN_LAMPS = [(16, 72), (26, 72), (36, 72), (46, 72), (56, 72)]
 def bin_lamp(im, i, state, k=1.0, ox=0, oy=0):
-    """state: 'off' dark glass, 'on' lit (k brightness), 'red' warning. Ring 11 dots, glass 9 dots."""
+    """state: 'off' dark glass, 'on' lit (k brightness), 'red' warning. Ring 9 dots, glass 7 dots."""
     cx, cy = BIN_LAMPS[i]; cx += ox; cy += oy
-    for dy in range(-5, 6):
-        for dx in range(-5, 6):
-            d = math.hypot(dx, dy)
+    for dy in range(-4, 5):
+        for dx in range(-4, 5):
+            d = math.hypot(dx, dy) * 1.2
             if d > 5.4: continue
             if d > 4.4: c = (18, 17, 17) if d > 4.9 or dx + dy > 1 else (150, 147, 143)   # steel ring, lit upper left
             else:

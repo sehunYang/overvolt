@@ -21,6 +21,20 @@ export const dom = (dots: number) => px(dots * DOM_K);
 
 const art = (name: string) => `url(${import.meta.env.BASE_URL}art/ui/${name}.png)`;
 
+/** 불러 둔 그림. 잡고 있어야 브라우저가 버리지 않는다 */
+const kept = new Map<string, HTMLImageElement>();
+
+/** 나중에 갑자기 뜨는 그림을 미리 불러 둔다. 처음 뜰 때 배경이 비었다가 나타나는 것을 막는다 */
+export function preload(...names: string[]): void {
+  for (const name of names) {
+    if (kept.has(name)) continue;
+    const img = new Image();
+    img.src = `${import.meta.env.BASE_URL}art/ui/${name}.png`;
+    kept.set(name, img);
+    img.decode().catch(() => kept.delete(name));
+  }
+}
+
 export interface StripOptions {
   /** 한 장의 크기(도트) */
   w: number;

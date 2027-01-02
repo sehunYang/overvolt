@@ -10,7 +10,13 @@ import { hasLesson, howOverlay } from '../ui/howCard';
 import { Hud, readMeter, type MeterInfo } from '../ui/hud';
 import { boardLabel } from '../ui/labels';
 import { ko } from '../i18n/ko';
-import { clearBanner, clearResult, overResult, type FailCause } from '../ui/overlays';
+import {
+  clearBanner,
+  clearResult,
+  overResult,
+  preloadResults,
+  type FailCause,
+} from '../ui/overlays';
 import { Scope } from '../ui/scope';
 import { BoardScreen, type BoardScreenActions, type Stagehand } from './boardScreen';
 
@@ -66,6 +72,7 @@ export class PlayScreen extends BoardScreen {
     if (this.pad) this.hud.root.append(this.pad.root);
     this.extras(stage);
     this.ui.append(this.hud.root);
+    preloadResults();
     this.hud.lightAt = (x, y) => this.lightAt(x, y);
     void this.begin();
   }

@@ -73,7 +73,7 @@
 - `render/arcadeView.ts` 전원·주문·측정 단자, 특수 칸, 클리어 연출(빛 → 흩어짐 → 도선 사라짐, 약 1.2초). 그림은 `public/art/arcade.png`에 따로 묶어 아케이드를 열 때 읽는다(`Atlas.extend`).
 - `ui/arcadeHud.ts` 점수·레벨·콤보·주문 칸·떠오르는 점수, `ui/arcadeLobby.ts` 시작 전 안내와 최고 기록.
 - 계기는 판에 놓인 계측기를 따라 바뀐다: 주문에 걸린 것부터 둘은 크게, 셋째부터 작은 계기(`PanelsView.updateMinis`).
-- 버리기 통의 표시등 3개가 남은 용량이다(`BeltView.slots`).
+- 버리기 통의 표시등 5개가 남은 용량이다(`BeltView.slots`).
 - 검토용 주소: `?arcade=1`, `?arcade=1&level=6`(그 레벨부터, 기록하지 않음).
 
 ## 휴대폰 가로 배치
